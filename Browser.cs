@@ -49,6 +49,7 @@ public sealed partial class MainWindow
             b.Padding = new Thickness(compact ? 13 : 14,0,compact ? 13 : 14,0);
         }
         NavShell.Width=compact ? 68 : 236;
+        Tabs.Margin=new Thickness(0,0,compact ? 10 : 12,0);
         Tabs.Spacing=compact ? 0 : low ? 1 : 2;
         SideRule.Margin=low ? new Thickness(12,4,12,4) : new Thickness(12,14,12,10);
         LibraryLabel.Margin=new Thickness(14,low ? 8 : 19,0,low ? 3 : 6);
@@ -85,6 +86,10 @@ public sealed partial class MainWindow
         QueueButton.Visibility = V(width >= 650);
         CurrentMore.Visibility = V(width >= 900);
         Shuffle.Visibility = Repeat.Visibility = V(width >= 600);
+        // Breit steht die Meldung mittig über dem Play-Knopf, ohne in die Seitenleiste zu ragen.
+        Grid.SetColumn(Alert, narrow ? 1 : 0);
+        Grid.SetColumnSpan(Alert, narrow ? 1 : 2);
+        Alert.MaxWidth = narrow ? 640 : Math.Min(640, width - 2 * NavShell.Width - 24);
     }
 
     private void SizeArt()

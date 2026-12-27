@@ -12,10 +12,9 @@ public sealed partial class MainWindow
     private static readonly string SettingsFile = Path.Combine(
 #if DEBUG
         Environment.GetEnvironmentVariable("JELLYCLOUD_UI_FIXTURE") == "1"
-            ? Path.Combine(Environment.CurrentDirectory, "obj", "fixture") :
+            ? Path.Combine(Environment.CurrentDirectory, "obj", "fixture", "JellycloudMusic") :
 #endif
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "JellycloudMusic", "settings.json");
+        SessionStore.Folder, "settings.json");
     private readonly Settings settings = Settings.Load(SettingsFile);
     private readonly DispatcherTimer sleep = new();
     private bool sleepAfterTrack, filling;

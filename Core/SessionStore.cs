@@ -5,8 +5,12 @@ namespace JellycloudMusic.Core;
 
 internal static class SessionStore
 {
-    private static readonly string Folder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JellycloudMusic");
+    // Im Testbuild lässt sich der Ordner verlegen, damit Prüfläufe die echte Anmeldung nicht anfassen.
+    internal static readonly string Folder =
+#if DEBUG
+        Environment.GetEnvironmentVariable("JELLYCLOUD_DATA") is { Length: > 0 } test ? test :
+#endif
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JellycloudMusic");
     private static readonly string FileName = Path.Combine(Folder, "session.dat");
 
     public static Session? Read()

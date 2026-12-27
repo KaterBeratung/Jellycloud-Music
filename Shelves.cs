@@ -135,6 +135,10 @@ public sealed partial class MainWindow
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, item.ToString());
         open.Click += (_, _) => Enter(item);
+        card.CornerRadius = new CornerRadius(16);
+        card.Padding = new Thickness(0, 0, 0, 8);
+        Hover.Quiet(open);
+        Hover.Whole(card, () => Enter(item));
         var art = new Grid();
         art.Children.Add(open);
         if (item.Podcast == null && item.Tracks.Length > 0)

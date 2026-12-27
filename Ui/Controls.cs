@@ -14,7 +14,61 @@ public class PillButton : Button
     public PillButton() => SizeChanged += (_, e) => CornerRadius = new CornerRadius(e.NewSize.Height / 2);
 }
 
-// Symbolknopf, der seinen Zustand zeigt: Akzentfarbe, Punkt darunter und auf Wunsch ein anderes Symbol.
+// Play-Zeichen auf Covern: zeigt, dass ein Klick auf das Bild abspielt. Selbst fängt es keine Klicks ab.
+public sealed class PlayBadge : UserControl
+{
+    public PlayBadge()
+    {
+        IsHitTestVisible = false;
+        IsTabStop = false;
+        HorizontalAlignment = HorizontalAlignment.Center;
+        VerticalAlignment = VerticalAlignment.Center;
+        Content = new Border
+        {
+            Width = 24, Height = 24, CornerRadius = new CornerRadius(12),
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(175, 0, 0, 0)),
+            Child = new FontIcon
+            {
+                Glyph = "\uF5B0", FontSize = 11, Margin = new Thickness(2, 0, 0, 0),
+                Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.White)
+            }
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(this, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+    }
+}
+
+// Zeilen und Kacheln reagieren als Ganzes: eine Fläche beim Überfahren, ein Klick irgendwo darauf öffnet.
+public static class Hover
+{
+    private static Microsoft.UI.Xaml.Media.SolidColorBrush White(byte alpha) => new(Windows.UI.Color.FromArgb(alpha, 255, 255, 255));
+
+    public static void Whole(Panel area, Action? open = null)
+    {
+        var idle = White(0);
+        var over = White(22);
+        area.Background = idle;
+        area.PointerEntered += (_, _) => area.Background = over;
+        area.PointerExited += (_, _) => area.Background = idle;
+        area.PointerCanceled += (_, _) => area.Background = idle;
+        if (open == null) return;
+        area.Tapped += (_, e) =>
+        {
+            // Knöpfe darin behalten ihre eigene Aufgabe.
+            for (var node = e.OriginalSource as DependencyObject; node != null && node != area; node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node))
+                if (node is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase or ToggleSwitch or ComboBox) return;
+            open();
+        };
+    }
+
+    // Der Knopf in einer solchen Fläche zeichnet keine eigene mehr.
+    public static void Quiet(Button button)
+    {
+        foreach (var key in new[] { "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed" })
+            button.Resources[key] = White(0);
+    }
+}
+
+// Symbolknopf, der seinen Zustand zeigt:Akzentfarbe, Punkt darunter und auf Wunsch ein anderes Symbol.
 public sealed class StateButton : Button
 {
     private readonly FontIcon icon = new() { FontSize = 17 };

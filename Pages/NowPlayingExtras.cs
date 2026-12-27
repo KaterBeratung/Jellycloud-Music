@@ -48,7 +48,7 @@ public sealed partial class MainWindow
         mixes.Children.Add(MixCard(track, "Titel-Radio", track.Title, () => TrackRadio(track)));
         panel.Children.Add(mixes);
         panel.Children.Add(Caption("Titel-Empfehlungen"));
-        var ring = new ProgressRing { IsActive = true, Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Left };
+        var ring = new ProgressRing { IsActive = true, Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Center };
         panel.Children.Add(ring);
         try
         {
@@ -84,11 +84,17 @@ public sealed partial class MainWindow
 
     private Grid SuggestionRow(Track[] tracks, Track track)
     {
-        var grid = new Grid { ColumnSpacing = 12, Height = 58, Background = Ink(0, 0, 0, 0) };
+        var grid = new Grid { ColumnSpacing = 12, Height = 58, Padding = new Thickness(6, 0, 4, 0), CornerRadius = new CornerRadius(10) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(6), Child = Picture(track, track.Key) });
+        void Play()
+        {
+            queue.Set(tracks, track);
+            SetSource("similar", "Empfehlungen", null);
+            StartTrack(queue.Current!);
+        }
+        grid.Children.Add(Playable(new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(6), Child = Picture(track, track.Key) }, Play));
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
         text.Children.Add(new TextBlock { Text = track.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         text.Children.Add(new TextBlock { Text = track.Artist, FontSize = 13, Foreground = (Brush)Application.Current.Resources["Muted"], TextTrimming = TextTrimming.CharacterEllipsis });
@@ -98,14 +104,9 @@ public sealed partial class MainWindow
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left
         };
         Label(open, track.ToString());
-        void Play()
-        {
-            queue.Set(tracks, track);
-            SetSource("similar", "Empfehlungen", null);
-            StartTrack(queue.Current!);
-        }
         open.Click += (_, _) => Play();
-        grid.DoubleTapped += (_, _) => Play();
+        Hover.Quiet(open);
+        Hover.Whole(grid, Play);
         Grid.SetColumn(open, 1);
         grid.Children.Add(open);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };

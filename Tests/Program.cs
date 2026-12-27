@@ -51,6 +51,20 @@ using (var listener = new HttpClient())
     Check((await listener.GetAsync(new Uri(relay.Address, "/falsch"))).StatusCode == HttpStatusCode.NotFound, "Radio-Weiterleitung nur mit der zufälligen Adresse");
 }
 
+var alive = new Mock();
+using (var restarted = new Downtify(host, alive))
+{
+    await restarted.ConnectAsync("", "", null, session with { Web = "web-1", Role = "admin" }, default);
+    await restarted.KeepWebAlive(default);
+    Check(restarted.Admin && alive.Path.EndsWith("/api/me") && alive.Cookie == "downtify_session=web-1", "Start hält die Web-Sitzung am Leben");
+}
+using (var stale = new Downtify(host, new Mock()))
+{
+    await stale.ConnectAsync("", "", null, session with { Web = "web-alt", Role = "admin" }, default);
+    await stale.KeepWebAlive(default);
+    Check(!stale.SignedIn && stale.Current!.Token == "test-key" && (await stale.LibraryAsync(false, default)).Length == 2, "Abgelaufene Web-Sitzung vergessen, App bleibt angemeldet");
+}
+
 using var byCode = new Downtify(host, new Mock());
 Check((await byCode.ConnectAsync("", "", "1234-5678", null, default)).Token == "test-key", "Kopplungscode");
 using var restore = new Downtify(host, new Mock());

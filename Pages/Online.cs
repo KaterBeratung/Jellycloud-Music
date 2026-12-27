@@ -82,8 +82,7 @@ public sealed partial class MainWindow
         {
             var (entry, position) = (rows[i], i);
             var known = Known(entry);
-            var cover = (FrameworkElement)kit.Cover(entry.Cover ?? null, entry.Name, 46);
-            cover.Tapped += (_, _) => PlayEntries(rows, position, source, reopen);
+            var cover = Playable(kit.Cover(entry.Cover ?? null, entry.Name, 46), () => PlayEntries(rows, position, source, reopen));
             var subtitle = entry.By + (entry.Album.Length > 0 ? "  ·  " + entry.Album : "");
             var menu = new List<(string, Func<Task>)>
             {
@@ -96,7 +95,6 @@ public sealed partial class MainWindow
             kit.Row(card, (numbered ? position + 1 + ".  " : "") + entry.Name, subtitle, cover,
                 () => { PlayEntries(rows, position, source, reopen); return Task.CompletedTask; },
                 entry.Duration > 0 ? kit.Value(Track.Clock(entry.Duration)) : null,
-                kit.Icon("\uE768", "Anhören", () => { PlayEntries(rows, position, source, reopen); return Task.CompletedTask; }),
                 known != null ? kit.Icon("\uE73E", "In deiner Mediathek", () => { PlayEntries(rows, position, source, reopen); return Task.CompletedTask; })
                     : kit.Icon("\uE896", "Auf den Server laden", () => Download([entry], entry.Name)),
                 kit.Menu(menu.ToArray()));

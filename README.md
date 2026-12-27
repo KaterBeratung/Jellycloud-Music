@@ -18,7 +18,7 @@ Die installierte App sucht nach dem Start und danach alle sechs Stunden in den R
 - **Downtify** – Serveradresse einschließlich Protokoll und ggf. Unterpfad eintragen. HTTPS verwenden. Benutzername und Passwort eingeben oder den Code in Downtify unter Einstellungen › Apps erzeugen und „Code verwenden“ wählen. [API-Dokumentation](https://downtify.henriquesebastiao.com/mobile-client-contract/)
 - **Lokal** – „Lokale Musik öffnen“ wählen. Weitere Dateien lassen sich unten links über „…“ und „Dateien hinzufügen“ ergänzen. Die Auswahl gilt für die aktuelle Sitzung. Die App verändert keine Musikdateien.
 - **Wiedergabe** – Titel anklicken oder die gefilterte Liste mit „Alle abspielen“ starten. Einmal gestartete Listen bleiben beim Suchen erhalten. Das Sortiermenü bietet je nach Ansicht Titel, Künstler, Album, Dauer, Neuzugang oder Titelanzahl, auch umgekehrt. Die Wahl wird je Ansicht gemerkt.
-- **Konto** – Bei „Angemeldet bleiben“ liegt die Sitzung mit Windows-Datenschutz (DPAPI für den aktuellen Nutzer) unter `%LOCALAPPDATA%\JellycloudMusic\session.dat`. Das Passwort wird nicht gespeichert. Abmelden entfernt den lokalen Zugang. Ein Gerät lässt sich serverseitig in Downtify widerrufen.
+- **Konto** – Bei „Angemeldet bleiben“ liegt die Sitzung mit Windows-Datenschutz (DPAPI für den aktuellen Nutzer) unter `%LOCALAPPDATA%\JellycloudMusic\session.dat`. Das Passwort wird nicht gespeichert. Beim nächsten Start verbindet die App von selbst; antwortet der Server nicht, bietet sie einen neuen Versuch, die Offline-Musik und „Anmeldung ändern“ an. Abmelden entfernt den lokalen Zugang. Ein Gerät lässt sich serverseitig in Downtify widerrufen.
 
 ## Musik hören und organisieren
 
@@ -40,7 +40,7 @@ Solange die App verbunden ist, meldet sie an Downtify, was läuft oder pausiert 
 
 ## Verwaltung
 
-„Verwaltung“ bündelt, was in Downtify sonst im Browser liegt: Konto und Anzeige, gekoppelte Geräte und Subsonic-Zugänge, Wiedergabe auf anderen Geräten und ListenBrainz. Administratoren erhalten zusätzlich Papierkorb, Wartung und Doktor, Werkzeuge für Cover, Qualität und Sichtbarkeit, Sicherungen, die Server-Einstellungen, Benutzer mit Speichergrenzen, Aktivität, yt-dlp und Cookies, Benachrichtigungen und Radio. Wie im Browser braucht das eine Anmeldung mit Passwort; eine per Code gekoppelte App fragt beim ersten Zugriff danach. Das Passwort wird nicht gespeichert.
+„Verwaltung“ bündelt, was in Downtify sonst im Browser liegt: Konto und Anzeige, gekoppelte Geräte und Subsonic-Zugänge, Wiedergabe auf anderen Geräten und ListenBrainz. Administratoren erhalten zusätzlich Papierkorb, Wartung und Doktor, Werkzeuge für Cover, Qualität und Sichtbarkeit, Sicherungen, die Server-Einstellungen, Benutzer mit Speichergrenzen, Aktivität, yt-dlp und Cookies, Benachrichtigungen und Radio. Wie im Browser braucht das eine Anmeldung mit Passwort; eine per Code gekoppelte App fragt beim ersten Zugriff danach. Das Passwort wird nicht gespeichert. Die Anmeldung frischt die App bei jedem Start auf; sie läuft erst ab, wenn die App 30 Tage nicht gestartet wurde.
 
 ## Einstellungen und Tastenkürzel
 

@@ -37,11 +37,12 @@ public sealed partial class MainWindow
         var ct = building.Token;
         var panel = new StackPanel { Spacing = 14, Margin = new Thickness(28, 10, 28, 90) };
         var offset = ViewPane.VerticalOffset;
-        var ring = new ProgressRing { IsActive = true, Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Left };
         var kit = new PageKit(this, panel, api, ct);
         if (!keep)
         {
-            panel.Children.Add(ring);
+            // Der Ring liegt mittig über der Seite, die sich darunter schon füllen kann.
+            Loading(true);
+            ct.Register(() => Loading(false));
             ViewPane.Content = panel;
         }
         try
@@ -57,11 +58,18 @@ public sealed partial class MainWindow
             kit.Actions(kit.Button("Erneut versuchen", () => BuildView(false), "\uE72C"));
         }
         if (ct.IsCancellationRequested) return;
-        panel.Children.Remove(ring);
+        Loading(false);
         if (!keep) return;
         ViewPane.Content = panel;
         ViewPane.UpdateLayout();
         ViewPane.ChangeView(null, offset, null, true);
+    }
+
+    private void Loading(bool value)
+    {
+        if (closed) return;
+        PageRing.IsActive = value;
+        PageRing.Visibility = V(value);
     }
 
     private async void RefreshAfter(int seconds, CancellationToken ct)
@@ -93,7 +101,7 @@ public sealed partial class MainWindow
             kit.Note("Diese Funktion ist Administratoren vorbehalten.");
             return false;
         }
-        kit.Note("Für diese Funktion verlangt Downtify eine Anmeldung mit Passwort. Eine gekoppelte App darf sie nicht nutzen. Das Passwort wird nicht gespeichert.");
+        kit.Note("Downtify verlangt dafür einmal dein Passwort. Danach bleibt die App angemeldet; das Passwort selbst wird nicht gespeichert.");
         var card = kit.Card();
         var password = new PasswordBox { Width = 260, PlaceholderText = "Passwort" };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(password, "Passwort");

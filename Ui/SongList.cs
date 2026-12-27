@@ -79,6 +79,16 @@ public sealed partial class MainWindow
         if (((FrameworkElement)sender).DataContext is Track track) AddQueue(track, false);
     }
 
+    // Cover mit Play-Zeichen; ein Klick darauf spielt.
+    private Grid Playable(UIElement cover, Action play)
+    {
+        var art = new Grid { VerticalAlignment = VerticalAlignment.Center, Background = Ink(0, 0, 0, 0) };
+        art.Children.Add(cover);
+        art.Children.Add(new PlayBadge());
+        art.Tapped += (_, e) => { e.Handled = true; play(); };
+        return art;
+    }
+
     private static string Ago(double? added)
     {
         if (added is not > 0) return "";

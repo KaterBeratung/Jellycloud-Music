@@ -1,12 +1,8 @@
-Der ganze Downtify in der App, eine neue Playlist- und Player-Ansicht und Musik entdecken, die noch nicht auf dem Server liegt.
+Kein Anmeldeformular mehr beim Start, dazu Feinschliff an Seitenleiste, Meldungen, Ladekreis, Covern und Hover.
 
-- Playlists umbenennen, löschen, sortieren, teilen, mit eigenem Cover versehen und anheften
-- Neue Playlist- und Albumansicht mit großem Cover, Filter und Tabelle, große Wiedergabe mit ähnlichen Songs, Radio und Credits
-- „Entdecken“: Charts, Empfehlungen, Online-Suche, Künstler- und Albumseiten. Alles lässt sich sofort anhören und direkt auf den Server laden
-- Downloads, Beobachten (Künstler und Playlists), Podcasts und Statistik mit Jahresrückblick
-- Verwaltung: Konto, Geräte, Benutzer, Aktivität, Server-Einstellungen, Wartung und Doktor, Werkzeuge, Sicherungen, Papierkorb, yt-dlp, Benachrichtigungen und Radio
-- Titel bearbeiten, speichern, ersetzen und löschen
-- Zufall, Wiederholen, Herz und Warteschlange zeigen sichtbar, ob sie aktiv sind; Zufall aus stellt die Reihenfolge wieder her
-- Runde Knöpfe und wiederverwendbare Bausteine für alle neuen Seiten
-
-Für Verwaltungsfunktionen bitte mit Benutzername und Passwort anmelden. Wer mit Kopplungscode angemeldet ist, wird beim ersten Zugriff nach dem Passwort gefragt.
+- Mit „Angemeldet bleiben“ verbindet die App beim Start von selbst. Antwortet der Server nicht, gibt es „Erneut versuchen“ statt des Formulars
+- Die Anmeldung für Statistik und Verwaltung bleibt erhalten, weil die App sie bei jedem Start auffrischt. Wer von 0.4.0 oder älter kommt, gibt das Passwort noch einmal ein
+- Cover in Titellisten zeigen ein Play-Zeichen und spielen beim Anklicken
+- Beim Überfahren leuchtet die ganze Zeile oder Kachel auf, und ein Klick irgendwo darauf öffnet sie
+- Die Scrollleiste der Seitenleiste liegt nicht mehr über den Knöpfen
+- Meldungen stehen mittig über dem Play-Knopf, der Ladekreis mitten auf der Seite

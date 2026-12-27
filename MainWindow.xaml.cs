@@ -48,6 +48,10 @@ public sealed partial class MainWindow : Window
         InitBrowser();
         InitLive();
         InitPreferences();
+        try { remembered = SessionStore.Read(); }
+        catch { Message(LoginError, "Die gespeicherte Anmeldung konnte nicht gelesen werden."); }
+        // Schon vor dem ersten Bild entscheiden, damit das Anmeldeformular nicht aufblitzt.
+        if (remembered != null) ShowStart();
         Closed += (_, _) =>
         {
             SaveState();
@@ -105,6 +109,7 @@ public sealed partial class MainWindow : Window
         Address.IsEnabled = User.IsEnabled = Password.IsEnabled = Code.IsEnabled = Remember.IsEnabled = SwitchMode.IsEnabled = Local.IsEnabled = Refresh.IsEnabled = Disconnect.IsEnabled = !value;
         Busy.IsActive = value;
         Busy.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        ConnectArrow.Visibility = V(!value);
         ConnectLabel.Text = value ? "Abbrechen" : "Verbinden";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ConnectButton, ConnectLabel.Text);
     }
@@ -135,19 +140,55 @@ public sealed partial class MainWindow : Window
     }
 
     private CancellationTokenSource? connecting;
+    private Session? remembered;
     private async void Restore(object sender, RoutedEventArgs e)
     {
         Root.Loaded -= Restore;
+        if (remembered != null) await Reconnect(remembered);
+    }
+
+    private async Task Reconnect(Session saved)
+    {
+        Address.Text = saved.Address;
+        User.Text = saved.User;
         try
         {
-            if (SessionStore.Read() is not { } saved) return;
             offline = new Offline(saved);
             OpenOffline.Visibility = V(offline.Read().Length > 0);
-            Address.Text = saved.Address;
-            User.Text = saved.User;
-            await LoginAsync(saved);
         }
-        catch { Message(LoginError, "Die gespeicherte Anmeldung konnte nicht gelesen werden."); }
+        catch { OpenOffline.Visibility = Visibility.Collapsed; }
+        ShowStart();
+        await LoginAsync(saved);
+    }
+
+    // Wartebildschirm für die gespeicherte Anmeldung; mit Meldung, wenn der Server nicht antwortet.
+    private void ShowStart(string? problem = null)
+    {
+        Welcome.Visibility = Visibility.Collapsed;
+        Starting.Visibility = Visibility.Visible;
+        StartRing.IsActive = problem == null;
+        StartRing.Visibility = V(problem == null);
+        StartText.Text = problem ?? "Verbinde mit deinem Server …";
+        StartRetry.Visibility = V(problem != null);
+        StartOffline.Visibility = OpenOffline.Visibility;
+    }
+
+    private void ShowForm()
+    {
+        Starting.Visibility = Visibility.Collapsed;
+        StartRing.IsActive = false;
+        Welcome.Visibility = Visibility.Visible;
+    }
+
+    private async void RetryStart(object sender, RoutedEventArgs e)
+    {
+        if (!busy && remembered != null) await Reconnect(remembered);
+    }
+
+    private void ChangeLogin(object sender, RoutedEventArgs e)
+    {
+        connecting?.Cancel();
+        ShowForm();
     }
 
     private void SubmitKey(object sender, KeyRoutedEventArgs e)
@@ -184,10 +225,17 @@ public sealed partial class MainWindow : Window
             connecting.Token.ThrowIfCancellationRequested();
             if (Remember.IsChecked == true) SessionStore.Save(session);
             else SessionStore.Clear();
+            remembered = Remember.IsChecked == true ? session : null;
             server = candidate;
             candidate = null;
             offline = new Offline(session);
             ShowLibrary(tracks);
+            if (saved != null && server is { SignedIn: true } api)
+            {
+                await api.KeepWebAlive(lifetime.Token);
+                if (api != server) return;
+                if (!api.SignedIn) KeepSession();
+            }
             await SyncExtras();
         }
         catch (OperationCanceledException) when (connecting.IsCancellationRequested) { }
@@ -199,7 +247,15 @@ public sealed partial class MainWindow : Window
                 OpenOffline.Visibility = Visibility.Collapsed;
                 offline = null;
             }
-            Message(LoginError, Describe(ex));
+            // Nur eine ungültige Anmeldung führt zum Formular zurück, ein stummer Server nicht.
+            var retry = saved != null && server == null && ex is not InvalidDataException
+                and not HttpRequestException { StatusCode: HttpStatusCode.Unauthorized };
+            if (retry) ShowStart(Describe(ex));
+            else
+            {
+                Message(LoginError, Describe(ex));
+                if (server == null) ShowForm();
+            }
         }
         finally
         {
@@ -212,6 +268,7 @@ public sealed partial class MainWindow : Window
 
     private void ClearSession()
     {
+        remembered = null;
         try { SessionStore.Clear(); }
         catch { Message(LoginError, "Gespeicherte Anmeldung konnte nicht entfernt werden."); }
     }
@@ -230,9 +287,11 @@ public sealed partial class MainWindow : Window
         library = visible = [];
         Songs.ItemsSource = null;
         Library.Visibility = Visibility.Collapsed;
-        Welcome.Visibility = Visibility.Visible;
+        ShowForm();
         Password.Password = Code.Text = "";
         Message(Notice);
+        // Nach dem Offline-Betrieb ist man noch angemeldet: gleich wieder verbinden.
+        if (remembered != null && !busy) _ = Reconnect(remembered);
     }
 
     private void HandleError(Exception ex)
@@ -294,7 +353,8 @@ public sealed partial class MainWindow : Window
     {
         library = tracks;
         Search.Text = "";
-        Welcome.Visibility = Visibility.Collapsed;
+        Welcome.Visibility = Starting.Visibility = Visibility.Collapsed;
+        StartRing.IsActive = false;
         Library.Visibility = Visibility.Visible;
         SourceName.Text = server?.Current?.User ?? (offlineMode ? "Offline" : "Lokale Musik");
         Refresh.Text = server == null ? "Dateien hinzufügen" : "Aktualisieren";

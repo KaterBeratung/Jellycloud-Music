@@ -190,7 +190,12 @@ public sealed partial class MainWindow
                 button.Click += (_, _) => window.Run(open);
                 Grid.SetColumn(button, 1);
                 middle = button;
-                grid.DoubleTapped += (_, _) => window.Run(open);
+                // Bild, Text und Pfeil leuchten gemeinsam auf; der Rand gleicht den Innenabstand wieder aus.
+                grid.Margin = new Thickness(-8, 3, -6, 3);
+                grid.Padding = new Thickness(8, 5, 8, 5);
+                grid.CornerRadius = new CornerRadius(10);
+                Hover.Quiet(button);
+                Hover.Whole(grid, () => window.Run(open));
             }
             grid.Children.Add(middle);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
@@ -312,6 +317,10 @@ public sealed partial class MainWindow
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, tile.Title + ", " + tile.Subtitle);
             open.Click += (_, _) => window.Run(tile.Open);
+            card.CornerRadius = new CornerRadius(16);
+            card.Padding = new Thickness(0, 0, 0, 8);
+            Hover.Quiet(open);
+            Hover.Whole(card, () => window.Run(tile.Open));
             var art = new Grid();
             art.Children.Add(open);
             if (tile.Play is { } start)

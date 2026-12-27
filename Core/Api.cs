@@ -34,6 +34,15 @@ public sealed partial class Downtify
 
     public void ForgetWeb() { if (Current != null) Current = Current with { Web = null, Role = null }; }
 
+    // Die Web-Sitzung läuft 30 Tage nach der letzten Nutzung ab. Ein Aufruf bei jedem Start hält sie am Leben.
+    // Ist sie doch abgelaufen, vergisst Call sie und die App bleibt über ihren Geräteschlüssel angemeldet.
+    public async Task KeepWebAlive(CancellationToken ct)
+    {
+        if (!SignedIn) return;
+        try { await Get("api/me", ct); }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or JsonException) { }
+    }
+
     private HttpRequestMessage Request(HttpMethod method, string path, HttpContent? content)
     {
         var request = new HttpRequestMessage(method, path) { Content = content };
