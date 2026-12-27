@@ -91,6 +91,12 @@ public sealed partial class MainWindow
                 File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
                 return;
             }
+            if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_TOOLS")=="1")
+            {
+                await CaptureTools(Shot);
+                File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
+                return;
+            }
             if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_VIDEO")=="1")
             {
                 await CaptureVideo(Shot);
@@ -434,6 +440,25 @@ public sealed partial class MainWindow
     }
     // Kopfzeile beim Scrollen, Spaltenköpfe, „Playlist bearbeiten“, Seitenleiste und Abstände.
     // Braucht auf dem Testserver drei importierte Playlists: von Spotify, beobachtet und ohne Quelle.
+    // Filtern und Sortieren: auf jeder Liste sichtbar und wirksam.
+    private async Task CaptureTools(Func<string,Task> shot)
+    {
+        void Log(string line)=>File.AppendAllText("obj/pages.log",line+Environment.NewLine);
+        async Task Type(Microsoft.UI.Xaml.Controls.TextBox box,string word){box.Text=word;await Task.Delay(400);}
+        Go("Tracks"); await shot("tracks"); var all=visible.Length;
+        await Type(Find,"pan"); await shot("tracksfilter"); Log($"Titel: {all} → {visible.Length} mit „pan“");
+        await Type(Find,"zzz"); await shot("tracksnone"); Log($"Ohne Treffer: {Empty.Text}");
+        Go("Albums"); await shot("albums"); all=((Core.Shelf[])Tiles.ItemsSource).Length;
+        await Type(Find,"med"); await shot("albumsfilter"); Log($"Alben: {all} → {((Core.Shelf[])Tiles.ItemsSource).Length} mit „med“, Feld leer beim Öffnen={all>0}");
+        Go("Lists"); await shot("lists"); Log($"Nach Seitenwechsel Filterfeld leer={Find.Text.Length==0}");
+        Go("Likes"); await shot("likes");
+        Go("Detail",lists.OrderByDescending(x=>x.Tracks.Length).First(),true); await shot("playlist");
+        ChooseSort(new(Core.SortKey.Title)); await Task.Delay(300); await shot("playlistsorted");
+        Log($"Playlist sortiert: {headSortLabel?.Text}, erster Titel {visible.FirstOrDefault()?.Title}");
+        Go("Detail",albums.OrderByDescending(x=>x.Tracks.Length).First(),true); await shot("album");
+        if(FindArtist("Kevin MacLeod") is {} artist){Go("Detail",artist,true); await Task.Delay(5000); await shot("artist");}
+    }
+
     private async Task CaptureSync(Func<string,Task> shot)
     {
         var api=server!;

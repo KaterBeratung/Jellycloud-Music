@@ -170,22 +170,23 @@
      </StackPanel>
     </ScrollViewer>
     <Grid x:Name="Browse" Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto" Visibility="Collapsed">
-     <Grid x:Name="BrowseHeader" Margin="30,12,22,12" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+     <Grid x:Name="BrowseHeader" Margin="30,12,22,12" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
       <StackPanel VerticalAlignment="Center">
        <TextBlock x:Name="Headline" FontSize="28" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
        <TextBlock x:Name="Summary" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
       </StackPanel>
-      <!-- Erst abspielen, dann mischen; die Sortierung steht rechts gegenüber. -->
+      <!-- Erst abspielen, dann mischen; Filtern und Sortieren stehen rechts gegenüber. -->
       <StackPanel x:Name="PlayRow" Grid.Row="1" Orientation="Horizontal" Spacing="12" Margin="0,14,0,0">
        <local:PillButton x:Name="PlayAll" Width="52" Height="52" MinWidth="0" Padding="0" BorderThickness="0" Background="{StaticResource Accent}" Foreground="#151127" Click="PlayVisible" AutomationProperties.Name="Abspielen" ToolTipService.ToolTip="Abspielen"><FontIcon x:Name="PlayAllIcon" Glyph="&#xF5B0;" FontSize="18" Margin="2,0,0,0"/></local:PillButton>
        <Button x:Name="ShuffleAll" Style="{StaticResource IconButton}" Width="44" Height="44" CornerRadius="22" VerticalAlignment="Center" AutomationProperties.Name="Zufällig abspielen" ToolTipService.ToolTip="Zufällig abspielen" Click="ShuffleVisible"><FontIcon Glyph="&#xE8B1;" FontSize="20"/></Button>
       </StackPanel>
-      <DropDownButton x:Name="Order" Grid.Column="1" Height="40" CornerRadius="20" BorderThickness="0" Background="#1CFFFFFF" VerticalAlignment="Center" AutomationProperties.Name="Sortieren" ToolTipService.ToolTip="Sortieren">
+      <TextBox x:Name="Find" Grid.Column="1" Width="240" MinHeight="40" CornerRadius="20" Padding="16,10,16,8" VerticalAlignment="Center" PlaceholderText="Filtern" AutomationProperties.Name="Liste filtern" TextChanged="FindChanged"/>
+      <DropDownButton x:Name="Order" Grid.Column="2" Height="40" CornerRadius="20" BorderThickness="0" Background="#1CFFFFFF" VerticalAlignment="Center" AutomationProperties.Name="Sortieren" ToolTipService.ToolTip="Sortieren">
        <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8CB;" FontSize="14"/><TextBlock x:Name="SortLabel" FontSize="13"/></StackPanel>
        <DropDownButton.Flyout><MenuFlyout Placement="BottomEdgeAlignedRight" Opening="SortOpening"/></DropDownButton.Flyout>
       </DropDownButton>
-      <Button x:Name="NewList" Style="{StaticResource IconButton}" AutomationProperties.Name="Playlist erstellen" ToolTipService.ToolTip="Playlist erstellen" Click="NewPlaylist" Grid.Column="2" Background="#26FFFFFF"><FontIcon Glyph="&#xE710;" FontSize="17"/></Button>
-      <Button x:Name="DetailMenu" Grid.Column="3" Style="{StaticResource IconButton}" Background="#1CFFFFFF" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="Weitere Optionen" ToolTipService.ToolTip="Weitere Optionen" Click="DetailMenuClick"><FontIcon Glyph="&#xE712;" FontSize="16"/></Button>
+      <Button x:Name="NewList" Style="{StaticResource IconButton}" AutomationProperties.Name="Playlist erstellen" ToolTipService.ToolTip="Playlist erstellen" Click="NewPlaylist" Grid.Column="3" Background="#26FFFFFF"><FontIcon Glyph="&#xE710;" FontSize="17"/></Button>
+      <Button x:Name="DetailMenu" Grid.Column="4" Style="{StaticResource IconButton}" Background="#1CFFFFFF" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="Weitere Optionen" ToolTipService.ToolTip="Weitere Optionen" Click="DetailMenuClick"><FontIcon Glyph="&#xE712;" FontSize="16"/></Button>
      </Grid>
      <Grid Grid.Row="1" x:Name="SearchBar" ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="30,0,30,10">
       <TextBox x:Name="Search" PlaceholderText="Titel, Künstler oder Album" AutomationProperties.Name="Mediathek durchsuchen" Padding="16,10" TextChanged="QueryChanged" KeyDown="SearchKey"/>

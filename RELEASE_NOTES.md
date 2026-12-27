@@ -8,6 +8,7 @@ Musikvideos, neues Logo, und du siehst sofort, was schon auf deinem Server liegt
 - Die Playlist-Suche findet auch öffentliche Playlists bei Deezer (der Suchbegriff geht dafür an Deezer)
 - Playlists bearbeiten: Name, eigenes Bild, Reihenfolge und Titel in einem Fenster; eigene Playlist-Bilder werden jetzt auch angezeigt
 - Verknüpfte Playlists auf neue Titel prüfen und die fehlenden laden
+- Filtern und Sortieren direkt sichtbar auf allen Listenseiten
 - „In Playlist anzeigen“ im Menü eines Titels
 - Aufgeräumte Seitenleiste; Beobachten, Statistik und Verwaltung liegen unter „Mehr“, „Zuletzt gehört“ steht auf der Startseite
 - Beim Scrollen bleibt der Name der Seite oben stehen, die Einstellungen scrollen weich

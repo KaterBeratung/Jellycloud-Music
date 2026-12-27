@@ -93,7 +93,7 @@ public sealed partial class MainWindow
             panel.Children.Add(actions);
         }
 
-        panel.Children.Add(ListFilter());
+        panel.Children.Add(ListTools());
         Pin(item.Name, line, item.Tracks.Length == 0 ? null : () =>
         {
             if (IsSource(SourceKey(item))) Toggle(this, new RoutedEventArgs());
@@ -102,12 +102,39 @@ public sealed partial class MainWindow
         return panel;
     }
 
+    // Filtern und Sortieren stehen direkt über der Liste.
+    private Grid ListTools()
+    {
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(ListFilter());
+
+        var label = headSortLabel = new TextBlock { Text = SortText(), FontSize = 13 };
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        content.Children.Add(new FontIcon { Glyph = "\uE8CB", FontSize = 14 });
+        content.Children.Add(label);
+        var menu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
+        menu.Opening += SortOpening;
+        var sort = new DropDownButton
+        {
+            Content = content, Flyout = menu, Height = 40, CornerRadius = new CornerRadius(20),
+            BorderThickness = new Thickness(0), Background = Ink(255, 255, 255, 28)
+        };
+        Label(sort, "Sortieren");
+        Grid.SetColumn(sort, 1);
+        row.Children.Add(sort);
+        // Schmal bleibt nur das Zeichen, damit das Filterfeld Platz hat.
+        row.SizeChanged += (_, e) => label.Visibility = V(e.NewSize.Width >= 560);
+        return row;
+    }
+
     private TextBox ListFilter()
     {
         var filter = new TextBox
         {
             PlaceholderText = "Nach Titel, Künstler oder Album filtern",
-            Padding = new Thickness(16, 10, 16, 8), Text = Search.Text
+            Padding = new Thickness(16, 10, 16, 8), MinHeight = 40, Text = Search.Text
         }.Capsule();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, "In dieser Liste filtern");
         filter.TextChanged += (_, _) =>

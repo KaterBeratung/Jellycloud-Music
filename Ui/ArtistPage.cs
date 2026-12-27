@@ -166,7 +166,7 @@ public sealed partial class MainWindow
         row.Children.Add(ActionRow(play, shuffle));
         row.Children.Add(actions);
         panel.Children.Add(row);
-        panel.Children.Add(ListFilter());
+        panel.Children.Add(ListTools());
         Pin(item.Name, row, item.Tracks.Length > 0 ? () => PlayVisible(this, new RoutedEventArgs()) : null);
         MarkSource();
         return panel;

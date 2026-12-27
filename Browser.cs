@@ -84,6 +84,7 @@ public sealed partial class MainWindow
         ShowSimilar.Content=bodyWidth<520 ? "Ähnlich" : "Ähnliche Songs";
         PlayerTabs.Spacing=bodyWidth<520 ? 4 : 8; PlayerTabs.InvalidateMeasure();
         SortLabel.Visibility=V(bodyWidth>760);
+        Find.Width=bodyWidth<620 ? 150 : bodyWidth<900 ? 190 : 260;
         HeroArt.Width = HeroArt.Height = Math.Clamp(bodyWidth*.26,110,230);
         HeroArt.Visibility = V(bodyWidth >= 545);
         ShowVideo();
@@ -295,8 +296,10 @@ public sealed partial class MainWindow
         NewList.Visibility=V(page=="Lists" && (server?.CanEdit ?? true));
         DetailMenu.Visibility=V(page=="Podcasts" && server!=null || page=="Lists" && server!=null);
         PlayRow.Visibility=V(!tile);
-        // Bei Titellisten steht die Sortierung neben den Play-Knöpfen, bei Kacheln neben der Überschrift.
-        foreach(var part in new FrameworkElement[]{Order,NewList,DetailMenu})
+        // Bei Titellisten stehen Filter und Sortierung neben den Play-Knöpfen, bei Kacheln neben der Überschrift.
+        Find.Visibility=V(page is not ("Search" or "Detail"));
+        if(Find.Visibility==Visibility.Visible && Find.Text!=Search.Text) Find.Text=Search.Text;
+        foreach(var part in new FrameworkElement[]{Find,Order,NewList,DetailMenu})
         {
             Grid.SetRow(part,tile ? 0 : 1);
             part.Margin=new Thickness(0,tile ? 0 : 14,0,0);
@@ -319,20 +322,25 @@ public sealed partial class MainWindow
         if(page=="View") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; return; }
         ShowCover(Backdrop,detail?.Art ?? library.FirstOrDefault());
         Backdrop.Opacity=page=="Detail"?.36:.16;
-        if(tile)
-        {
-            var source=page switch {
-                "Albums"=>albums.OrderBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).ToArray(),
-                "Artists"=>artists,"Lists"=>lists,_=>shows};
-            var shelves=Sorting.Shelves(source,CurrentSort);
-            Tiles.ItemsSource=shelves;
-            Summary.Text=shelves.Length==1 ? "1 Eintrag" : shelves.Length+" Einträge";
-            Empty.Text=shelves.Length>0?"":page switch {
-                "Lists"=>NewList.Visibility==Visibility.Visible?"Über + eine Playlist erstellen.":"Keine Playlists vorhanden.",
-                "Podcasts"=>"Keine abonnierten Podcasts. Über „…“ oben rechts abonnieren.","Albums"=>"Keine Albumangaben vorhanden.",_=>"Keine Einträge."};
-            visible=library;
-        }
+        if(tile) ShowTiles();
         else Filter();
+    }
+
+    private void ShowTiles()
+    {
+        var source=page switch {
+            "Albums"=>albums.OrderBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).ToArray(),
+            "Artists"=>artists,"Lists"=>lists,_=>shows};
+        var word=Search.Text.Trim();
+        bool Has(string text)=>text.Contains(word,StringComparison.CurrentCultureIgnoreCase);
+        if(word.Length>0) source=source.Where(s=>Has(s.Name) || page=="Albums" && Has(s.Subtitle)).ToArray();
+        var shelves=Sorting.Shelves(source,CurrentSort);
+        Tiles.ItemsSource=shelves;
+        Summary.Text=shelves.Length==1 ? "1 Eintrag" : shelves.Length+" Einträge";
+        Empty.Text=shelves.Length>0?"":word.Length>0?"Keine Treffer für „"+word+"“.":page switch {
+            "Lists"=>NewList.Visibility==Visibility.Visible?"Über + eine Playlist erstellen.":"Keine Playlists vorhanden.",
+            "Podcasts"=>"Keine abonnierten Podcasts. Über „…“ oben rechts abonnieren.","Albums"=>"Keine Albumangaben vorhanden.",_=>"Keine Einträge."};
+        visible=library;
     }
 
     // ---------- Sortieren ----------
@@ -353,11 +361,19 @@ public sealed partial class MainWindow
             (SortKey.Released,"Erscheinungsdatum"),(SortKey.Duration,"Dauer")]
     };
 
-    private void ShowSortLabel()
+    private TextBlock? headSortLabel;
+
+    private string SortText()
     {
         var choice=CurrentSort;
         var label=SortOptions().FirstOrDefault(o=>o.Key==choice.Key).Label ?? SortOptions()[0].Label;
-        SortLabel.Text=label+(choice.Reverse?" ↑":"");
+        return label+(choice.Reverse?" ↓":"");
+    }
+
+    private void ShowSortLabel()
+    {
+        SortLabel.Text=SortText();
+        if(headSortLabel!=null) headSortLabel.Text=SortLabel.Text;
     }
 
     private void SortOpening(object? sender,object e) => FillSort(((MenuFlyout)sender!).Items);
@@ -387,6 +403,13 @@ public sealed partial class MainWindow
 
     // ---------- Titellisten ----------
 
+    private void FindChanged(object sender,TextChangedEventArgs e)
+    {
+        if(switching || Find.Visibility!=Visibility.Visible || Search.Text==Find.Text) return;
+        Search.Text=Find.Text;
+        if(IsTilePage) ShowTiles(); else Filter();
+    }
+
     private void QueryChanged(object sender,TextChangedEventArgs e)
     {
         if(!switching && page=="Search") {Message(Notice); Filter();}
@@ -408,7 +431,7 @@ public sealed partial class MainWindow
         BuildHeader();
         Songs.ItemsSource=visible;
         Songs.SelectedItem=queue.Current;
-        Empty.Text=visible.Length!=0 || page=="Detail" || page=="Search" && Search.Text.Trim().Length>0 ? "" : page switch {
+        Empty.Text=visible.Length!=0 || page=="Detail" || page=="Search" && Search.Text.Trim().Length>0 ? "" : Search.Text.Trim().Length>0 ? "Keine Treffer für „"+Search.Text.Trim()+"“." : page switch {
             "Recent"=>"Noch keine Wiedergabe in dieser Sitzung.",
             "Likes"=>"Über das Herz neben einem Titel zu Favoriten hinzufügen.",
             "Offline"=>"Über die Titeloptionen offline speichern.",

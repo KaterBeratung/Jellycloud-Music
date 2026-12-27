@@ -58,13 +58,6 @@ public sealed partial class MainWindow
             }
             else items.Add(MenuItem("Fehlende Titel online finden", () => FindAlbumOnline(item), "\uE774"));
         }
-        // Beschreibt die Liste selbst: Sortieren gehört auf der Detailseite ins Menü.
-        if (page == "Detail" && detail == item)
-        {
-            var sort = new MenuFlyoutSubItem { Text = "Sortieren", Icon = new FontIcon { Glyph = "\uE8CB" } };
-            FillSort(sort.Items);
-            items.Add(sort);
-        }
         if (list == null && Zippable(item)) items.Add(MenuItem("Als ZIP herunterladen", () => SaveArchive(item), "\uE896"));
         if (list is { Mine: true, Liked: false })
         {
