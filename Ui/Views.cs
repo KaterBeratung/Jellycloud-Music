@@ -1,0 +1,112 @@
+using System.Net.Http;
+using JellycloudMusic.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace JellycloudMusic;
+
+// Öffnet Seiten aus dem Baukasten, lädt sie neu und kümmert sich um Fehler und Anmeldung.
+public sealed partial class MainWindow
+{
+    private View? current;
+    private CancellationTokenSource building = new();
+
+    private void Open(View view) => Go("View", remember: true, view: view);
+
+    // Jede Aktion eines Knopfs läuft hier durch.
+    private async void Run(Func<Task> action, Control? source = null)
+    {
+        var api = server;
+        if (source != null) source.IsEnabled = false;
+        try { await action(); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            if (closed || api != server) return;
+            HandleError(ex);
+            if (ex is ApiException { Status: System.Net.HttpStatusCode.Unauthorized }) { KeepSession(); await BuildView(true); }
+        }
+        finally { if (source != null) source.IsEnabled = true; }
+    }
+
+    private async Task BuildView(bool keep)
+    {
+        if (page != "View" || current is not { } view || server is not { } api) return;
+        building.Cancel();
+        building = CancellationTokenSource.CreateLinkedTokenSource(this.view.Token);
+        var ct = building.Token;
+        var panel = new StackPanel { Spacing = 14, Margin = new Thickness(28, 10, 28, 90) };
+        var offset = ViewPane.VerticalOffset;
+        var ring = new ProgressRing { IsActive = true, Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Left };
+        var kit = new PageKit(this, panel, api, ct);
+        if (!keep)
+        {
+            panel.Children.Add(ring);
+            ViewPane.Content = panel;
+        }
+        try
+        {
+            await view.Build(kit);
+        }
+        catch (Exception ex)
+        {
+            if (ct.IsCancellationRequested) return;
+            if (ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized }) { HandleError(ex); return; }
+            if (ex is ApiException { Status: System.Net.HttpStatusCode.Unauthorized }) KeepSession();
+            kit.Note(Describe(ex), true);
+            kit.Actions(kit.Button("Erneut versuchen", () => BuildView(false), "\uE72C"));
+        }
+        if (ct.IsCancellationRequested) return;
+        panel.Children.Remove(ring);
+        if (!keep) return;
+        ViewPane.Content = panel;
+        ViewPane.UpdateLayout();
+        ViewPane.ChangeView(null, offset, null, true);
+    }
+
+    private async void RefreshAfter(int seconds, CancellationToken ct)
+    {
+        try { await Task.Delay(TimeSpan.FromSeconds(seconds), ct); }
+        catch (OperationCanceledException) { return; }
+        // Während eines Dialogs oder einer Eingabe nichts unter den Fingern wegziehen.
+        while (dialogOpen || Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox or PasswordBox)
+        {
+            try { await Task.Delay(1000, ct); }
+            catch (OperationCanceledException) { return; }
+        }
+        if (!ct.IsCancellationRequested) await BuildView(true);
+    }
+
+    // Die geänderte Anmeldung nur behalten, wenn sie schon gespeichert war.
+    private void KeepSession()
+    {
+        try { if (server?.Current is { } session && SessionStore.Read() != null) SessionStore.Save(session); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { }
+    }
+
+    // Für Funktionen, die Downtify nur einem angemeldeten Browser erlaubt.
+    private bool Unlocked(PageKit kit, bool admin = false)
+    {
+        if (kit.Api.Admin || !admin && kit.Api.SignedIn) return true;
+        if (kit.Api.SignedIn)
+        {
+            kit.Note("Diese Funktion ist Administratoren vorbehalten.");
+            return false;
+        }
+        kit.Note("Für diese Funktion verlangt Downtify eine Anmeldung mit Passwort. Eine gekoppelte App darf sie nicht nutzen. Das Passwort wird nicht gespeichert.");
+        var card = kit.Card();
+        var password = new PasswordBox { Width = 260, PlaceholderText = "Passwort" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(password, "Passwort");
+        async Task Unlock()
+        {
+            if (password.Password.Length == 0) return;
+            await kit.Api.SignInWeb(kit.Api.Current!.User, password.Password, kit.Ct);
+            KeepSession();
+            await BuildView(false);
+        }
+        password.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) Run(Unlock); };
+        kit.Row(card, "Anmelden als " + kit.Api.Current!.User, "Schaltet die Verwaltungsfunktionen frei", null, null,
+            password, kit.Button("Freischalten", Unlock, primary: true));
+        return false;
+    }
+}

@@ -20,6 +20,7 @@ public sealed class Settings
     public bool AutoUpdate { get; set; } = true;
     public double Volume { get; set; } = 70;
     public int Repeat { get; set; }
+    public bool Shuffle { get; set; }
     public Dictionary<string, SortChoice> Sorting { get; set; } = new();
     public WindowPlacement? Window { get; set; }
     public LastQueue? Last { get; set; }

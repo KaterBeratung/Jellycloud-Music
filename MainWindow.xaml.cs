@@ -112,6 +112,7 @@ public sealed partial class MainWindow : Window
     private string Describe(Exception e) => e switch
     {
         InvalidDataException => e.Message,
+        ApiException => e.Message,
         HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "Zugangsdaten oder Kopplungscode ungültig. Bitte erneut anmelden.",
         HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } => "Zu viele Versuche. Bitte warte einen Moment.",
         HttpRequestException { StatusCode: HttpStatusCode.NotFound } when server != null => "Eintrag oder Funktion nicht gefunden. Bitte aktualisieren.",
@@ -300,7 +301,8 @@ public sealed partial class MainWindow : Window
         Refresh.Visibility = V(!offlineMode);
         Disconnect.Text = server == null ? "Schließen" : "Abmelden";
         PodcastLink.Visibility = V(server?.HasPodcasts == true);
-        DownloadsLink.Visibility = OfflineLink.Visibility = V(server != null);
+        DownloadsLink.Visibility = OfflineLink.Visibility = StatsLink.Visibility = ManageLink.Visibility = V(server != null);
+        DiscoverLink.Visibility = WatchLink.Visibility = V(server is { LibraryOnly: false });
         Reindex();
         Go("Home");
         RestoreQueue();

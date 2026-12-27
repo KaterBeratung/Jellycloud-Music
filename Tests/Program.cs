@@ -17,7 +17,7 @@ const string host = "https://demo.invalid/music";
 var handler = new Mock();
 using var api = new Downtify(host, handler);
 var session = await api.ConnectAsync("test", "password", null, null, default);
-Check(session.User == "test" && handler.Body.Contains("device_name"), "Anmeldung und JSON-Format");
+Check(session.User == "test" && handler.Device.Contains("device_name"), "Anmeldung und JSON-Format");
 var tracks = await api.LibraryAsync(true, default);
 Check(tracks.Length == 2 && tracks[0].HasCover && tracks[0].LocalPath == null && tracks[0].Time == "3:07", "Bibliothek und Metadaten");
 Check((await api.StreamAsync(tracks[0], default)).AbsoluteUri == host + "/api/v1/tracks/t1/stream?sig=ok", "Signierte Wiedergabe mit Basispfad");
@@ -26,6 +26,31 @@ queue.Set(tracks, tracks[0]);
 Check(queue.Move(1,false) == tracks[1] && queue.Move(1,false) == null, "Automatisches Ende der Liste");
 Check(queue.Move(1,true) == tracks[0] && queue.Move(-1,true) == tracks[1], "Manueller Titelwechsel");
 Check(PlayQueue.Filter(tracks,"  NACHT ").Single().Id == "t2", "Suche nach Album");
+
+var order = Enumerable.Range(0, 30).Select(i => new Track("s" + i, "T" + i, "X", "Y", 1)).ToArray();
+var shuffled = new PlayQueue();
+shuffled.Set(order, order[4]);
+shuffled.SetShuffle(true);
+Check(shuffled.Shuffle && shuffled.Current == order[4] && !shuffled.Items.SequenceEqual(order) && shuffled.Items.Count == 30, "Zufall mischt und behält den laufenden Titel");
+shuffled.SetShuffle(false);
+Check(shuffled.Items.SequenceEqual(order) && shuffled.Current == order[4], "Zufall aus stellt die Reihenfolge wieder her");
+
+Check(api.SignedIn && api.Admin, "Mit Passwort zusätzlich Web-Sitzung für die Verwaltung");
+await api.Post("api/users", new { username = "neu" }, default);
+Check(handler.Cookie == "downtify_session=web-1" && handler.Bearer == null && handler.Body.Contains("\"username\":\"neu\""), "Verwaltung nur mit Sitzung, ohne Geräteschlüssel");
+Check(handler.Radio == null, "Radio-Kopf nur beim Radio");
+await api.Post("api/v1/radio/wake", null, default);
+Check(handler.Radio == "1", "Radio-Änderung mit eigenem Kopf");
+var refused = await api.Get("api/forbidden", default).ContinueWith(t => t.Exception?.InnerException as ApiException);
+Check(refused is { Status: HttpStatusCode.Forbidden, Message: "Das darf nur ein Administrator." }, "Fehlende Rechte verständlich melden");
+
+using (var relay = new RadioRelay(_ => Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent([4, 5, 6]) { Headers = { ContentType = new("audio/mpeg") } } })))
+using (var listener = new HttpClient())
+{
+    Check(relay.Address.Host == "127.0.0.1" && (await listener.GetByteArrayAsync(relay.Address)).SequenceEqual(new byte[] { 4, 5, 6 }), "Radio-Weiterleitung liefert den Strom");
+    Check((await listener.GetAsync(new Uri(relay.Address, "/falsch"))).StatusCode == HttpStatusCode.NotFound, "Radio-Weiterleitung nur mit der zufälligen Adresse");
+}
+
 using var byCode = new Downtify(host, new Mock());
 Check((await byCode.ConnectAsync("", "", "1234-5678", null, default)).Token == "test-key", "Kopplungscode");
 using var restore = new Downtify(host, new Mock());
@@ -174,13 +199,28 @@ sealed class Mock : HttpMessageHandler
 {
     public bool Revoked, Empty;
     public int Version = 1;
-    public string Body = "", Path = "", Query = "";
+    public string Body = "", Path = "", Query = "", Device = "";
+    public string? Cookie, Bearer, Radio;
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
     {
         var path = req.RequestUri!.AbsolutePath;
         Path = path;
         Query = req.RequestUri.Query;
         Body = req.Content == null ? "" : await req.Content.ReadAsStringAsync(ct);
+        if (path.EndsWith("/auth/token")) Device = Body;
+        Cookie = req.Headers.TryGetValues("Cookie", out var cookies) ? cookies.Single() : null;
+        Bearer = req.Headers.Authorization?.ToString();
+        Radio = req.Headers.TryGetValues("X-Downtify-Radio", out var radio) ? radio.Single() : null;
+        if (path == "/music/api/auth/login")
+        {
+            var signedIn = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"user":{"username":"test","role":"admin"}}""") };
+            signedIn.Headers.Add("Set-Cookie", "downtify_session=web-1; HttpOnly; Path=/");
+            return signedIn;
+        }
+        if (Cookie == "downtify_session=web-1")
+            return path == "/music/api/forbidden"
+                ? new(HttpStatusCode.Forbidden) { Content = new StringContent("""{"detail":"This needs an admin"}""") }
+                : new(HttpStatusCode.OK) { Content = new StringContent("{}") };
         bool secure = !path.EndsWith("/server/info") && !path.Contains("/auth/");
         if (path == "/music/api/stream/file")
             return new(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) { Headers = { ContentType = new("audio/mp4") } } };

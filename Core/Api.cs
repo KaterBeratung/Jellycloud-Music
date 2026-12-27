@@ -1,0 +1,145 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace JellycloudMusic.Core;
+
+// Fehlermeldung des Servers, schon lesbar formuliert.
+public sealed class ApiException(HttpStatusCode status, string message, string? code = null) : Exception(message)
+{
+    public HttpStatusCode Status => status;
+    public string? Code => code;
+}
+
+// Zugriff auf alle übrigen Funktionen von Downtify.
+// Eine gekoppelte App darf nur einen Teil; Verwaltung braucht zusätzlich eine Web-Sitzung wie im Browser.
+public sealed partial class Downtify
+{
+    public bool SignedIn => !string.IsNullOrEmpty(Current?.Web);
+    public bool Admin => SignedIn && Current!.Role == "admin";
+
+    public async Task SignInWeb(string user, string password, CancellationToken ct)
+    {
+        using var response = await web.PostAsJsonAsync("api/auth/login", new { username = user, password }, ct);
+        await Ensure(response, false, ct);
+        var cookie = response.Headers.TryGetValues("Set-Cookie", out var values)
+            ? values.Select(v => Regex.Match(v, "^downtify_session=([^;]+)")).FirstOrDefault(m => m.Success)?.Groups[1].Value
+            : null;
+        if (string.IsNullOrEmpty(cookie)) throw new ApiException(HttpStatusCode.Unauthorized, "Der Server hat keine Sitzung ausgestellt.");
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        Current = Current! with { Web = cookie, Role = body.Obj("user").Str("role") };
+    }
+
+    public void ForgetWeb() { if (Current != null) Current = Current with { Web = null, Role = null }; }
+
+    private HttpRequestMessage Request(HttpMethod method, string path, HttpContent? content)
+    {
+        var request = new HttpRequestMessage(method, path) { Content = content };
+        if (SignedIn) request.Headers.Add("Cookie", "downtify_session=" + Current!.Web);
+        else if (Current != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Current.Token);
+        return request;
+    }
+
+    private async Task<HttpResponseMessage> Perform(HttpMethod method, string path, HttpContent? content, CancellationToken ct, bool radio = false)
+    {
+        var session = SignedIn;
+        var request = Request(method, path, content);
+        // Änderungen am Radio nimmt der Server nur mit diesem Kopf an.
+        if (radio) request.Headers.Add("X-Downtify-Radio", "1");
+        var response = await web.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        try { await Ensure(response, session, ct); }
+        catch { response.Dispose(); throw; }
+        return response;
+    }
+
+    public RadioRelay OpenRadio() => new(ct => Perform(HttpMethod.Get, "api/v1/radio/stream", null, ct));
+
+    public async Task<JsonElement> Call(HttpMethod method, string path, object? body, CancellationToken ct)
+    {
+        var radio = path.StartsWith("api/v1/radio", StringComparison.Ordinal);
+        using var response = await Perform(method, path, body == null ? null : JsonContent.Create(body, body.GetType(), options: Json), ct, radio);
+        var bytes = await response.Content.ReadAsByteArrayAsync(ct);
+        if (bytes.Length == 0) return default;
+        using var document = JsonDocument.Parse(bytes);
+        return document.RootElement.Clone();
+    }
+
+    public Task<JsonElement> Get(string path, CancellationToken ct) => Call(HttpMethod.Get, path, null, ct);
+    public Task<JsonElement> Post(string path, object? body, CancellationToken ct) => Call(HttpMethod.Post, path, body, ct);
+    public Task<JsonElement> Put(string path, object? body, CancellationToken ct) => Call(HttpMethod.Put, path, body, ct);
+    public Task<JsonElement> Patch(string path, object? body, CancellationToken ct) => Call(HttpMethod.Patch, path, body, ct);
+    public Task<JsonElement> Delete(string path, CancellationToken ct, object? body = null) => Call(HttpMethod.Delete, path, body, ct);
+
+    public async Task Upload(HttpMethod method, string path, byte[] bytes, string type, CancellationToken ct)
+    {
+        var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue(type);
+        using var response = await Perform(method, path, content, ct);
+    }
+
+    public async Task<byte[]> Bytes(string path, CancellationToken ct)
+    {
+        using var response = await Perform(HttpMethod.Get, path, null, ct);
+        return await response.Content.ReadAsByteArrayAsync(ct);
+    }
+
+    public async Task SaveTo(string path, Stream destination, CancellationToken ct)
+    {
+        using var response = await Perform(HttpMethod.Get, path, null, ct);
+        await response.Content.CopyToAsync(destination, ct);
+    }
+
+    public static string Q(string value) => Uri.EscapeDataString(value);
+
+    private async Task Ensure(HttpResponseMessage response, bool session, CancellationToken ct)
+    {
+        if (response.IsSuccessStatusCode) return;
+        string? detail = null, code = null;
+        try
+        {
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            if (body.ValueKind == JsonValueKind.Object && body.TryGetProperty("detail", out var d))
+            {
+                if (d.ValueKind == JsonValueKind.String) detail = d.GetString();
+                else if (d.ValueKind == JsonValueKind.Object) { code = d.Str("code"); detail = d.Str("message"); }
+                else if (d.ValueKind == JsonValueKind.Array) detail = string.Join(", ", d.EnumerateArray().Select(x => x.Str("msg")));
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException) { }
+        var status = response.StatusCode;
+        if (status == HttpStatusCode.Unauthorized)
+        {
+            // Nur die Web-Sitzung ist abgelaufen, die App bleibt angemeldet.
+            if (session) { ForgetWeb(); throw new ApiException(status, "Die Anmeldung für die Verwaltung ist abgelaufen."); }
+            if (response.RequestMessage?.RequestUri?.AbsolutePath.EndsWith("/api/auth/login") == true)
+                throw new ApiException(status, "Benutzername oder Passwort ist falsch.");
+            throw new HttpRequestException("Abgemeldet", null, status);
+        }
+        throw new ApiException(status, Explain(status, code, detail), code);
+    }
+
+    private static string Explain(HttpStatusCode status, string? code, string? detail) => code switch
+    {
+        "trash_not_configured" => "Der Papierkorb ist auf dem Server nicht eingerichtet.",
+        "admin_required" => "Das darf nur ein Administrator.",
+        "track_is_playing" => "Der Titel wird gerade abgespielt.",
+        "library_task_active" => "Gerade läuft eine andere Aufgabe in der Mediathek.",
+        "wanted_busy" => "Es läuft bereits eine Suche oder ein Download.",
+        "confirmation_expired" or "confirmation_invalid" => "Die Bestätigung ist abgelaufen. Bitte noch einmal.",
+        "file_changed" => "Die Datei hat sich inzwischen geändert.",
+        "formats_none" => "Für diese Formate gibt es nichts umzuwandeln. MP3 ist das Zielformat.",
+        "dedupe_rescan" => "Bitte zuerst die Gesundheitsprüfung noch einmal starten.",
+        "doctor_busy" => "Es läuft bereits eine Prüfung.",
+        "navidrome_off" or "navidrome_not_configured" => "Navidrome ist auf dem Server nicht eingerichtet.",
+        _ => status switch
+        {
+            HttpStatusCode.Forbidden => detail == "This needs an admin" ? "Das darf nur ein Administrator."
+                : detail == "This needs a signed-in browser" ? "Dafür bitte mit Passwort anmelden." : "Dafür fehlen die Rechte." ,
+            HttpStatusCode.TooManyRequests => "Zu viele Versuche. Bitte warte einen Moment.",
+            (HttpStatusCode)507 => "Dein Speicherkontingent auf dem Server ist voll.",
+            _ => string.IsNullOrWhiteSpace(detail ?? code) ? $"Der Server antwortet mit HTTP {(int)status}." : "Server: " + (detail ?? code)
+        }
+    };
+}

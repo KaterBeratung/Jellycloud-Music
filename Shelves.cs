@@ -27,10 +27,13 @@ public sealed partial class MainWindow
         return section;
     }
 
-    private Grid Carousel(IEnumerable<Shelf> items)
+    private Grid Carousel(IEnumerable<Shelf> items) => Arrows(items.Take(24).Select(Card));
+
+    // Eine Reihe, die statt eines Rollbalkens Pfeile an den Seiten hat.
+    private Grid Arrows(IEnumerable<FrameworkElement> cards)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Background = Ink(0, 0, 0, 0) };
-        foreach (var item in items.Take(24)) row.Children.Add(Card(item));
+        foreach (var card in cards) row.Children.Add(card);
         var scroll = new ScrollViewer
         {
             HorizontalScrollMode = ScrollMode.Enabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
@@ -192,8 +195,9 @@ public sealed partial class MainWindow
     {
         var tracks = Playable(item.Tracks);
         if (tracks.Length == 0) { Enter(item); return; }
-        queue.Set(tracks, tracks[shuffle ? Random.Shared.Next(tracks.Length) : 0]);
-        if (shuffle) queue.Mix();
+        if (shuffle) SetShuffle(true);
+        queue.Set(tracks, tracks[queue.Shuffle ? Random.Shared.Next(tracks.Length) : 0]);
+        SetSource(SourceKey(item), item.Name, () => Enter(item));
         StartTrack(queue.Current!);
     }
 
@@ -215,9 +219,10 @@ public sealed partial class MainWindow
             Item("In die Warteschlange", () => AddQueue(tracks, false));
             menu.Items.Add(new MenuFlyoutSeparator());
         }
-        Item("Öffnen", () => Enter(item));
+        if (page != "Detail" || detail != item) Item("Öffnen", () => Enter(item));
         if (!item.Portrait && item.List == null && item.Podcast == null && item.Art is { } art && art.Credit.Length > 0)
             Item("Zum Künstler", () => OpenArtist(art with { Artist = art.Credit }));
+        ExtendMenu(item, menu.Items);
         menu.ShowAt(anchor);
     }
 

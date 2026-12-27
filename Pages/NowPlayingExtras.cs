@@ -1,0 +1,211 @@
+using JellycloudMusic.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+
+namespace JellycloudMusic;
+
+// Reiter der großen Ansicht: ähnliche Songs mit Radios und die Angaben zum Titel.
+public sealed partial class MainWindow
+{
+    private readonly Dictionary<string, Track[]> similar = new();
+
+    private static TextBlock Caption(string text) => new()
+    {
+        Text = text, FontSize = 19, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 2)
+    };
+
+    // Erst beim Dienst für ähnliche Titel fragen, sonst aus der eigenen Mediathek wählen.
+    private async Task<Track[]> SimilarTracks(Track track)
+    {
+        if (similar.TryGetValue(track.Id, out var known)) return known;
+        var tracks = Array.Empty<Track>();
+        if (server is { LibraryOnly: false } api)
+        {
+            var artist = track.Artist.Split(',', ';')[0].Trim();
+            var data = await Optional(api.Get($"api/similar/tracks?artist={Downtify.Q(artist)}&track={Downtify.Q(track.Title)}&limit=25", lifetime.Token), lifetime.Token);
+            tracks = Entries(data.Items("tracks")).Select(StreamTrack).Where(t => t.Id != track.Id).ToArray();
+        }
+        if (tracks.Length == 0)
+        {
+            var near = library.Where(t => t.Id != track.Id && (t.Artist.Equals(track.Artist, StringComparison.OrdinalIgnoreCase)
+                || !string.IsNullOrEmpty(track.Genre) && t.Genre == track.Genre)).ToArray();
+            Random.Shared.Shuffle(near);
+            tracks = near.Take(25).ToArray();
+        }
+        if (similar.Count > 40) similar.Clear();
+        return similar[track.Id] = tracks;
+    }
+
+    private async void ShowSimilarPane(Track track)
+    {
+        var panel = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 14, 24) };
+        ExtraPane.Content = panel;
+        panel.Children.Add(Caption("Mixe und Radio"));
+        var mixes = new WrapPanel { Spacing = 12 };
+        var artist = track.Artist.Split(',', ';')[0].Trim();
+        if (artist.Length > 0) mixes.Children.Add(MixCard(track, "Künstler-Radio", artist, () => ArtistRadio(artist)));
+        mixes.Children.Add(MixCard(track, "Titel-Radio", track.Title, () => TrackRadio(track)));
+        panel.Children.Add(mixes);
+        panel.Children.Add(Caption("Titel-Empfehlungen"));
+        var ring = new ProgressRing { IsActive = true, Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Left };
+        panel.Children.Add(ring);
+        try
+        {
+            var tracks = await SimilarTracks(track);
+            if (!ReferenceEquals(ExtraPane.Content, panel)) return;
+            panel.Children.Remove(ring);
+            if (tracks.Length == 0) panel.Children.Add(new TextBlock { Text = "Keine Empfehlungen gefunden.", Foreground = (Brush)Application.Current.Resources["Muted"] });
+            foreach (var item in tracks) panel.Children.Add(SuggestionRow(tracks, item));
+        }
+        catch (Exception ex)
+        {
+            if (!ReferenceEquals(ExtraPane.Content, panel)) return;
+            panel.Children.Remove(ring);
+            HandleError(ex);
+        }
+    }
+
+    private Button MixCard(Track track, string kind, string name, Func<Task> start)
+    {
+        var art = new Grid { Width = 140, Height = 96 };
+        art.Children.Add(Picture(track, track.Key));
+        var text = new StackPanel { Padding = new Thickness(10, 7, 10, 8), Background = Ink(48, 30, 58, 235) };
+        text.Children.Add(new TextBlock { Text = kind, FontSize = 12, Foreground = (Brush)Application.Current.Resources["Accent"] });
+        text.Children.Add(new TextBlock { Text = name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        var stack = new StackPanel { Width = 140 };
+        stack.Children.Add(art);
+        stack.Children.Add(text);
+        var button = new Button { Content = stack, Padding = new Thickness(0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(10) };
+        Label(button, kind + " " + name);
+        button.Click += (_, _) => Run(start, button);
+        return button;
+    }
+
+    private Grid SuggestionRow(Track[] tracks, Track track)
+    {
+        var grid = new Grid { ColumnSpacing = 12, Height = 58, Background = Ink(0, 0, 0, 0) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(6), Child = Picture(track, track.Key) });
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
+        text.Children.Add(new TextBlock { Text = track.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = track.Artist, FontSize = 13, Foreground = (Brush)Application.Current.Resources["Muted"], TextTrimming = TextTrimming.CharacterEllipsis });
+        var open = new Button
+        {
+            Content = text, Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), Padding = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left
+        };
+        Label(open, track.ToString());
+        void Play()
+        {
+            queue.Set(tracks, track);
+            SetSource("similar", "Empfehlungen", null);
+            StartTrack(queue.Current!);
+        }
+        open.Click += (_, _) => Play();
+        grid.DoubleTapped += (_, _) => Play();
+        Grid.SetColumn(open, 1);
+        grid.Children.Add(open);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        var add = new Button { Content = new FontIcon { Glyph = "\uE710", FontSize = 15 }, Style = (Style)Application.Current.Resources["IconButton"] };
+        Label(add, "In die Warteschlange");
+        add.Click += (_, _) => AddQueue(track, false);
+        var more = new Button { Content = new FontIcon { Glyph = "\uE712", FontSize = 15 }, Style = (Style)Application.Current.Resources["IconButton"] };
+        Label(more, "Titeloptionen");
+        more.Click += (_, _) => ShowSongMenu(track, more);
+        buttons.Children.Add(add);
+        buttons.Children.Add(more);
+        Grid.SetColumn(buttons, 2);
+        grid.Children.Add(buttons);
+        return grid;
+    }
+
+    // Läuft der Titel schon, wird nur das Folgende ersetzt, ohne neu zu starten.
+    private async Task TrackRadio(Track track)
+    {
+        var tracks = await SimilarTracks(track);
+        if (tracks.Length == 0) { Message(Notice, "Keine ähnlichen Titel gefunden."); return; }
+        var running = queue.Current?.Id == track.Id;
+        var first = running ? queue.Current! : track;
+        queue.Set([first, .. tracks], first, keepOrder: true);
+        SetSource("radio:" + track.Id, "Titel-Radio · " + track.Title, null);
+        if (!running || media == null) StartTrack(first);
+        else if (page == "Player") DisplayPlayer();
+    }
+
+    private async Task ArtistRadio(string artist)
+    {
+        var pool = library.Where(t => t.Artist.Equals(artist, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (server is { LibraryOnly: false } api)
+        {
+            var found = await api.Get($"api/finder/search?query={Downtify.Q(artist)}&limit=10", lifetime.Token);
+            var id = found.Items("artists").FirstOrDefault(a => a.Str("name").Equals(artist, StringComparison.OrdinalIgnoreCase)).Str("artist_id");
+            if (id.Length > 0)
+            {
+                var data = await api.Get($"api/finder/artist?artist_id={Downtify.Q(id)}&lang=de", lifetime.Token);
+                pool.AddRange(Entries(data.Items("top_songs")).Select(StreamTrack));
+                // Ein paar Titel verwandter Künstler dazu.
+                foreach (var other in data.Items("related").Take(3))
+                {
+                    var more = await Optional(api.Get($"api/finder/artist?artist_id={Downtify.Q(other.Str("artist_id"))}&lang=de", lifetime.Token), lifetime.Token);
+                    pool.AddRange(Entries(more.Items("top_songs").Take(4)).Select(StreamTrack));
+                }
+            }
+        }
+        var tracks = pool.DistinctBy(t => (t.Title + "|" + t.Artist).ToLowerInvariant()).ToArray();
+        if (tracks.Length == 0) { Message(Notice, "Für diesen Künstler wurde nichts gefunden."); return; }
+        Random.Shared.Shuffle(tracks);
+        queue.Set(tracks, tracks[0], keepOrder: true);
+        SetSource("artistradio:" + artist, "Künstler-Radio · " + artist, null);
+        StartTrack(queue.Current!);
+    }
+
+    private void ShowCreditsPane(Track track)
+    {
+        var panel = new StackPanel { Spacing = 2, Margin = new Thickness(0, 0, 14, 24) };
+        ExtraPane.Content = panel;
+        void Fact(string label, string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return;
+            var grid = new Grid { ColumnSpacing = 16, Padding = new Thickness(0, 9, 0, 9) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.Children.Add(new TextBlock { Text = label, Foreground = (Brush)Application.Current.Resources["Muted"] });
+            var text = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            Grid.SetColumn(text, 1);
+            grid.Children.Add(text);
+            panel.Children.Add(grid);
+        }
+        panel.Children.Add(Caption("Credits"));
+        Fact("Titel", track.Title);
+        Fact("Künstler", track.Artist);
+        Fact("Album", track.Album);
+        Fact("Albumkünstler", track.AlbumArtist);
+        Fact("Titelnummer", track.TrackNumber is > 0 ? track.TrackNumber.ToString() : null);
+        Fact("Erschienen", track.ReleaseDate);
+        Fact("Genre", track.Genre);
+        Fact("Länge", track.Duration > 0 ? track.Time : null);
+        Fact("Format", track.Format);
+        Fact("Bitrate", track.Bitrate is > 0 ? $"{track.Bitrate / 1000:0} kbit/s" : null);
+        Fact("Abtastrate", track.SampleRate is > 0 ? $"{track.SampleRate / 1000:0.#} kHz" : null);
+        Fact("Größe", track.Size is > 0 ? JsonRead.Size(track.Size.Value) : null);
+        Fact("Quelle", track.Stream != null ? "Gestreamt, nicht auf dem Server gespeichert" : track.Podcast != null ? "Podcast" : "Mediathek");
+        Fact("Datei", track.File ?? track.LocalPath);
+        var buttons = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
+        PillButton Pill(string label, Func<Task> run)
+        {
+            var button = new PillButton { Content = label, Style = (Style)Application.Current.Resources["Pill"], Padding = new Thickness(18, 0, 18, 0), MinHeight = 36, Height = 36 };
+            button.Click += (_, _) => Run(run, button);
+            return button;
+        }
+        if (server != null && track.Podcast == null && track.Artist.Length > 0)
+            buttons.Children.Add(Pill("Kaufen", () => BuyLinks(track.Artist, track.Title, track.Album)));
+        if (track.Stream is { } entry && server is { LibraryOnly: false })
+            buttons.Children.Add(Pill("Auf den Server laden", () => Download([entry], entry.Name)));
+        if (server != null && track.InLibrary && track.LocalPath == null)
+            buttons.Children.Add(Pill("Angaben bearbeiten", () => EditTags(track)));
+        panel.Children.Add(buttons);
+    }
+}

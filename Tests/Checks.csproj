@@ -14,5 +14,8 @@
   <Compile Include="../Core/Settings.cs" />
   <Compile Include="../Core/Sorting.cs" />
   <Compile Include="../Core/Live.cs" />
+  <Compile Include="../Core/Api.cs" />
+  <Compile Include="../Core/Json.cs" />
+  <Compile Include="../Core/RadioRelay.cs" />
  </ItemGroup>
 </Project>

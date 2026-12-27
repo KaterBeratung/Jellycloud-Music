@@ -1,11 +1,12 @@
-Einstellungen, Sortiermenüs, anklickbare Namen, Live-Aktivität und Abspielen ohne Download.
+Der ganze Downtify in der App, eine neue Playlist- und Player-Ansicht und Musik entdecken, die noch nicht auf dem Server liegt.
 
-- Die Coverreihen haben Pfeile an den Seiten statt Scrollbalken
-- Neue Einstellungsseite: Design, Akzentfarbe, Wiedergabe, Einschlaf-Timer, Downtify, Offline-Speicher und Updates
-- Sortieren über ein Menü, auch mit umgekehrter Reihenfolge
-- Künstler und Alben sind überall anklickbar, dazu Rechtsklick-Menüs
-- Downtify zeigt in der Live-Aktivität, was hier läuft, und kann die Wiedergabe steuern
-- Titel, die noch nicht auf dem Server liegen, lassen sich direkt abspielen
-- Änderungen an Mediathek und Playlists erscheinen von selbst
-- Fenstergröße und letzte Wiedergabe werden gemerkt, dazu Tastenkürzel
-- Die Downloads heißen jetzt Jellycloud-Music-Setup.exe und Jellycloud-Music-Portable.zip
+- Playlists umbenennen, löschen, sortieren, teilen, mit eigenem Cover versehen und anheften
+- Neue Playlist- und Albumansicht mit großem Cover, Filter und Tabelle, große Wiedergabe mit ähnlichen Songs, Radio und Credits
+- „Entdecken“: Charts, Empfehlungen, Online-Suche, Künstler- und Albumseiten. Alles lässt sich sofort anhören und direkt auf den Server laden
+- Downloads, Beobachten (Künstler und Playlists), Podcasts und Statistik mit Jahresrückblick
+- Verwaltung: Konto, Geräte, Benutzer, Aktivität, Server-Einstellungen, Wartung und Doktor, Werkzeuge, Sicherungen, Papierkorb, yt-dlp, Benachrichtigungen und Radio
+- Titel bearbeiten, speichern, ersetzen und löschen
+- Zufall, Wiederholen, Herz und Warteschlange zeigen sichtbar, ob sie aktiv sind; Zufall aus stellt die Reihenfolge wieder her
+- Runde Knöpfe und wiederverwendbare Bausteine für alle neuen Seiten
+
+Für Verwaltungsfunktionen bitte mit Benutzername und Passwort anmelden. Wer mit Kopplungscode angemeldet ist, wird beim ersten Zugriff nach dem Passwort gefragt.

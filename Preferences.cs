@@ -26,7 +26,8 @@ public sealed partial class MainWindow
     {
         Volume.Value = settings.Volume;
         repeatMode = settings.Repeat;
-        ShowRepeat();
+        queue.SetShuffle(settings.Shuffle);
+        ShowModes();
         ApplyAppearance();
         sleep.Tick += (_, _) =>
         {
@@ -173,7 +174,7 @@ public sealed partial class MainWindow
         if (!settings.ResumeQueue || queue.Current != null || settings.Last is not { } last || last.Account != AccountKey) return;
         var tracks = Music.Resolve(last.TrackIds, index);
         if (tracks.FirstOrDefault(t => t.Id == last.CurrentId) is not { } current) return;
-        queue.Set(tracks, current);
+        queue.Set(tracks, current, keepOrder: true);
         ShowCurrent(current);
         UpdatePlayer();
     }

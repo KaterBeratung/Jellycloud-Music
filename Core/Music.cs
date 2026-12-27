@@ -9,10 +9,6 @@ public sealed record Shelf(string Name, string Subtitle, Track[] Tracks, Playlis
     public override string ToString() => Name + ", " + Subtitle;
 }
 
-public sealed record RemoteRow(string Label, string Byline, string State, CatalogEntry? Entry=null, bool CanSave=false, string? Cover=null)
-{
-    public override string ToString() => $"{Label}, {Byline}, {State}";
-}
 
 public static class Music
 {

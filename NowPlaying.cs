@@ -7,7 +7,8 @@ namespace JellycloudMusic;
 
 public sealed partial class MainWindow
 {
-    private bool lyricsOpen;
+    // 0 Warteschlange, 1 Liedtext, 2 Ähnliche Songs, 3 Credits
+    private int playerTab;
     private int repeatMode, lyricRequest;
     private Line[] lines=[];
     private Guid playId;
@@ -20,7 +21,7 @@ public sealed partial class MainWindow
         lyricRequest++;
         lines=[];
         reported=false;
-        lyricsOpen=false;
+        playerTab=0;
     }
 
     private void AddQueue(Track t,bool next)
@@ -56,6 +57,7 @@ public sealed partial class MainWindow
             menu.Items.Add(option);
         }
         Item("Aus der Warteschlange entfernen",()=>{if(queue.Remove(i))DisplayPlayer();},i!=queue.Index);
+        if(t.Stream is {} entry && server is {LibraryOnly:false}) Item("Auf den Server laden",()=>Run(()=>Download([entry],entry.Name)));
         if(FindAlbum(t)!=null)Item("Zum Album",()=>OpenAlbum(t));
         Item("Zum Künstler",()=>OpenArtist(t));
         menu.ShowAt(container);
@@ -69,32 +71,41 @@ public sealed partial class MainWindow
     private void QueueView(object sender,RoutedEventArgs e)
     {
         if(queue.Current==null)return;
-        lyricsOpen=false;
+        // Der Knopf in der Leiste schließt die große Ansicht wieder.
+        if(page=="Player" && ReferenceEquals(sender,QueueButton) && playerTab==0){Back(sender,e);return;}
+        if(ReferenceEquals(sender,QueueButton) || ReferenceEquals(sender,UpNext)) playerTab=0;
         if(page=="Player")DisplayPlayer(); else Go("Player",remember:true);
     }
-    private void LyricsView(object sender,RoutedEventArgs e)
-    {
-        lyricsOpen=true;
-        DisplayPlayer();
-    }
+    private void LyricsView(object sender,RoutedEventArgs e) { playerTab=1; DisplayPlayer(); }
+    private void SimilarView(object sender,RoutedEventArgs e) { playerTab=2; DisplayPlayer(); }
+    private void CreditsView(object sender,RoutedEventArgs e) { playerTab=3; DisplayPlayer(); }
     private void DisplayPlayer()
     {
         if(queue.Current is not { } t)return;
         BigTitle.Content=t.Title;
         BigArtist.Content=t.Artist;
-        ShowCover(LargeImage,t);ShowCover(Backdrop,t);Backdrop.Opacity=.32;
+        ShowCover(LargeImage,t);ShowCover(Backdrop,t);Backdrop.Opacity=.42;
         var canRead=server is {HasLyrics:true} && t.InLibrary;
+        var canMatch=server!=null && t.Podcast==null;
         ShowLyrics.Visibility=V(canRead);
-        lyricsOpen &= canRead;
-        Selected(ShowLyrics,lyricsOpen);
-        Selected(UpNext,!lyricsOpen);
-        QueueList.Visibility=V(!lyricsOpen);
-        LyricsList.Visibility=V(lyricsOpen);
+        ShowSimilar.Visibility=V(canMatch);
+        if(playerTab==1 && !canRead || playerTab==2 && !canMatch) playerTab=0;
+        Selected(UpNext,playerTab==0);
+        Selected(ShowLyrics,playerTab==1);
+        Selected(ShowSimilar,playerTab==2);
+        Selected(ShowCredits,playerTab==3);
+        QueueList.Visibility=V(playerTab==0);
+        LyricsList.Visibility=V(playerTab==1);
+        ExtraPane.Visibility=V(playerTab>=2);
         TextStatus.Text="";
+        QueueList.ItemsSource=null;
         QueueList.ItemsSource=queue.Items;
         QueueList.SelectedIndex=queue.Index;
         QueueList.ScrollIntoView(t);
-        if(lyricsOpen)LoadText(t);
+        if(playerTab==1)LoadText(t);
+        else if(playerTab==2)ShowSimilarPane(t);
+        else if(playerTab==3)ShowCreditsPane(t);
+        else ExtraPane.Content=null;
     }
 
     private async void LoadText(Track t)
@@ -107,14 +118,14 @@ public sealed partial class MainWindow
         try
         {
             var value=await api.Text(t,ct);
-            if(request!=lyricRequest || ct.IsCancellationRequested || !lyricsOpen)return;
+            if(request!=lyricRequest || ct.IsCancellationRequested || playerTab!=1)return;
             lines=Line.Parse(value);
             LyricsList.ItemsSource=lines;
             TextStatus.Text=lines.Length==0?"Für diesen Titel ist kein Liedtext verfügbar.":"";
         }
         catch(Exception ex)
         {
-            if(request==lyricRequest && !ct.IsCancellationRequested && lyricsOpen)
+            if(request==lyricRequest && !ct.IsCancellationRequested && playerTab==1)
             { TextStatus.Text="Liedtext konnte nicht geladen werden."; HandleError(ex); }
         }
     }
@@ -126,7 +137,7 @@ public sealed partial class MainWindow
     }
     private void Highlight(double position)
     {
-        if(page!="Player" || !lyricsOpen || lines.Length==0 || lines[0].Seconds<0 || LyricsList.ItemsSource==null)return;
+        if(page!="Player" || playerTab!=1 || lines.Length==0 || lines[0].Seconds<0 || LyricsList.ItemsSource==null)return;
         var i=Array.FindLastIndex(lines,l=>l.Seconds<=position);
         if(LyricsList.SelectedIndex==i)return;
         LyricsList.SelectedIndex=i;
@@ -134,28 +145,17 @@ public sealed partial class MainWindow
     }
     private void ShuffleClick(object sender,RoutedEventArgs e)
     {
-        if(queue.Current==null)
-        {
-            var items=visible.Where(t=>t.Podcast==null || t.Podcast.Filename!=null).ToArray();
-            if(items.Length==0)return;
-            queue.Set(items);queue.Mix();StartTrack(queue.Pick(0));
-        }
-        else {queue.Mix();if(page=="Player")DisplayPlayer();}
-        Message(Notice,"Warteschlange gemischt");
+        SetShuffle(!queue.Shuffle);
+        if(page=="Player")DisplayPlayer();
+        Message(Notice,queue.Shuffle?"Zufallswiedergabe an":"Zufallswiedergabe aus");
     }
     private void RepeatClick(object sender,RoutedEventArgs e)
     {
         repeatMode=(repeatMode+1)%3;
-        ShowRepeat();
+        ShowModes();
         settings.Repeat=repeatMode;
         SaveSettings();
         Message(Notice,repeatMode switch {1=>"Warteschlange wiederholen",2=>"Titel wiederholen",_=>"Wiederholung aus"});
-    }
-
-    private void ShowRepeat()
-    {
-        Repeat.Background=repeatMode==0?Ink(0,0,0,0):Ink(86,72,133);
-        ((FontIcon)Repeat.Content).Glyph=repeatMode==2?"\uE8ED":"\uE8EE";
     }
 
     private void BeginReport()

@@ -1,0 +1,153 @@
+using JellycloudMusic.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace JellycloudMusic;
+
+// Titelliste als Tabelle: Nummer, Titel, Künstler, Album, Zugang, Länge und die schnellen Aktionen.
+public sealed partial class MainWindow
+{
+    private Grid? columnHead;
+
+    private static (bool Artist, bool Album, bool Added) Room(double width) => (width >= 600, width >= 780, width >= 1000);
+
+    private void Columns(Grid grid)
+    {
+        var (artist, album, added) = Room(Songs.ActualWidth > 0 ? Songs.ActualWidth : Stage.ActualWidth);
+        var columns = grid.ColumnDefinitions;
+        columns[3].Width = artist ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
+        columns[4].Width = album ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
+        columns[5].Width = new GridLength(added ? 104 : 0);
+        foreach (var child in grid.Children.OfType<FrameworkElement>())
+        {
+            var column = Grid.GetColumn(child);
+            if (column == 3) child.Visibility = V(artist);
+            else if (column == 4) child.Visibility = V(album);
+            else if (column == 5) child.Visibility = V(added);
+        }
+    }
+
+    private void SongRow(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (!args.InRecycleQueue && args.ItemContainer.ContentTemplateRoot is Grid row && args.Item is Track track)
+            PaintRow(row, track, args.ItemIndex);
+    }
+
+    private void PaintRow(Grid row, Track track, int number)
+    {
+        Columns(row);
+        var playing = queue.Current?.Id == track.Id;
+        if (row.FindName("RowNumber") is TextBlock count)
+        {
+            count.Text = (number + 1).ToString();
+            count.Visibility = V(!playing);
+        }
+        if (row.FindName("RowPlaying") is FontIcon speaker) speaker.Visibility = V(playing);
+        if (row.FindName("RowTitle") is TextBlock title)
+        {
+            if (playing) title.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Accent"];
+            else title.ClearValue(TextBlock.ForegroundProperty);
+        }
+        if (row.FindName("RowSubArtist") is FrameworkElement sub)
+            sub.Visibility = V(!Room(Songs.ActualWidth).Artist);
+        if (row.FindName("RowAdded") is TextBlock added) added.Text = Ago(track.Added);
+        if (row.FindName("RowHeart") is StateButton heart) Heart(heart, track);
+        if (row.FindName("RowQueue") is Button next) next.Visibility = V(track.Podcast is not { Filename: null });
+    }
+
+    // Herz bei Titeln der Mediathek, Herunterladen bei gestreamten, nichts bei Podcasts.
+    private void Heart(StateButton button, Track track)
+    {
+        var liked = track.InLibrary && likes.Contains(track.Id);
+        button.Glyph = track.Stream != null ? "\uE896" : "\uEB51";
+        button.ActiveGlyph = track.Stream != null ? null : "\uEB52";
+        button.IsActive = liked;
+        button.Opacity = track.Podcast == null ? 1 : 0;
+        button.IsEnabled = track.Podcast == null && (track.InLibrary || server is { LibraryOnly: false });
+        Label(button, track.Stream != null ? "Auf den Server laden" : liked ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen");
+    }
+
+    private void RowHeartClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not Track track) return;
+        if (track.Stream is { } entry) Run(() => Download([entry], entry.Name));
+        else ToggleLike(track);
+    }
+
+    private void RowQueueClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is Track track) AddQueue(track, false);
+    }
+
+    private static string Ago(double? added)
+    {
+        if (added is not > 0) return "";
+        var date = DateTimeOffset.FromUnixTimeSeconds((long)added.Value).LocalDateTime.Date;
+        return (DateTime.Today - date).Days switch
+        {
+            <= 0 => "Heute", 1 => "Gestern", var days and < 31 => $"Vor {days} Tagen", _ => date.ToString("dd.MM.yyyy")
+        };
+    }
+
+    // Nach Wiedergabewechsel oder Favorit die sichtbaren Zeilen nachziehen.
+    private void MarkRows()
+    {
+        if (Songs.ItemsPanelRoot is not { } panel) return;
+        foreach (var container in panel.Children.OfType<ListViewItem>())
+            if (container.ContentTemplateRoot is Grid row && Songs.ItemFromContainer(container) is Track track)
+                PaintRow(row, track, Songs.IndexFromContainer(container));
+    }
+
+    private void SongsResized(object sender, SizeChangedEventArgs e)
+    {
+        MarkColumns();
+        MarkRows();
+    }
+
+    private Grid ColumnHead()
+    {
+        var grid = new Grid { ColumnSpacing = 12, Margin = new Thickness(16, 0, 16, 0) };
+        foreach (var width in new[] { 34d, 44, 0, 0, 0, 104, 50, 108 })
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
+        grid.ColumnDefinitions[2].Width = new GridLength(3, GridUnitType.Star);
+        void Cell(int column, string text, SortKey key, int span = 1, HorizontalAlignment side = HorizontalAlignment.Left)
+        {
+            var button = new Button
+            {
+                Tag = (key, text), Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), Padding = new Thickness(0, 6, 0, 6),
+                HorizontalAlignment = side, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Muted"]
+            };
+            button.Click += (_, _) => ChooseSort(CurrentSort.Key == key ? CurrentSort with { Reverse = !CurrentSort.Reverse } : new SortChoice(key));
+            Grid.SetColumn(button, column);
+            Grid.SetColumnSpan(button, span);
+            grid.Children.Add(button);
+        }
+        Cell(0, "#", SortKey.Default, side: HorizontalAlignment.Center);
+        Cell(1, "TITEL", SortKey.Title, 2);
+        Cell(3, "KÜNSTLER", SortKey.Artist);
+        Cell(4, "ALBUM", SortKey.Album);
+        Cell(5, "HINZUGEFÜGT", SortKey.Added);
+        Cell(6, "LÄNGE", SortKey.Duration, side: HorizontalAlignment.Right);
+        var rule = new Border { Height = 1, VerticalAlignment = VerticalAlignment.Bottom, Background = Ink(255, 255, 255, 22) };
+        Grid.SetColumnSpan(rule, 8);
+        grid.Children.Add(rule);
+        columnHead = grid;
+        MarkColumns();
+        return grid;
+    }
+
+    private void MarkColumns()
+    {
+        if (columnHead == null) return;
+        Columns(columnHead);
+        var sort = CurrentSort;
+        foreach (var button in columnHead.Children.OfType<Button>())
+        {
+            var (key, text) = ((SortKey, string))button.Tag;
+            var chosen = key == sort.Key && key != SortKey.Default;
+            button.Content = chosen ? text + (sort.Reverse ? "  ↓" : "  ↑") : text;
+            Label(button, "Sortieren nach " + (key == SortKey.Default ? "Standardreihenfolge" : text.ToLowerInvariant()));
+        }
+    }
+}

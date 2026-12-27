@@ -17,6 +17,7 @@ public sealed partial class MainWindow
     private CancellationTokenSource? loading;
     private MediaSource? media;
     private IRandomAccessStream? audioBuffer;
+    private RadioRelay? radio;
     private bool updating;
     private double seekAfterOpen;
 
@@ -105,12 +106,25 @@ public sealed partial class MainWindow
         media = null;
         audioBuffer?.Dispose();
         audioBuffer = null;
+        radio?.Dispose();
+        radio = null;
+    }
+
+    // Das Radio läuft ohne Ende: eine Zeile in der Warteschlange, die der Server weiterleitet.
+    private void PlayRadio(Downtify api, string title, string artist)
+    {
+        if (api != server) return;
+        var station = new Track("radio:live", title, artist, "Radio", 0);
+        queue.Set([station], station);
+        playSource = null;
+        StartTrack(station);
     }
 
     private void ResetPlayer()
     {
         StopSource();
         queue.Set([]);
+        playSource = null;
         SongTitle.Content = "Keine Wiedergabe";
         NowArtist.Content = "";
         ShowCover(Artwork, null);
@@ -126,22 +140,27 @@ public sealed partial class MainWindow
     private void SelectSong(object sender, ItemClickEventArgs e) => PlayFrom((Track)e.ClickedItem);
     private void PlayVisible(object sender, RoutedEventArgs e)
     {
-        if (visible.Length > 0) PlayFrom(visible.FirstOrDefault(t => t.Podcast==null || t.Podcast.Filename!=null) ?? visible[0]);
+        if (IsSource(page=="Detail" && detail!=null ? SourceKey(detail) : "page:"+page)) { Toggle(sender,e); return; }
+        if (visible.Length == 0) return;
+        var tracks = Playable(visible);
+        PlayFrom(tracks.Length == 0 ? visible[0] : tracks[queue.Shuffle ? Random.Shared.Next(tracks.Length) : 0]);
     }
 
     private void PlayFrom(Track track)
     {
         if(track.Podcast is {Filename:null}) {DownloadEpisode(track,true);return;}
         queue.Set(Playable(visible), track);
-        StartTrack(track);
+        SourceFromPage();
+        StartTrack(queue.Current ?? track);
     }
 
     private void ShuffleVisible(object sender, RoutedEventArgs e)
     {
         var tracks = Playable(visible);
         if (tracks.Length == 0) return;
+        SetShuffle(true);
         queue.Set(tracks, tracks[Random.Shared.Next(tracks.Length)]);
-        queue.Mix();
+        SourceFromPage();
         StartTrack(queue.Current!);
     }
 
@@ -169,12 +188,19 @@ public sealed partial class MainWindow
         var ct = request.Token;
         ShowCurrent(track);
         Songs.SelectedItem = track;
+        MarkRows();
         if(page=="Player")DisplayPlayer();
         Message(Notice);
         UpdatePlayer();
         try
         {
-            if ((track.LocalPath ?? offline?.Find(track)) is { } path)
+            if (track.Id == "radio:live")
+            {
+                if (server is not { } station) return;
+                radio = station.OpenRadio();
+                media = MediaSource.CreateFromUri(radio.Address);
+            }
+            else if ((track.LocalPath ?? offline?.Find(track)) is { } path)
             {
                 var file = await StorageFile.GetFileFromPathAsync(path);
                 ct.ThrowIfCancellationRequested();
@@ -266,7 +292,7 @@ public sealed partial class MainWindow
     private void UpdatePlayer()
     {
         var session = player.PlaybackSession;
-        var duration = media == null ? 0 : session.NaturalDuration.TotalSeconds;
+        var duration = media == null || radio != null ? 0 : session.NaturalDuration.TotalSeconds;
         var position = media == null ? 0 : session.Position.TotalSeconds;
         Observe(position,duration);
         if (queue.Current?.Id != heartId) UpdateHeart();
@@ -281,6 +307,7 @@ public sealed partial class MainWindow
         Total.Text = Track.Clock(duration);
         PlayIcon.Glyph = loading != null ? "\uE71A" : media != null &&
             session.PlaybackState == MediaPlaybackState.Playing ? "\uE769" : "\uE768";
+        TrackState();
     }
 
     private void Seek(object sender, RangeBaseValueChangedEventArgs e)
@@ -292,13 +319,13 @@ public sealed partial class MainWindow
     private void Mute(object sender, RoutedEventArgs e)
     {
         player.IsMuted = !player.IsMuted;
-        Speaker.Glyph = player.IsMuted || player.Volume == 0 ? "\uE74F" : "\uE767";
+        ShowSpeaker();
     }
 
     private void VolumeChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         player.Volume = e.NewValue / 100;
         player.IsMuted = false;
-        if (Speaker != null) Speaker.Glyph = e.NewValue == 0 ? "\uE74F" : "\uE767";
+        if (Speaker != null) ShowSpeaker();
     }
 }

@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -9,6 +9,13 @@ public sealed record Track(string Id, string Title, string Artist, string Album,
     bool HasCover = false, string? LocalPath = null, string? Codec = null, string? AlbumId = null, string? AlbumArtist = null,
     int? TrackNumber = null, double? Added = null)
 {
+    public string? ReleaseDate { get; init; }
+    public string? Genre { get; init; }
+    public double? Bitrate { get; init; }
+    public double? SampleRate { get; init; }
+    public double? Size { get; init; }
+    // Pfad auf dem Server, für Speichern, Löschen und die Werkzeuge.
+    public string? File { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public Episode? Podcast { get; init; }
     // Gesetzt bei Titeln aus dem Katalog, die nur gestreamt werden.
     [System.Text.Json.Serialization.JsonIgnore] public CatalogEntry? Stream { get; init; }
@@ -23,11 +30,13 @@ public sealed record Track(string Id, string Title, string Artist, string Album,
         .ToString(seconds >= 3600 ? @"h\:mm\:ss" : @"m\:ss");
 }
 
-public sealed record Session(string Address, string ServerId, string User, string Token);
+public sealed record Session(string Address, string ServerId, string User, string Token, string? Web = null, string? Role = null);
 
 public sealed partial class Downtify : IDisposable
 {
     private readonly HttpClient http;
+    // Für Anfragen mit Web-Sitzung: ohne voreingestellte Anmeldung.
+    private readonly HttpClient web;
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -48,10 +57,12 @@ public sealed partial class Downtify : IDisposable
             || uri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(uri.UserInfo)
             || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment) || uri.Host.Length == 0)
             throw new InvalidDataException("Gib eine vollständige Serveradresse mit https:// oder http:// ein.");
-        http = new HttpClient(handler ?? new HttpClientHandler
+        var transport = handler ?? new HttpClientHandler
         {
             AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All
-        }) { BaseAddress = uri, Timeout = TimeSpan.FromSeconds(75) };
+        };
+        http = new HttpClient(transport) { BaseAddress = uri, Timeout = TimeSpan.FromSeconds(75) };
+        web = new HttpClient(transport, false) { BaseAddress = uri, Timeout = TimeSpan.FromMinutes(5) };
     }
 
     private async Task<T> Send<T>(string path, CancellationToken ct, object? body = null)
@@ -91,6 +102,10 @@ public sealed partial class Downtify : IDisposable
                 : await Send<Login>("api/auth/pair", ct, new { code, deviceName, platform = "windows" });
             if (string.IsNullOrWhiteSpace(login.Token)) throw new JsonException();
             Current = new(address, info.ServerId, login.User?.Username ?? user, login.Token);
+            // Mit Passwort zusätzlich wie im Browser anmelden, für die Verwaltungsfunktionen.
+            if (code is null)
+                try { await SignInWeb(user, password, ct); }
+                catch (Exception ex) when (ex is ApiException or HttpRequestException) { }
         }
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Current.Token);
         return Current;
@@ -137,5 +152,5 @@ public sealed partial class Downtify : IDisposable
         return (await response.Content.ReadAsByteArrayAsync(ct),
             response.Content.Headers.ContentType?.MediaType ?? "audio/mpeg");
     }
-    public void Dispose() => http.Dispose();
+    public void Dispose() { web.Dispose(); http.Dispose(); }
 }

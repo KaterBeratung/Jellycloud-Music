@@ -5,8 +5,14 @@ namespace JellycloudMusic.Core;
 
 public sealed record Playlist(string Name, string[] TrackIds, bool Manual, bool Mine, bool CanEditTracks, string? Owner, bool Liked)
 {
+    public string? DisplayName { get; init; }
+    // private, shared oder public
+    public string Visibility { get; init; } = "private";
+    public bool Favorite { get; init; }
+    public bool Followed { get; init; }
     public bool Writable => Manual && !Liked && (Mine || CanEditTracks);
-    public override string ToString() => Name;
+    public string Title => string.IsNullOrWhiteSpace(DisplayName) ? Name : DisplayName;
+    public override string ToString() => Title;
 }
 public sealed record Show(int Id, string Name, string Author, int EpisodeCount);
 public sealed record Episode(int Id, string Title, string? Filename, double? DurationSeconds, double? PositionSeconds, bool Played);

@@ -19,7 +19,7 @@ public sealed partial class MainWindow
     private Playlist[] playlists=[];
     private Dictionary<string,Track> index = new();
     private List<string> likes = [];
-    private readonly Stack<(string Page, Shelf? Shelf, string Query, double Offset)> trail = new();
+    private readonly Stack<(string Page, Shelf? Shelf, string Query, double Offset, View? View)> trail = new();
     private int featureIndex;
     private readonly List<Track> recent = [];
     private bool switching, offlineMode;
@@ -38,29 +38,27 @@ public sealed partial class MainWindow
     private void Adapt(double width)
     {
         bool compact = width < 920;
-        var bodyWidth=width-(compact?68:218);
+        var bodyWidth=width-(compact?68:236);
+        // Bei niedrigen Fenstern rücken die Einträge zusammen, damit Statistik und Verwaltung sichtbar bleiben.
+        bool low = compact || Root.ActualHeight < 880;
         foreach (var b in Tabs.Children.OfType<Button>())
         {
             var stack = (StackPanel)b.Content;
             stack.Children[1].Visibility = V(!compact);
-            b.Height=compact?34:39;
+            b.Height=compact?32:low?34:39;
             b.Padding = new Thickness(compact ? 13 : 14,0,compact ? 13 : 14,0);
         }
-        NavShell.Width=compact ? 68 : 218;
-        Tabs.Spacing=compact ? 1 : 2;
-        SideRule.Margin=compact ? new Thickness(12,4,12,4) : new Thickness(12,14,12,10);
+        NavShell.Width=compact ? 68 : 236;
+        Tabs.Spacing=compact ? 0 : low ? 1 : 2;
+        SideRule.Margin=low ? new Thickness(12,4,12,4) : new Thickness(12,14,12,10);
+        LibraryLabel.Margin=new Thickness(14,low ? 8 : 19,0,low ? 3 : 6);
         LibraryLabel.Visibility=PlaylistLinks.Visibility=AccountName.Visibility=V(!compact);
         // Schmal stehen Zurück, Einstellungen und Menü untereinander.
         Grid.SetColumn(SettingsButton,compact ? 0 : 2); Grid.SetRow(SettingsButton,compact ? 1 : 0);
         Grid.SetColumn(Menu,compact ? 0 : 3); Grid.SetRow(Menu,compact ? 2 : 0);
-        SoundPanel.Width = width < 830 ? 40 : Math.Min(174,width/5-20);
-        Volume.Visibility = V(width >= 830);
-        QueueButton.Visibility = V(width >= 650);
-        Shuffle.Visibility = Repeat.Visibility = V(width >= 600);
-        DetailCover.Visibility=V(page=="Detail" && bodyWidth>700 && Root.ActualHeight>=570);
+        AdaptPlayer(width);
         SortLabel.Visibility=V(bodyWidth>760);
         PlayAllLabel.Visibility=V(bodyWidth>560);
-        Headline.FontSize=page=="Detail" && bodyWidth>760 ? 34 : 28;
         HeroArt.Width = HeroArt.Height = Math.Clamp(bodyWidth*.26,110,230);
         HeroArt.Visibility = V(bodyWidth >= 545);
         LargeArt.Visibility = V(bodyWidth >= 720);
@@ -70,9 +68,28 @@ public sealed partial class MainWindow
         SizeArt();
     }
 
+    // Breit: Titel, Steuerung mit Fortschritt, Lautstärke nebeneinander. Schmal: Fortschritt über die ganze Breite.
+    private void AdaptPlayer(double width)
+    {
+        bool narrow = width < 760;
+        PlayerBar.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+        PlayerBar.ColumnDefinitions[1].Width = narrow ? GridLength.Auto : new GridLength(1.5, GridUnitType.Star);
+        PlayerBar.ColumnDefinitions[2].Width = narrow ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        Grid.SetRowSpan(NowBlock, narrow ? 1 : 2);
+        Grid.SetRowSpan(ExtraBlock, narrow ? 1 : 2);
+        Grid.SetColumn(ProgressBlock, narrow ? 0 : 1);
+        Grid.SetColumnSpan(ProgressBlock, narrow ? 3 : 1);
+        Transport.Spacing = width < 900 ? 2 : 10;
+        SoundPanel.Width = width < 1100 ? 130 : 174;
+        SoundPanel.Visibility = V(width >= 830);
+        QueueButton.Visibility = V(width >= 650);
+        CurrentMore.Visibility = V(width >= 900);
+        Shuffle.Visibility = Repeat.Visibility = V(width >= 600);
+    }
+
     private void SizeArt()
     {
-        BigFrame.Width = BigFrame.Height = Math.Clamp(Math.Min(Stage.ActualWidth/2-70,Stage.ActualHeight-115),60,480);
+        BigFrame.Width = BigFrame.Height = Math.Clamp(Math.Min(Stage.ActualWidth*.45-60,Stage.ActualHeight-115),60,560);
     }
 
     private void ResetBrowser()
@@ -85,8 +102,10 @@ public sealed partial class MainWindow
         playlists=[]; likes.Clear(); index.Clear();
         Shelves.Children.Clear();
         Songs.Header=null;
-        Tiles.ItemsSource=QueueList.ItemsSource=RemoteRows.ItemsSource=LyricsList.ItemsSource=null;
-        foreach(var img in new[]{LargeImage,Backdrop,FeatureImage,DetailImage}) UnloadCover(img,new RoutedEventArgs());
+        Tiles.ItemsSource=QueueList.ItemsSource=LyricsList.ItemsSource=null;
+        ViewPane.Content=ExtraPane.Content=null;
+        current=null; playerTab=0; playSource=null; similar.Clear();
+        foreach(var img in new[]{LargeImage,Backdrop,FeatureImage}) UnloadCover(img,new RoutedEventArgs());
         Search.Text="";
         FeatureTitle.Text="";
         BigTitle.Content=BigArtist.Content=Credit.Content="";
@@ -98,33 +117,14 @@ public sealed partial class MainWindow
         index = library.DistinctBy(t=>t.Id).ToDictionary(t=>t.Id);
         albums = Music.Albums(library);
         artists = Music.Artists(library);
-        lists = playlists.Where(p=>!p.Liked).OrderByDescending(p=>p.Mine)
-            .Select(p=>new Shelf(p.Name, (p.Mine ? "" : (p.Owner ?? "Geteilt")+" · ")+p.TrackIds.Length+" Titel",
+        lists = playlists.Where(p=>!p.Liked).OrderByDescending(p=>p.Favorite).ThenByDescending(p=>p.Mine)
+            .Select(p=>new Shelf(p.Title, (p.Mine ? "" : (p.Owner ?? "Geteilt")+" · ")+p.TrackIds.Length+" Titel",
                 Music.Resolve(p.TrackIds,index),p)).ToArray();
-        PlaylistLinks.Children.Clear();
-        foreach(var item in lists.Where(l=>l.List!.Mine).Take(20))
-        {
-            var art=new Image {Stretch=Stretch.UniformToFill};
-            art.Loaded+=(_,_)=>CoverShelf(art,item);
-            art.Unloaded+=UnloadCover;
-            var grid=new Grid {ColumnSpacing=11};
-            grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(29)});
-            grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-            grid.Children.Add(new Border{Child=art,Width=29,Height=29,CornerRadius=new CornerRadius(5)});
-            var title = new TextBlock{Text=item.Name,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
-            Grid.SetColumn(title,1);grid.Children.Add(title);
-            var button=new Button{Content=grid,Background=Ink(0,0,0,0),BorderThickness=new Thickness(0),
-                Padding=new Thickness(10,5,10,5),CornerRadius=new CornerRadius(10),HorizontalAlignment=HorizontalAlignment.Stretch,
-                HorizontalContentAlignment=HorizontalAlignment.Stretch};
-            button.Click+=(_,_)=>Enter(item);
-            button.ContextRequested+=(_,e)=>{e.Handled=true;ShelfMenu(item,button);};
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button,item.Name);
-            PlaylistLinks.Children.Add(button);
-        }
+        DrawSidebar();
         features = albums.Length > 0 ? albums.Take(8).ToArray() : library.Take(8)
             .Select(t=>new Shelf(t.Title,t.Artist,[t])).ToArray();
         // Die geöffnete Ansicht auf den neuen Stand bringen.
-        if (detail?.List is { } p) detail=lists.FirstOrDefault(l=>l.Name==p.Name);
+        if (detail?.List is { } p) detail=lists.FirstOrDefault(l=>l.List!.Name==p.Name);
         else if (detail is {Podcast:null} open)
             detail=(open.Portrait ? FindArtist(open.Name) : albums.FirstOrDefault(a=>a.Name==open.Name && a.Subtitle==open.Subtitle)) ?? open;
         headerKey="";
@@ -132,7 +132,7 @@ public sealed partial class MainWindow
     }
 
     private ScrollViewer? CurrentScroller() =>
-        page=="Home" ? HomePane : page=="Settings" ? SettingsPane :
+        page=="Home" ? HomePane : page=="Settings" ? SettingsPane : page=="View" ? ViewPane :
         Tiles.Visibility==Visibility.Visible ? Descendant<ScrollViewer>(Tiles) :
         Songs.Visibility==Visibility.Visible ? Descendant<ScrollViewer>(Songs) : null;
 
@@ -143,18 +143,19 @@ public sealed partial class MainWindow
         scroller.ChangeView(null,offset,null,true);
     });
 
-    private void Go(string next, Shelf? item=null, bool remember=false, string query="")
+    private void Go(string next, Shelf? item=null, bool remember=false, string query="", View? view=null)
     {
-        if (remember && (page!=next || detail!=item)) trail.Push((page,detail,Search.Text,CurrentScroller()?.VerticalOffset ?? 0));
+        if (remember && (page!=next || detail!=item || current!=view)) trail.Push((page,detail,Search.Text,CurrentScroller()?.VerticalOffset ?? 0,current));
         else if (next=="Home") trail.Clear();
-        view.Cancel(); view.Dispose(); view=new CancellationTokenSource();
+        this.view.Cancel(); this.view.Dispose(); this.view=new CancellationTokenSource();
         switching=true;
-        page=next; detail=item; detailSort=new(); headerKey="";
+        page=next; detail=item; current=view; detailSort=new(); headerKey="";
         Search.Text=query;
         switching=false;
         Message(Notice);
         Render();
-        if (page=="Jobs") WatchJobs(view.Token);
+        if (page=="View") _ = BuildView(false);
+        else ViewPane.Content=null;
         ScrollTo(0);
         if(new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)
         {
@@ -170,7 +171,7 @@ public sealed partial class MainWindow
     // Neu zeichnen nach Änderungen vom Server, ohne den Nutzer aus seiner Stelle zu werfen.
     private void RefreshView()
     {
-        if (page is "Player" or "Jobs" || page=="Search" && RemoteRows.Visibility==Visibility.Visible) return;
+        if (page is "Player" or "View") return;
         var offset=CurrentScroller()?.VerticalOffset ?? 0;
         Render();
         ScrollTo(offset);
@@ -178,16 +179,20 @@ public sealed partial class MainWindow
 
     private void Navigate(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement {Tag: string tag})
+        if (sender is not FrameworkElement {Tag: string tag}) return;
+        trail.Clear();
+        View? section = tag switch
         {
-            trail.Clear();
-            Go(tag);
-        }
+            "Discover"=>DiscoverView(), "Downloads"=>DownloadsView(), "Watches"=>WatchesView(),
+            "Stats"=>StatsView(), "Manage"=>ManageView(), _=>null
+        };
+        if (section != null) Go("View",view:section);
+        else Go(tag);
     }
 
     private void Back(object sender, RoutedEventArgs e)
     {
-        if (trail.TryPop(out var previous)) { Go(previous.Page,previous.Shelf,false,previous.Query); ScrollTo(previous.Offset); }
+        if (trail.TryPop(out var previous)) { Go(previous.Page,previous.Shelf,false,previous.Query,previous.View); ScrollTo(previous.Offset); }
         else Go("Home");
     }
 
@@ -196,7 +201,7 @@ public sealed partial class MainWindow
 
     private void Shortcut(object sender, KeyRoutedEventArgs e)
     {
-        if (Library.Visibility!=Visibility.Visible) return;
+        if (Library.Visibility!=Visibility.Visible || dialogOpen) return;
         var focused=FocusManager.GetFocusedElement(Root.XamlRoot);
         var typing=focused is TextBox or PasswordBox or ComboBox or ComboBoxItem;
         var control=Held(VirtualKey.Control);
@@ -237,40 +242,33 @@ public sealed partial class MainWindow
         GoBack.IsEnabled=page!="Home";
         Adapt(Root.ActualWidth);
         AccountName.Text=SourceName.Text;
-        foreach (var b in Tabs.Children.OfType<Button>()) Selected(b,(string)b.Tag==page);
+        foreach (var b in Tabs.Children.OfType<Button>())
+            Selected(b,(string)b.Tag==page || page=="View" && current?.Nav==(string)b.Tag);
         SettingsButton.Background=page=="Settings" ? Ink(255,255,255,30) : Ink(0,0,0,0);
+        HighlightSidebar();
+        ShowModes();
 
         HomePane.Visibility=V(page=="Home");
         SettingsPane.Visibility=V(page=="Settings");
-        Browse.Visibility=V(page is not ("Home" or "Player" or "Settings"));
+        ViewPane.Visibility=V(page=="View");
+        Browse.Visibility=V(page is not ("Home" or "Player" or "Settings" or "View"));
         Expanded.Visibility=V(page=="Player");
         var tile=IsTilePage;
-        RemoteRows.Visibility=V(page=="Jobs");
         Tiles.Visibility=V(tile);
-        Songs.Visibility=V(!tile && page!="Jobs");
+        Songs.Visibility=V(!tile);
+        BrowseHeader.Visibility=V(page!="Detail");
         SearchBar.Visibility=V(page=="Search");
         CatalogButton.Visibility=V(server is { LibraryOnly:false });
         NewList.Visibility=V(page=="Lists" && (server?.CanEdit ?? true));
-        Order.Visibility=V(page!="Jobs");
-        PlayAll.Visibility=ShuffleAll.Visibility=V(!tile && page!="Jobs");
+        DetailMenu.Visibility=V(page=="Podcasts" && server!=null || page=="Lists" && server!=null);
+        PlayAll.Visibility=ShuffleAll.Visibility=V(!tile);
         Headline.Text=page switch {
             "Recent"=>"Zuletzt gehört","Albums"=>"Alben","Artists"=>"Künstler","Lists"=>"Playlists","Likes"=>"Favoriten",
-            "Search"=>"Suche","Offline"=>"Offline verfügbar","Podcasts"=>"Podcasts","Jobs"=>"Serveraufträge",
+            "Search"=>"Suche","Offline"=>"Offline verfügbar","Podcasts"=>"Podcasts",
             "Detail"=>detail?.Name ?? "",_=>"Alle Titel"};
         Summary.Text=Empty.Text="";
-        DetailType.Visibility=V(page=="Detail");
-        DetailType.Text=detail switch {
-            {List:not null}=>"PLAYLIST", {Podcast:not null}=>"PODCAST", {Portrait:true}=>"KÜNSTLER", _=>"ALBUM"};
-        var isAlbum=page=="Detail" && detail is {List:null,Podcast:null,Portrait:false};
-        DetailArtist.Visibility=V(isAlbum);
-        DetailArtist.Content=isAlbum ? detail!.Art?.Credit ?? "" : "";
-        if(page=="Detail" && detail!=null)
-        {
-            DetailCover.CornerRadius=new CornerRadius(detail.Portrait?63:12);
-            CoverShelf(DetailImage,detail);
-        }
-        else ShowCover(DetailImage,null);
         ShowSortLabel();
+        MarkSource();
         if(page=="Player") { DisplayPlayer(); return; }
         if(page=="Home")
         {
@@ -279,9 +277,9 @@ public sealed partial class MainWindow
             return;
         }
         if(page=="Settings") { ShowCover(Backdrop,null); ShowSettings(); return; }
+        if(page=="View") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; return; }
         ShowCover(Backdrop,detail?.Art ?? library.FirstOrDefault());
         Backdrop.Opacity=page=="Detail"?.36:.16;
-        if(page=="Jobs") {RemoteRows.ItemsSource=null; Summary.Text="Wird geladen …"; return;}
         if(tile)
         {
             var source=page switch {
@@ -292,7 +290,7 @@ public sealed partial class MainWindow
             Summary.Text=shelves.Length==1 ? "1 Eintrag" : shelves.Length+" Einträge";
             Empty.Text=shelves.Length>0?"":page switch {
                 "Lists"=>NewList.Visibility==Visibility.Visible?"Über + eine Playlist erstellen.":"Keine Playlists vorhanden.",
-                "Podcasts"=>"Keine abonnierten Podcasts.","Albums"=>"Keine Albumangaben vorhanden.",_=>"Keine Einträge."};
+                "Podcasts"=>"Keine abonnierten Podcasts. Über „…“ oben rechts abonnieren.","Albums"=>"Keine Albumangaben vorhanden.",_=>"Keine Einträge."};
             visible=library;
         }
         else Filter();
@@ -320,21 +318,22 @@ public sealed partial class MainWindow
         SortLabel.Text=label+(choice.Reverse?" ↑":"");
     }
 
-    private void SortOpening(object? sender,object e)
+    private void SortOpening(object? sender,object e) => FillSort(((MenuFlyout)sender!).Items);
+
+    private void FillSort(IList<MenuFlyoutItemBase> items)
     {
-        var menu=(MenuFlyout)sender!;
-        menu.Items.Clear();
-        var current=CurrentSort;
+        items.Clear();
+        var chosen=CurrentSort;
         foreach(var (key,label) in SortOptions())
         {
-            var option=new RadioMenuFlyoutItem{Text=label,GroupName="sort",IsChecked=key==current.Key};
+            var option=new RadioMenuFlyoutItem{Text=label,GroupName="sort",IsChecked=key==chosen.Key};
             option.Click+=(_,_)=>ChooseSort(CurrentSort with {Key=key});
-            menu.Items.Add(option);
+            items.Add(option);
         }
-        menu.Items.Add(new MenuFlyoutSeparator());
-        var reverse=new ToggleMenuFlyoutItem{Text="Reihenfolge umkehren",IsChecked=current.Reverse};
+        items.Add(new MenuFlyoutSeparator());
+        var reverse=new ToggleMenuFlyoutItem{Text="Reihenfolge umkehren",IsChecked=chosen.Reverse};
         reverse.Click+=(_,_)=>ChooseSort(CurrentSort with {Reverse=reverse.IsChecked});
-        menu.Items.Add(reverse);
+        items.Add(reverse);
     }
 
     private void ChooseSort(SortChoice choice)
@@ -348,12 +347,11 @@ public sealed partial class MainWindow
 
     private void QueryChanged(object sender,TextChangedEventArgs e)
     {
-        if(!switching && page=="Search") {catalogVersion++; Message(Notice); Filter();}
+        if(!switching && page=="Search") {Message(Notice); Filter();}
     }
 
     private void Filter()
     {
-        CatalogButton.Content="Katalog durchsuchen";
         var pool=page switch {
             "Recent"=>recent.ToArray(),
             "Detail"=>detail?.Tracks ?? [],
@@ -363,30 +361,26 @@ public sealed partial class MainWindow
         };
         visible=Sorting.Tracks(PlayQueue.Filter(pool,Search.Text),CurrentSort);
         Songs.Visibility=Visibility.Visible;
-        RemoteRows.Visibility=Visibility.Collapsed;
-        Order.Visibility=PlayAll.Visibility=ShuffleAll.Visibility=Visibility.Visible;
         BuildHeader();
         Songs.ItemsSource=visible;
         Songs.SelectedItem=queue.Current;
-        Empty.Text=visible.Length!=0 || Songs.Header!=null ? "" : page switch {
+        Empty.Text=visible.Length!=0 || page=="Detail" || page=="Search" && Search.Text.Trim().Length>0 ? "" : page switch {
             "Recent"=>"Noch keine Wiedergabe in dieser Sitzung.",
-            "Likes"=>"Über die Titeloptionen zu Favoriten hinzufügen.",
+            "Likes"=>"Über das Herz neben einem Titel zu Favoriten hinzufügen.",
             "Offline"=>"Über die Titeloptionen offline speichern.",
-            "Search"=>server is {LibraryOnly:false}?"Nicht in deiner Mediathek. Mit Enter im Katalog suchen.":"Keine Treffer in deiner Mediathek.",
             _=>"Keine Titel vorhanden."};
-        Summary.Text=(detail is {List:null,Podcast:null,Portrait:false} && page=="Detail" ? "·  " : "")+visible.Length+" Titel"
-            +(page=="Detail" && visible.Length>0?"  ·  "+Math.Ceiling(visible.Sum(t=>t.Duration)/60)+" Min.":"");
+        Summary.Text=visible.Length+" Titel";
         PlayAll.IsEnabled=ShuffleAll.IsEnabled=visible.Length>0;
     }
 
-    // Über der Titelliste: Alben auf der Künstlerseite, Treffer in der Suche.
+    // Über der Titelliste: der große Kopf der Detailseite, Suchtreffer und die Spaltenüberschriften.
     private void BuildHeader()
     {
         var query=Search.Text.Trim();
-        var key=page=="Search" ? "Search "+query : page=="Detail" && detail is {Portrait:true} ? "Artist "+detail.Name : "";
-        if(key==headerKey && (key.Length==0 || Songs.Header!=null)) { if(key.Length==0) Songs.Header=null; return; }
+        var key=page=="Search" ? "Search "+query : page=="Detail" && detail!=null ? "Detail "+SourceKey(detail) : page;
+        if(key==headerKey && Songs.Header!=null) { MarkColumns(); return; }
         headerKey=key;
-        var panel=new StackPanel{Spacing=18,Margin=new Thickness(6,0,6,12)};
+        var panel=new StackPanel{Spacing=18,Margin=new Thickness(0,0,0,4)};
         if(page=="Search" && query.Length>0)
         {
             var people=artists.Where(a=>a.Name.Contains(query,StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -394,16 +388,23 @@ public sealed partial class MainWindow
                 || a.Subtitle.Contains(query,StringComparison.OrdinalIgnoreCase)).ToArray();
             if(people.Length>0) panel.Children.Add(Section("Künstler",people));
             if(records.Length>0) panel.Children.Add(Section("Alben",records));
+            if(server is {LibraryOnly:false})
+                panel.Children.Add(OnlineHint(query));
+            if(people.Length+records.Length>0)
+                panel.Children.Add(new TextBlock{Text="Titel",FontSize=21,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Margin=new Thickness(12,4,0,0)});
         }
-        else if(page=="Detail" && detail is {Portrait:true} artist)
+        else if(page=="Detail" && detail is { } open)
         {
-            var records=albums.Where(a=>a.Tracks.Any(t=>t.Artist.Equals(artist.Name,StringComparison.OrdinalIgnoreCase)
-                || t.Credit.Equals(artist.Name,StringComparison.OrdinalIgnoreCase))).ToArray();
-            if(records.Length>0) panel.Children.Add(Section("Alben",records));
+            panel.Children.Add(DetailHead(open));
+            if(open.Portrait)
+            {
+                var records=albums.Where(a=>a.Tracks.Any(t=>t.Artist.Equals(open.Name,StringComparison.OrdinalIgnoreCase)
+                    || t.Credit.Equals(open.Name,StringComparison.OrdinalIgnoreCase))).ToArray();
+                if(records.Length>0) panel.Children.Add(Section("Alben",records));
+            }
         }
-        if(panel.Children.Count>0)
-            panel.Children.Add(new TextBlock{Text="Titel",FontSize=21,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Margin=new Thickness(3,4,0,0)});
-        Songs.Header=panel.Children.Count>0 ? panel : null;
+        panel.Children.Add(ColumnHead());
+        Songs.Header=panel;
     }
 
     // ---------- Startseite ----------
@@ -415,7 +416,16 @@ public sealed partial class MainWindow
         ShowFeature();
         Shelves.Children.Clear();
         if(library.Length==0)
+        {
             Shelves.Children.Add(new TextBlock{Text="Deine Mediathek ist leer.",FontSize=22,Margin=new Thickness(0,24,0,0)});
+            if(server is {LibraryOnly:false})
+            {
+                var discover=new PillButton{Content="Musik entdecken und laden",Style=(Style)Application.Current.Resources["Pill"],
+                    HorizontalAlignment=HorizontalAlignment.Left,Padding=new Thickness(22,0,22,0)};
+                discover.Click+=(_,_)=>Go("View",remember:true,view:DiscoverView());
+                Shelves.Children.Add(discover);
+            }
+        }
         if(albums.Length>0) Row("Zuletzt hinzugefügt",albums,"Albums");
         else Row("Deine Titel",features,"Tracks");
         Row("Zuletzt gehört",recent.Select(t=>new Shelf(t.Title,t.Artist,[t])).ToArray(),"Recent");
@@ -439,8 +449,14 @@ public sealed partial class MainWindow
         CreditCount.Text=albums.Length>0?"·  "+f.Tracks.Length+" Titel":"";
         CoverShelf(FeatureImage,f); CoverShelf(Backdrop,f);
         HeroNext.Visibility=V(features.Length>1);
+        MarkSource();
     }
-    private void FeaturePlay(object sender,RoutedEventArgs e) => PlayShelf(features[featureIndex],false);
+    private void FeaturePlay(object sender,RoutedEventArgs e)
+    {
+        if(features.Length==0)return;
+        if(IsSource(SourceKey(features[featureIndex]))) Toggle(sender,e);
+        else PlayShelf(features[featureIndex],false);
+    }
     private void FeatureNext(object sender,RoutedEventArgs e) {featureIndex++;ShowFeature();}
     private void FeatureOpen(object sender,RoutedEventArgs e)=>Enter(features[featureIndex]);
     private void OpenShelf(object sender,ItemClickEventArgs e)=>Enter((Shelf)e.ClickedItem);
@@ -477,11 +493,6 @@ public sealed partial class MainWindow
         if(element.Parent is Border parent)parent.CornerRadius=new CornerRadius(s.Portrait?84:12);
         CoverShelf((Image)element,s);
         if(element.FindName("TilePlayButton") is Button play)play.Visibility=V(s.Tracks.Length>0);
-    }
-    private void RowCover(FrameworkElement element,DataContextChangedEventArgs e)
-    {
-        if(e.NewValue is RemoteRow row)((Image)element).Source=row.Cover is {} address
-            ? new BitmapImage(new Uri(address)){DecodePixelWidth=100} : Fallback(row.Label);
     }
     private void DismissNotice(object sender,RoutedEventArgs e)=>Message(Notice);
 }

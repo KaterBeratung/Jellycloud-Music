@@ -129,7 +129,8 @@ public sealed partial class MainWindow
                 if (tracks.Length == 0) break;
                 var wanted = value.Index >= 0 && value.Index < ids.Length ? ids[value.Index] : null;
                 var first = tracks.FirstOrDefault(t => t.Id == wanted) ?? tracks[0];
-                queue.Set(tracks, first);
+                queue.Set(tracks, first, keepOrder: true);
+                playSource = null;
                 seekAfterOpen = value.Position ?? 0;
                 StartTrack(first);
                 break;
