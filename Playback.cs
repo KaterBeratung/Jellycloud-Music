@@ -171,6 +171,7 @@ public sealed partial class MainWindow
         SongTitle.Content = track.Title;
         NowArtist.Content = track.Artist;
         ShowCover(Artwork, track);
+        Motion.Enter(NowText, 10);
     }
 
     private void Skip(int step)
@@ -309,9 +310,12 @@ public sealed partial class MainWindow
         updating = false;
         Elapsed.Text = Track.Clock(position);
         Total.Text = Track.Clock(duration);
+        var shown = PlayIcon.Glyph;
         PlayIcon.Glyph = loading != null ? "\uE71A" : media != null &&
             session.PlaybackState == MediaPlaybackState.Playing ? "\uE769" : "\uE768";
+        if (shown != PlayIcon.Glyph) Motion.Pop(PlayIcon);
         TrackState();
+        ShowTaskbar();
     }
 
     private void Seek(object sender, RangeBaseValueChangedEventArgs e)

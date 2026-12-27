@@ -33,6 +33,7 @@ public sealed partial class MainWindow
         Stage.SizeChanged += (_,_) => SizeArt();
         InitLyrics();
         Search.Capsule();
+        InitMotion();
         SettingsPane.SizeChanged += (_,e) => SettingsColumn.Width=Math.Clamp(e.NewSize.Width-56,200,780);
         foreach(var pane in new[]{HomePane,ViewPane,SettingsPane,ExtraPane,SideScroll}) SmoothScroll.Attach(pane);
         // Listen bringen ihren ScrollViewer erst mit, wenn sie sichtbar sind.
@@ -178,19 +179,14 @@ public sealed partial class MainWindow
         Search.Text=query;
         switching=false;
         Message(Notice);
+        Unpin();
         Render();
         if (page=="View") _ = BuildView(false);
         else ViewPane.Content=null;
         ScrollTo(0);
-        if(new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)
-        {
-            var visual=Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(Stage);
-            var fade=visual.Compositor.CreateScalarKeyFrameAnimation();
-            fade.InsertKeyFrame(0,.68f);
-            fade.InsertKeyFrame(1,1);
-            fade.Duration=TimeSpan.FromMilliseconds(180);
-            visual.StartAnimation("Opacity",fade);
-        }
+        // Die neue Seite gleitet herein, der große Player kommt von unten.
+        foreach(var pane in new FrameworkElement[]{HomePane,Browse,ViewPane,SettingsPane,Expanded})
+            if(pane.Visibility==Visibility.Visible) Motion.Enter(pane, pane==Expanded ? 56 : 16, pane==Expanded ? 340 : 260);
     }
 
     // Neu zeichnen nach Änderungen vom Server, ohne den Nutzer aus seiner Stelle zu werfen.
@@ -411,8 +407,8 @@ public sealed partial class MainWindow
             var people=artists.Where(a=>a.Name.Contains(query,StringComparison.OrdinalIgnoreCase)).ToArray();
             var records=albums.Where(a=>a.Name.Contains(query,StringComparison.OrdinalIgnoreCase)
                 || a.Subtitle.Contains(query,StringComparison.OrdinalIgnoreCase)).ToArray();
-            if(people.Length>0) panel.Children.Add(Section("Künstler",people));
-            if(records.Length>0) panel.Children.Add(Section("Alben",records));
+            if(people.Length>0) panel.Children.Add(Inset(Section("Künstler",people)));
+            if(records.Length>0) panel.Children.Add(Inset(Section("Alben",records)));
             if(server is {LibraryOnly:false})
                 panel.Children.Add(OnlineHint(query));
             if(people.Length+records.Length>0)
@@ -424,12 +420,14 @@ public sealed partial class MainWindow
             if(open.Portrait)
             {
                 var records=albums.Where(a=>a.Tracks.Any(open.Tracks.Contains)).ToArray();
-                if(records.Length>0) panel.Children.Add(Section("Alben",records,all:true));
+                if(records.Length>0) panel.Children.Add(Inset(Section("Alben",records,all:true)));
             }
         }
         panel.Children.Add(ColumnHead());
         Songs.Header=panel;
     }
+
+    private static FrameworkElement Inset(FrameworkElement row) { row.Margin=new Thickness(8,0,8,0); return row; }
 
     // ---------- Startseite ----------
 
@@ -482,7 +480,7 @@ public sealed partial class MainWindow
         if(IsSource(SourceKey(features[featureIndex]))) Toggle(sender,e);
         else PlayShelf(features[featureIndex],false);
     }
-    private void FeatureNext(object sender,RoutedEventArgs e) {featureIndex++;ShowFeature();}
+    private void FeatureNext(object sender,RoutedEventArgs e) {featureIndex++;ShowFeature();Motion.Enter(Hero,0,340,fromX:36);}
     private void FeatureOpen(object sender,RoutedEventArgs e)=>Enter(features[featureIndex]);
     private void OpenShelf(object sender,ItemClickEventArgs e)=>Enter((Shelf)e.ClickedItem);
     private async void Enter(Shelf item)

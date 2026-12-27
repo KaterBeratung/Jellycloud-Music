@@ -73,10 +73,11 @@ public sealed partial class MainWindow
     {
         ExpandGlyph.Glyph=page=="Player" ? "\uE73F" : "\uE740";
         ExpandHint.Opacity=1;
+        Motion.Scale(ExpandGlyph,1,220);
         var label=page=="Player" ? "Player verkleinern" : "Großer Player";
         Label(ExpandButton,label);
     }
-    private void HideExpandHint(object sender,RoutedEventArgs e)=>ExpandHint.Opacity=0;
+    private void HideExpandHint(object sender,RoutedEventArgs e) { ExpandHint.Opacity=0; Motion.Scale(ExpandGlyph,.6f); }
 
     // Ein Klick auf eine freie Stelle der Leiste wirkt wie ein Klick auf das Cover. Knöpfe, Links und Regler zählen nicht.
     private void BarTapped(object sender,Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
@@ -98,6 +99,9 @@ public sealed partial class MainWindow
     private void LyricsView(object sender,RoutedEventArgs e) { playerTab=1; DisplayPlayer(); }
     private void SimilarView(object sender,RoutedEventArgs e) { playerTab=2; DisplayPlayer(); }
     private void CreditsView(object sender,RoutedEventArgs e) { playerTab=3; DisplayPlayer(); }
+    private int shownTab;
+    private string shownTrack="";
+
     private void DisplayPlayer()
     {
         if(queue.Current is not { } t)return;
@@ -122,6 +126,17 @@ public sealed partial class MainWindow
         QueueList.ItemsSource=queue.Items;
         QueueList.SelectedIndex=queue.Index;
         QueueList.ScrollIntoView(t);
+        if(shownTab!=playerTab)
+        {
+            shownTab=playerTab;
+            foreach(var pane in new FrameworkElement[]{QueueList,LyricsList,ExtraPane})
+                if(pane.Visibility==Visibility.Visible) Motion.Enter(pane,14);
+        }
+        if(shownTrack!=t.Id)
+        {
+            shownTrack=t.Id;
+            Motion.Enter(LargeArt,18,380);
+        }
         if(playerTab==1)LoadText(t);
         else if(playerTab==2)ShowSimilarPane(t);
         else if(playerTab==3)ShowCreditsPane(t);

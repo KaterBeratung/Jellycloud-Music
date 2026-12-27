@@ -11,7 +11,11 @@ namespace JellycloudMusic;
 // Immer sauber rund: Ein fester Eckenradius über der halben Höhe macht die Enden eiförmig.
 public class PillButton : Button
 {
-    public PillButton() => SizeChanged += (_, e) => CornerRadius = new CornerRadius(e.NewSize.Height / 2);
+    public PillButton()
+    {
+        SizeChanged += (_, e) => CornerRadius = new CornerRadius(e.NewSize.Height / 2);
+        this.Press(1.03f, .96f);
+    }
 }
 
 // Suchfelder sind Kapseln: Der Radius folgt der tatsächlichen Höhe.
@@ -44,6 +48,13 @@ public sealed class PlayBadge : UserControl
             }
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(this, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+    }
+
+    // Wächst, solange die Zeile unter dem Zeiger liegt.
+    public static void Lift(DependencyObject area, bool over)
+    {
+        if (area is PlayBadge badge) { Motion.Scale(badge, over ? 1.25f : 1); return; }
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(area); i++) Lift(VisualTreeHelper.GetChild(area, i), over);
     }
 }
 
@@ -85,9 +96,11 @@ public static class Hover
         var idle = White(0);
         var over = White(22);
         area.Background = idle;
-        area.PointerEntered += (_, _) => area.Background = over;
-        area.PointerExited += (_, _) => area.Background = idle;
-        area.PointerCanceled += (_, _) => area.Background = idle;
+        Motion.SoftBackground(area);
+        void Show(bool on) { area.Background = on ? over : idle; PlayBadge.Lift(area, on); }
+        area.PointerEntered += (_, _) => Show(true);
+        area.PointerExited += (_, _) => Show(false);
+        area.PointerCanceled += (_, _) => Show(false);
         if (open == null) return;
         area.Tapped += (_, e) =>
         {
@@ -96,6 +109,28 @@ public static class Hover
                 if (node is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase or ToggleSwitch or ComboBox) return;
             open();
         };
+    }
+
+    // Kacheln heben ihr Cover an und holen den Play-Knopf ins Bild.
+    public static void Card(FrameworkElement card, UIElement cover, Button? play = null)
+    {
+        if (play != null)
+        {
+            play.Press(1.12f, .94f);
+            Motion.Reveal(play, false);
+            play.GotFocus += (_, _) => Motion.Reveal(play, true);
+            play.LostFocus += (_, _) => Motion.Reveal(play, false);
+        }
+        void Show(bool over)
+        {
+            Motion.Scale(cover, over ? 1.04f : 1, 240);
+            if (play != null) Motion.Reveal(play, over);
+        }
+        card.PointerEntered += (_, _) => Show(true);
+        card.PointerExited += (_, _) => Show(false);
+        card.PointerCanceled += (_, _) => Show(false);
+        cover.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => Motion.Scale(cover, .98f, 90)), true);
+        cover.AddHandler(UIElement.PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => Motion.Scale(cover, 1.04f)), true);
     }
 
     // Der Knopf in einer solchen Fläche zeichnet keine eigene mehr.
@@ -129,6 +164,8 @@ public sealed class StateButton : Button
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
         dot.Fill = (Brush)Application.Current.Resources["Accent"];
+        this.Press(1.1f, .9f);
+        Click += (_, _) => Motion.Pop(icon);
     }
 
     public string Glyph { get => glyph; set { glyph = value; Show(); } }

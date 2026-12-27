@@ -48,6 +48,7 @@ public sealed partial class MainWindow : Window
         InitBrowser();
         InitLive();
         InitPreferences();
+        InitTaskbar();
         try { remembered = SessionStore.Read(); }
         catch { Message(LoginError, "Die gespeicherte Anmeldung konnte nicht gelesen werden."); }
         // Schon vor dem ersten Bild entscheiden, damit das Anmeldeformular nicht aufblitzt.
@@ -58,6 +59,7 @@ public sealed partial class MainWindow : Window
             StopLive();
             sleep.Stop();
             closed = true;
+            taskbar?.Dispose();
             lifetime.Cancel();
             server?.Dispose();
             ShutdownPlayer();
@@ -398,7 +400,7 @@ public sealed partial class MainWindow : Window
         image.Tag = request;
         var source = server;
         int size = image == FeatureImage || image == LargeImage || image == Backdrop ? 600 :
-            image == Artwork || image.Parent is Grid ? 150 : 300;
+            image.Parent is Canvas ? 600 : image == Artwork || image.Parent is Grid ? 150 : 300;
         var key = size + ":" + track.Id;
         try
         {

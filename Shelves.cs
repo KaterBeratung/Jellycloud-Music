@@ -81,6 +81,18 @@ public sealed partial class MainWindow
         host.Children.Add(scroll);
         host.Children.Add(back);
         host.Children.Add(forward);
+        // Die Pfeile treten erst hervor, wenn man die Reihe benutzt.
+        void Arrowed(bool over) => back.Opacity = forward.Opacity = over ? 1 : .55;
+        host.PointerEntered += (_, _) => Arrowed(true);
+        host.PointerExited += (_, _) => Arrowed(false);
+        host.GotFocus += (_, _) => Arrowed(true);
+        host.LostFocus += (_, _) => Arrowed(false);
+        foreach (var arrow in new[] { back, forward })
+        {
+            arrow.Press(1.12f, .92f);
+
+        }
+        Arrowed(false);
         Update();
         return host;
     }
@@ -154,12 +166,11 @@ public sealed partial class MainWindow
             };
             Label(play, item.Name + " abspielen");
             play.Click += (_, _) => PlayShelf(item, false);
-            play.GotFocus += (_, _) => play.Opacity = 1;
-            play.LostFocus += (_, _) => play.Opacity = 0;
-            card.PointerEntered += (_, _) => play.Opacity = 1;
-            card.PointerExited += (_, _) => play.Opacity = 0;
             art.Children.Add(play);
+            Hover.Card(card, open, play);
         }
+        else Hover.Card(card, open);
+        picture.ImageOpened += (_, _) => Motion.FadeIn(picture);
         card.Children.Add(art);
         var name = new LinkButton
         {
@@ -234,12 +245,15 @@ public sealed partial class MainWindow
         menu.ShowAt(anchor);
     }
 
-    private void TileEnter(object sender, PointerRoutedEventArgs e) => ShowTilePlay(sender, 1);
-    private void TileLeave(object sender, PointerRoutedEventArgs e) => ShowTilePlay(sender, 0);
-    private static void ShowTilePlay(object sender, double opacity)
+    private void TileEnter(object sender, PointerRoutedEventArgs e) => ShowTilePlay(sender, true);
+    private void TileLeave(object sender, PointerRoutedEventArgs e) => ShowTilePlay(sender, false);
+    private static void ShowTilePlay(object sender, bool over)
     {
-        if (sender is FrameworkElement tile && tile.FindName("TilePlayButton") is Button play) play.Opacity = opacity;
+        if (sender is not FrameworkElement tile) return;
+        if (tile.FindName("TileCover") is Border cover) Motion.Scale(cover, over ? 1.04f : 1, 240);
+        if (tile.FindName("TilePlayButton") is Button play) Motion.Reveal(play, over);
     }
+    private void CoverOpened(object sender, RoutedEventArgs e) => Motion.FadeIn((UIElement)sender);
     private void TilePlayFocus(object sender, RoutedEventArgs e) => ((UIElement)sender).Opacity = 1;
     private void TilePlayBlur(object sender, RoutedEventArgs e) => ((UIElement)sender).Opacity = 0;
     private void TilePlay(object sender, RoutedEventArgs e)

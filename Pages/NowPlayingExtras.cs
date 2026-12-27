@@ -79,7 +79,7 @@ public sealed partial class MainWindow
         var button = new Button { Content = stack, Padding = new Thickness(0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(16) };
         Label(button, kind + " " + name);
         button.Click += (_, _) => Run(start, button);
-        return button;
+        return button.Press(1.04f, .97f);
     }
 
     private Grid SuggestionRow(Track[] tracks, Track track)
@@ -117,8 +117,8 @@ public sealed partial class MainWindow
         var more = new Button { Content = new FontIcon { Glyph = "\uE712", FontSize = 15 }, Style = (Style)Application.Current.Resources["IconButton"] };
         Label(more, "Titeloptionen");
         more.Click += (_, _) => ShowSongMenu(track, more);
-        buttons.Children.Add(add);
-        buttons.Children.Add(more);
+        buttons.Children.Add(add.Press(1.12f, .9f));
+        buttons.Children.Add(more.Press(1.12f, .9f));
         Grid.SetColumn(buttons, 2);
         grid.Children.Add(buttons);
         return grid;

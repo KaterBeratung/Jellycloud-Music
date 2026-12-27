@@ -93,7 +93,7 @@ public sealed partial class MainWindow
             };
             Label(button, label);
             button.Click += (_, _) => window.Run(action, button);
-            return button;
+            return button.Press(1.12f, .9f);
         }
 
         // „…“ mit den selteneren Aktionen einer Zeile.
@@ -113,7 +113,7 @@ public sealed partial class MainWindow
                 flyout.Items.Add(item);
             }
             button.Flyout = flyout;
-            return button;
+            return button.Press(1.12f, .9f);
         }
 
         public void Heading(string text, params UIElement[] actions)
@@ -149,6 +149,7 @@ public sealed partial class MainWindow
             if (source != null && source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 image.Source = new BitmapImage(new Uri(source)) { DecodePixelWidth = (int)(size * 2) };
             else image.Source = Fallback(seed);
+            image.ImageOpened += (_, _) => Motion.FadeIn(image);
             return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(round ? size / 2 : size > 100 ? 18 : 10), Child = image, VerticalAlignment = VerticalAlignment.Center };
         }
 
@@ -318,6 +319,9 @@ public sealed partial class MainWindow
             Add(window.Arrows(cards));
         }
 
+        // Eine Reihe ohne eigene Überschrift, etwa unter Filtern.
+        public FrameworkElement Reel(IEnumerable<Tile> tiles) => window.Arrows(tiles.Take(40).Select(TileCard).ToArray());
+
         // Alle Cover untereinander, ohne Obergrenze.
         public void Wall(IEnumerable<Tile> tiles)
         {
@@ -354,14 +358,12 @@ public sealed partial class MainWindow
                 };
                 Label(play, tile.Title + " abspielen");
                 play.Click += (_, _) => window.Run(start);
-                play.GotFocus += (_, _) => play.Opacity = 1;
-                play.LostFocus += (_, _) => play.Opacity = 0;
-                card.PointerEntered += (_, _) => play.Opacity = 1;
-                card.PointerExited += (_, _) => play.Opacity = 0;
                 art.Children.Add(play);
+                Hover.Card(card, open, play);
             }
+            else Hover.Card(card, open);
             card.Children.Add(art);
-            card.Children.Add(new TextBlock { Text = tile.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 2, 4, 0) });
+            card.Children.Add(new TextBlock { Text = tile.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 2, 4, 0) });
             if (tile.Line is { } line) { line.Margin = new Thickness(4, 0, 4, 0); card.Children.Add(line); }
             else card.Children.Add(new TextBlock { Text = tile.Subtitle, FontSize = 13, Foreground = Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 0, 4, 0) });
             if (tile.Badge is { Length: > 0 } badge)

@@ -23,6 +23,7 @@ public sealed partial class MainWindow
                 Background = Ink(0, 0, 0, 150), Visibility = Visibility.Collapsed, Tag = "speaker",
                 Child = new FontIcon { Glyph = "\uE995", FontSize = 14, Foreground = (Brush)Application.Current.Resources["Accent"] }
             });
+
             var grid = new Grid { ColumnSpacing = 11 };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -41,6 +42,9 @@ public sealed partial class MainWindow
             button.Click += (_, _) => Enter(item);
             button.ContextRequested += (_, e) => { e.Handled = true; ShelfMenu(item, button); };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, item.Name);
+            var cover = (Border)grid.Children[0];
+            button.PointerEntered += (_, _) => Motion.Scale(cover, 1.1f);
+            button.PointerExited += (_, _) => Motion.Scale(cover, 1);
             PlaylistLinks.Children.Add(button);
         }
         SideRule.Visibility = V(PlaylistLinks.Visibility == Visibility.Visible && PlaylistLinks.Children.Count > 0);

@@ -64,6 +64,12 @@ public sealed partial class MainWindow
                 File.AppendAllText("obj/pages.log",name+" · "+Notice.Text+Environment.NewLine);
             }
             async Task Page(string name,View view){Open(view);await Shot(name);}
+            if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_MOTION")=="1")
+            {
+                await CaptureMotion(Shot);
+                File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
+                return;
+            }
             // Nur anmelden und stehen lassen, etwa für Klicktests von außen.
             if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_IDLE")=="1"){Go("Lists");File.WriteAllText("obj/fixture-done.txt","bereit");return;}
             if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_ONLINE") is { Length: >0 } query)
@@ -130,11 +136,15 @@ public sealed partial class MainWindow
         var api=server!;
         Open(OnlineSearchView(query)); await Task.Delay(9000); await shot("search");
         Open(ArtistView(null,query)); await Task.Delay(9000); await shot("artist");
+        Press(n=>n=="Mehr anzeigen"); await Task.Delay(1500); ViewPane.ChangeView(null,380,null,true); await Task.Delay(1500); await shot("artistmore");
+        Press(n=>n=="Alben"); await Task.Delay(2000); ViewPane.ChangeView(null,900,null,true); await Task.Delay(2500); await shot("artistdisco");
         Bottom(ViewPane); await Task.Delay(3000); await shot("artistbottom");
+        ViewPane.ChangeView(null,0,null,true); await Task.Delay(1000);
         Press(n=>n=="Alle Titel"); await Task.Delay(9000); await shot("artistsongs");
         Press(n=>n=="Weitere Titel anzeigen"); await Task.Delay(2000); Bottom(ViewPane); await Task.Delay(2000); await shot("artistsongsmore");
         Back(this,new RoutedEventArgs()); await Task.Delay(9000);
-        Press(n=>n.StartsWith("Alle ")&&n.EndsWith(" anzeigen")); await Task.Delay(5000); await shot("releases");
+        Press(n=>n=="Alle anzeigen"); await Task.Delay(5000); await shot("releases");
+        if(FindArtist(query) is { } mine){Enter(mine); await Task.Delay(6000); await shot("libraryartist");}
         if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_ARTIST")=="1")return;
         var found=await api.SearchCatalog(query,default);
         var song=found.First(e=>e.Duration is >30 and <400);
@@ -156,15 +166,101 @@ public sealed partial class MainWindow
         await SyncExtras(); Go("Detail",lists.First()); await shot("mosaic");
         Go("Home"); await shot("home2");
     }
+    private async Task CaptureMotion(Func<string,Task> shot)
+    {
+        var failures=0;
+        void Try(string what,Action act)
+        {
+            try{act();}
+            catch(Exception ex){if(failures++<20)File.AppendAllText("obj/pages.log",what+": "+ex.Message.Split('\n').Last().Trim()+Environment.NewLine);}
+        }
+        int Touch(DependencyObject at)
+        {
+            var count=0;
+            if(at is UIElement element && at is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase)
+            {
+                count++;
+                var name=element.GetType().Name+" "+(element as FrameworkElement)?.Name;
+                Try("Größe "+name,()=>Motion.Scale(element,1));
+                Try("Sprung "+name,()=>Motion.Pop(element));
+                Try("Blende "+name,()=>{var before=element.Opacity;Motion.Reveal(element,true);element.Opacity=before;});
+            }
+            if(at is FrameworkElement part && part.Name is "TileCover")Try("Kachel",()=>Motion.Scale(part,1.04f));
+            for(var i=0;i<Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(at);i++)count+=Touch(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(at,i));
+            return count;
+        }
+        async Task Step(string name)
+        {
+            await Task.Delay(2500);
+            var touched=Touch(Root);
+            Try("Play-Zeichen",()=>{PlayBadge.Lift(Root,true);PlayBadge.Lift(Root,false);});
+            await shot(name);
+            File.AppendAllText("obj/pages.log",$"{name}: {touched} Elemente bewegt, {failures} Fehler"+Environment.NewLine);
+        }
+        await Step("home");
+        Go("Albums"); await Step("albums");
+        Go("Tracks"); await Step("tracks");
+        Go("Lists"); await Step("lists");
+        if(lists.FirstOrDefault() is { } list){Go("Detail",list); await Step("playlist");}
+        Enter(albums.First()); await Step("album");
+        if(FindArtist("Kevin MacLeod") is { } mine){Enter(mine); await Step("libraryartist");}
+        Open(ArtistView(null,"Kevin MacLeod")); await Task.Delay(8000); await Step("artist");
+        await Page(DiscoverView()); await Step("discover");
+        Go("Settings"); await Step("settings");
+        Go("Tracks"); PlayFrom(visible[0]); await Task.Delay(1500); QueueView(this,new RoutedEventArgs()); await Step("player");
+        ShowExpandHint(this,new RoutedEventArgs()); HideExpandHint(this,new RoutedEventArgs()); await Step("hint");
+        async Task Page(View view){Open(view);await Task.Delay(6000);}
+        var window=WinRT.Interop.WindowNative.GetWindowHandle(this);
+        File.AppendAllText("obj/pages.log",$"Taskleiste: angelegt={taskbar?.Added}"+Environment.NewLine);
+        Go("Tracks"); PlayFrom(visible[0]); await Task.Delay(1500);
+        async Task Click(TaskbarButton button)
+        {
+            var before=$"Stelle={queue.Index} Favorit={CurrentHeart.IsActive}";
+            SendMessage(window,0x0111,(nuint)(0x1800<<16|(int)button),0);
+            await Task.Delay(2000);
+            File.AppendAllText("obj/pages.log",$"{button}: {before} → Stelle={queue.Index} Favorit={CurrentHeart.IsActive} angelegt={taskbar?.Added}"+Environment.NewLine);
+        }
+        await Click(TaskbarButton.Next);
+        await Click(TaskbarButton.Previous);
+        await Click(TaskbarButton.Like);
+        await Click(TaskbarButton.Like);
+        var names=new[]{"like","liked","previous","play","pause","next"};
+        const int Edge=56, Gap=16;
+        var sheet=new byte[(Edge+Gap)*names.Length*(Edge+Gap)*4];
+        var line=(Edge+Gap)*names.Length*4;
+        for(var i=0;i<sheet.Length;i+=4){sheet[i]=sheet[i+1]=sheet[i+2]=40;sheet[i+3]=255;}
+        for(var n=0;n<names.Length;n++)
+        {
+            var icon=Taskbar.Draw(names[n],Edge,255);
+            for(var y=0;y<Edge;y++)for(var x=0;x<Edge;x++)
+            {
+                var at=(y+Gap/2)*line+(n*(Edge+Gap)+Gap/2+x)*4;
+                var alpha=icon[(y*Edge+x)*4+3];
+                for(var c=0;c<3;c++)sheet[at+c]=(byte)(40+(215*alpha)/255);
+            }
+        }
+        using var output=File.Create("obj/taskbar.png");
+        using var ras=output.AsRandomAccessStream();
+        var encoder=await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId,ras);
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Premultiplied,(uint)(line/4),(uint)(Edge+Gap),96,96,sheet);
+        await encoder.FlushAsync();
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern nint SendMessage(IntPtr window,uint message,nuint wParam,nint lParam);
     // Drückt den ersten Knopf der Seite, dessen Name passt.
     private void Press(Func<string,bool> wanted)
     {
         bool Look(DependencyObject at)
         {
-            if(at is Microsoft.UI.Xaml.Controls.Button b && wanted(Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(b)))
+            if(at is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase b)
             {
-                new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(b).Invoke();
-                return true;
+                var name=Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(b);
+                if(wanted(name.Length>0?name:b.Content as string??""))
+                {
+                    var peer=Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(b);
+                    ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)peer.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Invoke)).Invoke();
+                    return true;
+                }
             }
             for(var i=0;i<Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(at);i++)
                 if(Look(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(at,i)))return true;

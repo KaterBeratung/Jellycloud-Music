@@ -1,11 +1,7 @@
-Aufgeräumteres Design mit einheitlichen Rundungen, dazu Mixe, Zurück-Knöpfe und Endlos-Wiedergabe.
+Neue Künstlerseiten, Knöpfe in der Taskleiste und Bewegung in der ganzen App.
 
-- Playlists wie bei Downtify, aber ruhiger: oben Abspielen, Shuffle, Hinzufügen, Teilen, Offline und Mehr, der Rest steht im Menü
-- Zurück-Knopf oben links auf jeder Unterseite
-- Am Ende der Warteschlange geht es zufällig weiter (in den Einstellungen abschaltbar)
-- Ein Klick auf eine freie Stelle der Player-Leiste öffnet die große Ansicht, beim Überfahren des Covers erscheinen Pfeile
-- Liedtext: nur die gesungene Zeile ist weiß, mit „Synchronisieren“ und Verschieben je Titel
-- Startseite mit Mixen aus deinen Playlists und passenden Playlists
-- Künstlernamen überall anklickbar, auch bei Entdecken
-- Künstlerseiten zeigen alles: - Die Downtify-Einstellungen stehen mit auf der jetzt mittigen Einstellungsseite
-- Weicheres Scrollen, abgerundete Flächen und Dialoge in deiner Akzentfarbe
+- Künstlerseiten neu aufgebaut: großes Bild mit Namen, runder Play-Knopf, „Beliebt“ mit „Mehr anzeigen“, Diskografie mit Filtern, ähnliche Künstler und Infokarte
+- Beim Scrollen bleiben Name und Play-Knopf oben stehen
+- Fährt man in der Taskleiste über das Fenster, liegen unter der Vorschau Favorit, Zurück, Play/Pause und Weiter
+- Knöpfe, Cover und Zeilen reagieren beim Überfahren und Klicken, Seiten und Titelwechsel gleiten weich herein
+- Wer in Windows die Animationen abschaltet, bekommt keine

@@ -82,12 +82,9 @@ public sealed partial class MainWindow
     {
         heartId = queue.Current?.Id;
         CurrentHeart.IsEnabled = false;
-        if (queue.Current is not { } track)
-        {
-            CurrentHeart.IsActive = false;
-            return;
-        }
-        Heart(CurrentHeart, track);
+        if (queue.Current is not { } track) CurrentHeart.IsActive = false;
+        else Heart(CurrentHeart, track);
+        ShowTaskbar();
     }
 
     // Läuft mit dem Takt der Wiedergabe, zeichnet aber nur bei einem Wechsel neu.

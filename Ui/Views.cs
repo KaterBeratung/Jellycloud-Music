@@ -38,6 +38,9 @@ public sealed partial class MainWindow
         var panel = new StackPanel { Spacing = 14, Margin = new Thickness(30, 10, 30, 90) };
         var offset = ViewPane.VerticalOffset;
         var kit = new PageKit(this, panel, api, ct);
+        // Beim ersten Aufbau treten die Abschnitte nacheinander auf, beim Auffrischen bleibt alles ruhig.
+        if (!keep && Motion.On)
+            panel.ChildrenTransitions = [new Microsoft.UI.Xaml.Media.Animation.EntranceThemeTransition { FromVerticalOffset = 20, IsStaggeringEnabled = true }];
         if (!keep)
         {
             // Der Ring liegt mittig über der Seite, die sich darunter schon füllen kann.

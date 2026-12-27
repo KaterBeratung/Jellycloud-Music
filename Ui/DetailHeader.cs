@@ -12,6 +12,7 @@ public sealed partial class MainWindow
 
     private StackPanel DetailHead(Shelf item)
     {
+        if (item.Portrait) return ArtistHead(item);
         var panel = new StackPanel { Spacing = 18, Margin = new Thickness(12, 14, 12, 0) };
         var room = Stage.ActualWidth;
         var size = Math.Clamp(room * .22, 96, 220);
@@ -94,6 +95,13 @@ public sealed partial class MainWindow
             panel.Children.Add(actions);
         }
 
+        panel.Children.Add(ListFilter());
+        MarkSource();
+        return panel;
+    }
+
+    private TextBox ListFilter()
+    {
         var filter = new TextBox
         {
             PlaceholderText = "Nach Titel, Künstler oder Album filtern",
@@ -106,9 +114,7 @@ public sealed partial class MainWindow
             Search.Text = filter.Text;
             Filter();
         };
-        panel.Children.Add(filter);
-        MarkSource();
-        return panel;
+        return filter;
     }
 
     private static PillButton BigButton(string glyph, string label, bool light)
@@ -139,7 +145,7 @@ public sealed partial class MainWindow
         };
         Label(button, label);
         button.Click += (_, _) => run(button);
-        return button;
+        return button.Press(1.08f, .93f);
     }
 
     private IEnumerable<Button> HeadActions(Shelf item)
