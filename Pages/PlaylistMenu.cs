@@ -35,6 +35,7 @@ public sealed partial class MainWindow
         if (list != null)
         {
             items.Add(new MenuFlyoutSeparator());
+            if (Linked(list)) items.Add(MenuItem("Auf neue Titel prüfen", () => CheckSource(list), "\uE72C"));
             if (list.Writable) items.Add(MenuItem("Titel hinzufügen", () => AddSongs(list), "\uE710"));
             var own = list is { Mine: true, Liked: false };
             if (own) items.Add(MenuItem("Bearbeiten …", () => EditList(list), "\uE70F"));

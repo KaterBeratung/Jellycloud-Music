@@ -85,6 +85,12 @@ public sealed partial class MainWindow
                 File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
                 return;
             }
+            if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_SYNC")=="1")
+            {
+                await CaptureSync(Shot);
+                File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
+                return;
+            }
             if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_VIDEO")=="1")
             {
                 await CaptureVideo(Shot);
@@ -427,6 +433,46 @@ public sealed partial class MainWindow
         File.AppendAllText("obj/pages.log",$"Ende der Liste: Titel {before}→{queue.Items.Count}, Stelle {last}→{queue.Index}, läuft {queue.Current?.Title}"+Environment.NewLine);
     }
     // Kopfzeile beim Scrollen, Spaltenköpfe, „Playlist bearbeiten“, Seitenleiste und Abstände.
+    // Braucht auf dem Testserver drei importierte Playlists: von Spotify, beobachtet und ohne Quelle.
+    private async Task CaptureSync(Func<string,Task> shot)
+    {
+        var api=server!;
+        void Log(string line)=>File.AppendAllText("obj/pages.log",line+Environment.NewLine);
+        if(!api.SignedIn) await api.SignInWeb("admin","downtify",default);
+        await PlaylistsChanged();
+        Microsoft.UI.Xaml.Controls.ContentDialog? Dialog()=>Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot)
+            .Select(p=>p.Child).OfType<Microsoft.UI.Xaml.Controls.ContentDialog>().FirstOrDefault();
+        static Microsoft.UI.Xaml.Controls.Button? Primary(DependencyObject at)
+        {
+            if(at is Microsoft.UI.Xaml.Controls.Button { Name:"PrimaryButton" } hit)return hit;
+            for(var i=0;i<Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(at);i++)
+                if(Primary(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(at,i)) is {} found)return found;
+            return null;
+        }
+        async Task Check(string title,string name,bool accept)
+        {
+            var list=lists.FirstOrDefault(x=>x.List!.Title==title);
+            if(list is null){Log($"{title}: fehlt");return;}
+            Go("Detail",list,true); await Task.Delay(1200); await shot(name+"head");
+            Message(Notice);
+            var running=CheckSource(list.List!);
+            for(var i=0;i<600 && Dialog() is null && !running.IsCompleted;i++)await Task.Delay(100);
+            await Task.Delay(900);
+            if(Dialog() is {} open)
+            {
+                await Capture(name,open);
+                if(accept){var ok=Primary(open)!;((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(ok)).Invoke();}
+                else open.Hide();
+            }
+            await running; await shot(name+"done");
+            Log($"{title}: {Notice.Text}");
+        }
+        await Check("Peaceful Piano","spotify",true);
+        await Check("Peaceful Piano","spotifyagain",false);
+        await Check("Royalty Free Instrumental","watch",false);
+        await Check("Ohne Quelle","nosource",false);
+    }
+
     private async Task CapturePolish(Func<string,Task> shot)
     {
         var api=server!;
