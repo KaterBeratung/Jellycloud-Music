@@ -31,6 +31,17 @@ public sealed partial class MainWindow
     private void InitBrowser()
     {
         Stage.SizeChanged += (_,_) => SizeArt();
+        InitLyrics();
+        Search.Capsule();
+        SettingsPane.SizeChanged += (_,e) => SettingsColumn.Width=Math.Clamp(e.NewSize.Width-56,200,780);
+        foreach(var pane in new[]{HomePane,ViewPane,SettingsPane,ExtraPane,SideScroll}) SmoothScroll.Attach(pane);
+        // Listen bringen ihren ScrollViewer erst mit, wenn sie sichtbar sind.
+        foreach(var list in new ListViewBase[]{Songs,Tiles,QueueList,LyricsList})
+        {
+            void Soften(){if(Descendant<ScrollViewer>(list) is {} inner)SmoothScroll.Attach(inner);}
+            list.Loaded+=(_,_)=>Soften();
+            list.SizeChanged+=(_,_)=>Soften();
+        }
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MouseBack), true);
         Closed += (_,_) => view.Cancel();
     }
@@ -38,14 +49,14 @@ public sealed partial class MainWindow
     private void Adapt(double width)
     {
         bool compact = width < 920;
-        var bodyWidth=width-(compact?68:236);
+        var bodyWidth=width-(compact?76:244);
         // Bei niedrigen Fenstern rücken die Einträge zusammen, damit Statistik und Verwaltung sichtbar bleiben.
         bool low = compact || Root.ActualHeight < 880;
         foreach (var b in Tabs.Children.OfType<Button>())
         {
             var stack = (StackPanel)b.Content;
             stack.Children[1].Visibility = V(!compact);
-            b.Height=compact?32:low?34:39;
+            b.Height=compact||low?32:39;
             b.Padding = new Thickness(compact ? 13 : 14,0,compact ? 13 : 14,0);
         }
         NavShell.Width=compact ? 68 : 236;
@@ -54,10 +65,19 @@ public sealed partial class MainWindow
         SideRule.Margin=low ? new Thickness(12,4,12,4) : new Thickness(12,14,12,10);
         LibraryLabel.Margin=new Thickness(14,low ? 8 : 19,0,low ? 3 : 6);
         LibraryLabel.Visibility=PlaylistLinks.Visibility=AccountName.Visibility=V(!compact);
+        SideRule.Visibility=V(!compact && PlaylistLinks.Children.Count>0);
         // Schmal stehen Zurück, Einstellungen und Menü untereinander.
-        Grid.SetColumn(SettingsButton,compact ? 0 : 2); Grid.SetRow(SettingsButton,compact ? 1 : 0);
-        Grid.SetColumn(Menu,compact ? 0 : 3); Grid.SetRow(Menu,compact ? 2 : 0);
+        Grid.SetColumn(SettingsButton,compact ? 0 : 1);
+        Grid.SetColumn(Menu,compact ? 0 : 2); Grid.SetRow(Menu,compact ? 1 : 0);
+        SettingsButton.HorizontalAlignment=Menu.HorizontalAlignment=compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         AdaptPlayer(width);
+        // Schmal rücken die Reiter des großen Players zusammen, damit keiner in eine zweite Zeile rutscht.
+        foreach(var tab in PlayerTabs.Children.OfType<Button>())
+        {
+            tab.Padding=new Thickness(bodyWidth<520 ? 7 : 12,0,bodyWidth<520 ? 7 : 12,0);
+            tab.FontSize=bodyWidth<520 ? 13 : 14;
+        }
+        ShowSimilar.Content=bodyWidth<520 ? "Ähnlich" : "Ähnliche Songs";
         SortLabel.Visibility=V(bodyWidth>760);
         PlayAllLabel.Visibility=V(bodyWidth>560);
         HeroArt.Width = HeroArt.Height = Math.Clamp(bodyWidth*.26,110,230);
@@ -89,7 +109,7 @@ public sealed partial class MainWindow
         // Breit steht die Meldung mittig über dem Play-Knopf, ohne in die Seitenleiste zu ragen.
         Grid.SetColumn(Alert, narrow ? 1 : 0);
         Grid.SetColumnSpan(Alert, narrow ? 1 : 2);
-        Alert.MaxWidth = narrow ? 640 : Math.Min(640, width - 2 * NavShell.Width - 24);
+        Alert.MaxWidth = narrow ? 640 : Math.Min(640, width - 2 * (NavShell.Width + 8) - 24);
     }
 
     private void SizeArt()
@@ -244,7 +264,7 @@ public sealed partial class MainWindow
 
     private void Render()
     {
-        GoBack.IsEnabled=page!="Home";
+        BackBar.Visibility=V(trail.Count>0 && page is not ("Home" or "Player"));
         Adapt(Root.ActualWidth);
         AccountName.Text=SourceName.Text;
         foreach (var b in Tabs.Children.OfType<Button>())
@@ -403,9 +423,8 @@ public sealed partial class MainWindow
             panel.Children.Add(DetailHead(open));
             if(open.Portrait)
             {
-                var records=albums.Where(a=>a.Tracks.Any(t=>t.Artist.Equals(open.Name,StringComparison.OrdinalIgnoreCase)
-                    || t.Credit.Equals(open.Name,StringComparison.OrdinalIgnoreCase))).ToArray();
-                if(records.Length>0) panel.Children.Add(Section("Alben",records));
+                var records=albums.Where(a=>a.Tracks.Any(open.Tracks.Contains)).ToArray();
+                if(records.Length>0) panel.Children.Add(Section("Alben",records,all:true));
             }
         }
         panel.Children.Add(ColumnHead());
@@ -436,6 +455,7 @@ public sealed partial class MainWindow
         Row("Zuletzt gehört",recent.Select(t=>new Shelf(t.Title,t.Artist,[t])).ToArray(),"Recent");
         Row("Deine Playlists",lists.Where(x=>x.List!.Mine).ToArray(),"Lists");
         Row("Geteilt",lists.Where(x=>!x.List!.Mine).ToArray(),"Lists");
+        AddHomeSuggestions();
         Row("Künstler",artists,"Artists");
         Row("Podcasts",shows,"Podcasts");
     }
@@ -495,7 +515,7 @@ public sealed partial class MainWindow
     private void LoadTile(FrameworkElement element,DataContextChangedEventArgs e)
     {
         if(e.NewValue is not Shelf s)return;
-        if(element.Parent is Border parent)parent.CornerRadius=new CornerRadius(s.Portrait?84:12);
+        if(element.Parent is Border parent)parent.CornerRadius=new CornerRadius(s.Portrait?84:18);
         CoverShelf((Image)element,s);
         if(element.FindName("TilePlayButton") is Button play)play.Visibility=V(s.Tracks.Length>0);
     }

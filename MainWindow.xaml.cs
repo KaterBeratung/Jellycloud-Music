@@ -356,6 +356,8 @@ public sealed partial class MainWindow : Window
         Welcome.Visibility = Starting.Visibility = Visibility.Collapsed;
         StartRing.IsActive = false;
         Library.Visibility = Visibility.Visible;
+        // Verschwindet die Anmeldung, landet der Fokus sonst sichtbar auf „Start“ und sieht wie eine zweite Auswahl aus.
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => NavHome.Focus(FocusState.Pointer));
         SourceName.Text = server?.Current?.User ?? (offlineMode ? "Offline" : "Lokale Musik");
         Refresh.Text = server == null ? "Dateien hinzufügen" : "Aktualisieren";
         Refresh.Visibility = V(!offlineMode);

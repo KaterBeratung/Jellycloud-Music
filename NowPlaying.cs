@@ -68,10 +68,29 @@ public sealed partial class MainWindow
         if(i>=0)StartTrack(queue.Pick(i));
     }
 
+    // Beim Überfahren des kleinen Covers: Pfeile zum Vergrößern, in der großen Ansicht zum Verkleinern.
+    private void ShowExpandHint(object sender,RoutedEventArgs e)
+    {
+        ExpandGlyph.Glyph=page=="Player" ? "\uE73F" : "\uE740";
+        ExpandHint.Opacity=1;
+        var label=page=="Player" ? "Player verkleinern" : "Großer Player";
+        Label(ExpandButton,label);
+    }
+    private void HideExpandHint(object sender,RoutedEventArgs e)=>ExpandHint.Opacity=0;
+
+    // Ein Klick auf eine freie Stelle der Leiste wirkt wie ein Klick auf das Cover. Knöpfe, Links und Regler zählen nicht.
+    private void BarTapped(object sender,Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+    {
+        for(var at=e.OriginalSource as DependencyObject;at!=null && !ReferenceEquals(at,sender);at=Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(at))
+            if(at is Microsoft.UI.Xaml.Controls.Control)return;
+        QueueView(ExpandButton,e);
+    }
+
     private void QueueView(object sender,RoutedEventArgs e)
     {
         if(queue.Current==null)return;
-        // Der Knopf in der Leiste schließt die große Ansicht wieder.
+        // Der Knopf in der Leiste schließt die große Ansicht wieder, das Cover auch.
+        if(page=="Player" && ReferenceEquals(sender,ExpandButton)){Back(sender,e);HideExpandHint(sender,e);return;}
         if(page=="Player" && ReferenceEquals(sender,QueueButton) && playerTab==0){Back(sender,e);return;}
         if(ReferenceEquals(sender,QueueButton) || ReferenceEquals(sender,UpNext)) playerTab=0;
         if(page=="Player")DisplayPlayer(); else Go("Player",remember:true);
@@ -98,6 +117,7 @@ public sealed partial class MainWindow
         LyricsList.Visibility=V(playerTab==1);
         ExtraPane.Visibility=V(playerTab>=2);
         TextStatus.Text="";
+        LyricsTools.Visibility=Visibility.Collapsed;
         QueueList.ItemsSource=null;
         QueueList.ItemsSource=queue.Items;
         QueueList.SelectedIndex=queue.Index;
@@ -108,41 +128,6 @@ public sealed partial class MainWindow
         else ExtraPane.Content=null;
     }
 
-    private async void LoadText(Track t)
-    {
-        if(server is not { } api)return;
-        var request=++lyricRequest;
-        var ct=view.Token;
-        LyricsList.ItemsSource=null;
-        TextStatus.Text="Liedtext wird geladen …";
-        try
-        {
-            var value=await api.Text(t,ct);
-            if(request!=lyricRequest || ct.IsCancellationRequested || playerTab!=1)return;
-            lines=Line.Parse(value);
-            LyricsList.ItemsSource=lines;
-            TextStatus.Text=lines.Length==0?"Für diesen Titel ist kein Liedtext verfügbar.":"";
-        }
-        catch(Exception ex)
-        {
-            if(request==lyricRequest && !ct.IsCancellationRequested && playerTab==1)
-            { TextStatus.Text="Liedtext konnte nicht geladen werden."; HandleError(ex); }
-        }
-    }
-
-    private void JumpLine(object sender,ItemClickEventArgs e)
-    {
-        if(e.ClickedItem is Line {Seconds:>=0} l && media!=null && player.PlaybackSession.CanSeek)
-            player.PlaybackSession.Position=TimeSpan.FromSeconds(l.Seconds);
-    }
-    private void Highlight(double position)
-    {
-        if(page!="Player" || playerTab!=1 || lines.Length==0 || lines[0].Seconds<0 || LyricsList.ItemsSource==null)return;
-        var i=Array.FindLastIndex(lines,l=>l.Seconds<=position);
-        if(LyricsList.SelectedIndex==i)return;
-        LyricsList.SelectedIndex=i;
-        if(i>=0)LyricsList.ScrollIntoView(lines[i]);
-    }
     private void ShuffleClick(object sender,RoutedEventArgs e)
     {
         SetShuffle(!queue.Shuffle);

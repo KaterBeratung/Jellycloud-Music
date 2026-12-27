@@ -162,7 +162,7 @@ public sealed partial class MainWindow
             var local = library.FirstOrDefault(t => t.File == file);
             void Play() { AddQueue(local!, true); if (queue.Current?.Id != local!.Id) Skip(1); }
             var cover = kit.Cover(local, row.Str("title"), 44);
-            kit.Row(card, row.Str("title", file), row.Str("artist") + "  ·  " + row.Obj("watch").When("added_at"), local == null ? cover : Playable(cover, Play),
+            kit.LinkedRow(card, row.Str("title", file), Under(Names(row.Str("artist")), row.Obj("watch").When("added_at"), library: true), local == null ? cover : Playable(cover, Play),
                 local == null ? null : () => { Play(); return Task.CompletedTask; });
         }
     });
@@ -182,6 +182,7 @@ public sealed partial class MainWindow
         kit.Title(name, $"{releases.Length} Veröffentlichungen  ·  {data.Obj("missing").Int("tracks")} Titel fehlen"
             + (running ? $"  ·  Bestand wird geprüft {inventory.Int("done")}/{inventory.Int("total")}" : ""), "VERÖFFENTLICHUNGEN");
         kit.Actions(
+            kit.Button("Künstlerseite", () => { ShowArtist(name, false); return Task.CompletedTask; }, "\uE77B"),
             kit.Button("Fehlende laden", async () =>
             {
                 var result = await kit.Api.Post($"api/monitor/playlists/{id}/releases/download-missing", null, kit.Ct);
@@ -265,7 +266,7 @@ public sealed partial class MainWindow
             {
                 var name = item.Str("name");
                 kit.Row(card, name, $"{item.Int("track_count")} Titel  ·  {item.Int("album_count")} Alben" + (item.Int("plays") > 0 ? $"  ·  {item.Int("plays")}-mal gehört" : ""),
-                    kit.Cover(library.FirstOrDefault(t => t.Artist == name && t.HasCover), name, 44), null,
+                    kit.Cover(library.FirstOrDefault(t => t.Artist == name && t.HasCover), name, 44), () => { ShowArtist(name, false); return Task.CompletedTask; },
                     kit.Button("Beobachten", async () => { await WatchArtist(name); }));
             }
         }

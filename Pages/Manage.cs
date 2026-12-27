@@ -172,8 +172,8 @@ public sealed partial class MainWindow
                 await kit.Reload();
             }
             var local = index.GetValueOrDefault(track.Str("track_id"));
-            kit.Row(card!, track.Str("title", "Unbekannter Titel"),
-                $"{track.Str("artist")}  ·  {session.Str("client", session.Str("player"))}  ·  {(paused ? "pausiert" : "läuft")} bei {Track.Clock(session.Num("position"))}",
+            kit.LinkedRow(card!, track.Str("title", "Unbekannter Titel"),
+                Under(Names(track.Str("artist")), $"{session.Str("client", session.Str("player"))}  ·  {(paused ? "pausiert" : "läuft")} bei {Track.Clock(session.Num("position"))}", library: true),
                 kit.Cover(local, track.Str("title"), 48), null,
                 kit.Icon("\uE892", "Zurück", () => Send("previous")),
                 kit.Icon(paused ? "\uE768" : "\uE769", paused ? "Fortsetzen" : "Anhalten", () => Send(paused ? "play" : "pause")),
@@ -368,7 +368,7 @@ public sealed partial class MainWindow
             foreach (var entry in now)
             {
                 var track = entry.Obj("track");
-                kit.Row(card, track.Str("title"), $"{track.Str("artist")}  ·  {entry.Str("username")}  ·  {entry.Str("client")}" + (entry.Bool("paused") ? "  ·  pausiert" : ""),
+                kit.LinkedRow(card, track.Str("title"), Under(Names(track.Str("artist")), $"{entry.Str("username")}  ·  {entry.Str("client")}" + (entry.Bool("paused") ? "  ·  pausiert" : ""), library: true),
                     kit.Cover(index.GetValueOrDefault(track.Str("track_id")), track.Str("title"), 44));
             }
         }

@@ -26,7 +26,7 @@ public sealed partial class MainWindow
             var grid = new Grid { ColumnSpacing = 11 };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
-            grid.Children.Add(new Border { Child = picture, Width = 36, Height = 36, CornerRadius = new CornerRadius(5) });
+            grid.Children.Add(new Border { Child = picture, Width = 36, Height = 36, CornerRadius = new CornerRadius(6) });
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = item.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock { Text = item.Subtitle, FontSize = 12, Foreground = (Brush)Application.Current.Resources["Muted"], TextTrimming = TextTrimming.CharacterEllipsis });
@@ -43,6 +43,7 @@ public sealed partial class MainWindow
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, item.Name);
             PlaylistLinks.Children.Add(button);
         }
+        SideRule.Visibility = V(PlaylistLinks.Visibility == Visibility.Visible && PlaylistLinks.Children.Count > 0);
         HighlightSidebar();
     }
 

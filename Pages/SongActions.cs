@@ -12,15 +12,15 @@ public sealed partial class MainWindow
     {
         if (server is { LibraryOnly: false } && track.Podcast == null && track.Artist.Length > 0)
         {
-            var more = new MenuFlyoutSubItem { Text = "Ähnliches" };
+            var more = new MenuFlyoutSubItem { Text = "Ähnliches", Icon = new FontIcon { Glyph = "\uE93E" } };
             more.Items.Add(MenuItem("Titel-Radio", () => TrackRadio(track)));
             more.Items.Add(MenuItem("Künstler-Radio", () => ArtistRadio(track.Artist.Split(',', ';')[0].Trim())));
             more.Items.Add(MenuItem("Ähnliche Titel", () => { Open(SimilarPage(track.Artist.Split(',', ';')[0].Trim(), track.Title)); return Task.CompletedTask; }));
             items.Add(more);
-            items.Add(MenuItem("Kaufen", () => BuyLinks(track.Artist, track.Title, track.Album)));
+            items.Add(MenuItem("Kaufen", () => BuyLinks(track.Artist, track.Title, track.Album), "\uE7BF"));
         }
         if (server == null || !track.InLibrary || track.LocalPath != null) return;
-        var file = new MenuFlyoutSubItem { Text = "Datei" };
+        var file = new MenuFlyoutSubItem { Text = "Datei", Icon = new FontIcon { Glyph = "\uE8A5" } };
         file.Items.Add(MenuItem("Angaben bearbeiten", () => EditTags(track)));
         file.Items.Add(MenuItem("Speichern unter", () => SaveAs(track)));
         if (track.File != null)
@@ -38,7 +38,7 @@ public sealed partial class MainWindow
                 file.Items.Add(MenuItem("Eigene Audiodatei hochladen", () => UploadReplacement(track)));
             }
             file.Items.Add(new MenuFlyoutSeparator());
-            file.Items.Add(MenuItem("Vom Server löschen", () => DeleteFromServer(track)));
+            file.Items.Add(DangerItem("Vom Server löschen", () => DeleteFromServer(track)));
         }
         items.Add(file);
     }

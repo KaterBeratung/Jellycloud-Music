@@ -114,31 +114,26 @@ public sealed partial class MainWindow
     private void ShowSongMenu(Track t,FrameworkElement anchor)
     {
         var fly=new MenuFlyout();
-        void Item(string label,Action action)
-        {
-            var option=new MenuFlyoutItem{Text=label};
-            option.Click+=(_,_)=>action();
-            fly.Items.Add(option);
-        }
+        void Item(string label,string glyph,Action action)=>fly.Items.Add(Entry(label,glyph,action));
         if(t.Podcast is {Filename:null})
-            Item("Folge auf Server laden",()=>DownloadEpisode(t,false));
+            Item("Folge auf Server laden","\uE896",()=>DownloadEpisode(t,false));
         else
         {
-            Item("Als Nächstes spielen",()=>AddQueue(t,true));
-            Item("In die Warteschlange",()=>AddQueue(t,false));
+            Item("Als Nächstes spielen","\uE893",()=>AddQueue(t,true));
+            Item("Zur Warteschlange hinzufügen","\uE8FD",()=>AddQueue(t,false));
         }
         if(t.Stream is {} entry && server!=null)
         {
-            Item("Auf den Server laden",()=>Run(()=>Download([entry],entry.Name)));
-            Item("Zum Künstler",()=>Open(ArtistView(null,t.Artist.Split(',')[0].Trim())));
+            Item("Auf den Server laden","\uE896",()=>Run(()=>Download([entry],entry.Name)));
+            Item("Zum Künstler","\uE77B",()=>OpenArtist(t,anchor));
         }
         if(t.InLibrary)
         {
-            Item(likes.Contains(t.Id)?"Aus Favoriten entfernen":"Zu Favoriten hinzufügen",()=>ToggleLike(t));
+            Item(likes.Contains(t.Id)?"Aus Favoriten entfernen":"Zu Favoriten hinzufügen",likes.Contains(t.Id)?"\uEB52":"\uEB51",()=>ToggleLike(t));
             var choices=playlists.Where(p=>p.Writable).ToArray();
             if(choices.Length>0)
             {
-                var sub=new MenuFlyoutSubItem{Text="Zu Playlist hinzufügen"};
+                var sub=new MenuFlyoutSubItem{Text="Zu Playlist hinzufügen",Icon=new FontIcon{Glyph="\uE710"}};
                 foreach(var list in choices)
                 {
                     var option=new MenuFlyoutItem{Text=list.Title,IsEnabled=!list.TrackIds.Contains(t.Id)};
@@ -148,12 +143,12 @@ public sealed partial class MainWindow
                 fly.Items.Add(sub);
             }
             if(detail?.List is {Writable:true} current)
-                Item("Aus dieser Playlist entfernen",async()=>await ChangeList(current.Name,t,true));
+                Item("Aus dieser Playlist entfernen","\uE738",async()=>await ChangeList(current.Name,t,true));
             if(server!=null && offline!=null)
-                Item(offline.Find(t)==null?"Offline verfügbar machen":"Lokale Kopie entfernen",()=>Store(t));
+                Item(offline.Find(t)==null?"Offline verfügbar machen":"Lokale Kopie entfernen","\uEBD3",()=>Store(t));
             fly.Items.Add(new MenuFlyoutSeparator());
-            if(FindAlbum(t)!=null) Item("Zum Album",()=>OpenAlbum(t));
-            Item("Zum Künstler",()=>OpenArtist(t));
+            if(FindAlbum(t)!=null) Item("Zum Album","\uE93C",()=>OpenAlbum(t));
+            Item("Zum Künstler","\uE77B",()=>OpenArtist(t,anchor));
         }
         ExtendSongMenu(t,fly.Items);
         fly.ShowAt(anchor);

@@ -15,7 +15,8 @@ public sealed partial class MainWindow
     {
         "Allgemein" =>
         [
-            new("library_only", "Nur die eigene Mediathek verwenden", Kind.Switch, "Keine Suche, keine Downloads, keine externen Dienste")
+            new("library_only", "Nur die eigene Mediathek verwenden", Kind.Switch, "Keine Suche, keine Downloads, keine externen Dienste"),
+            new("search_albums", "Alben in Suchergebnissen anzeigen", Kind.Switch, "In der Weboberfläche auch Alben suchen und als Ganzes laden")
         ],
         "Audioquellen" =>
         [
@@ -49,6 +50,9 @@ public sealed partial class MainWindow
             new("match_folder_case", "Ordner unabhängig von Groß-/Kleinschreibung wiederverwenden", Kind.Switch),
             new("overwrite_existing_files", "Vorhandene Dateien erneut herunterladen", Kind.Switch),
             new("overwrite_keep_better", "Nur durch gleich gutes oder besseres Audio ersetzen", Kind.Switch),
+            new("library_upgrade.artwork_min_px", "Cover verbessern, wenn kleiner als (Pixel)", Kind.Number, Head: "Bibliothek aufwerten"),
+            new("library_upgrade.artwork_source", "Coverquelle", Kind.Choice, "", [("highest", "Höchste verfügbare Auflösung"), ("spotify", "Spotify bevorzugen"), ("itunes", "Apple Music bevorzugen"), ("youtube", "YouTube Music bevorzugen")]),
+            new("library_upgrade.recheck_days", "Titel nicht erneut prüfen für (Tage)", Kind.Number, "0 = jeden Titel immer prüfen"),
             new("generate_m3u", "M3U-Playlists erstellen", Kind.Switch), new("download_cover_art_playlists", "Playlist-Cover speichern", Kind.Switch),
             new("download_cover_art_artist", "Künstlerfotos laden", Kind.Switch), new("download_cover_art_artist_banner", "Künstlerbanner laden", Kind.Switch),
             new("artist_watch_complete_albums", "Beobachtung: jedes Album vollständig halten", Kind.Switch, Head: "Beobachtung"),
@@ -93,7 +97,11 @@ public sealed partial class MainWindow
             new("sync_navidrome", "Playlists in Navidrome erstellen", Kind.Switch), new("navidrome.public_playlist", "Navidrome-Playlists öffentlich", Kind.Switch),
             new("navidrome.m3u_import", "Navidrome importiert die M3U-Playlists", Kind.Switch),
             new("navidrome.scan_when_idle", "Scans warten, bis niemand zuhört", Kind.Switch),
-            new("discover_navidrome_plays", "Navidrome-Wiedergaben in Entdecken nutzen", Kind.Switch)
+            new("discover_navidrome_plays", "Navidrome-Wiedergaben in Entdecken nutzen", Kind.Switch),
+            new("navidrome_ratings.repeat", "Bewertungen wiederholen", Kind.Choice, "", [("off", "Aus"), ("daily", "Jeden Tag"), ("weekly", "Jede Woche"), ("monthly", "Jeden Monat")], "Bewertungen"),
+            new("navidrome_ratings.grading", "Bewertung", Kind.Choice, "", [("absolute", "Weltweite Beliebtheit"), ("artist", "Im Vergleich zum Top-Song des Künstlers"), ("album", "Im Vergleich zum Top-Song des Albums")]),
+            new("navidrome_ratings.skip_rated", "Songs mit Sternen überspringen", Kind.Switch),
+            new("navidrome_ratings.skip_starred", "Favoriten überspringen", Kind.Switch)
         ],
         "Bibliothek und Apps" =>
         [
@@ -200,6 +208,7 @@ public sealed partial class MainWindow
             }
         }
 
+        if (group is "Tags und Songtexte") await AcoustidKey(kit);
         if (group is "Audioquellen")
             kit.Actions(Test(kit, "slskd testen", "api/slskd/test"), Test(kit, "Deemix testen", "api/deemix/test"), Test(kit, "Proxy testen", "api/proxy/test"));
         if (group is "Navidrome")

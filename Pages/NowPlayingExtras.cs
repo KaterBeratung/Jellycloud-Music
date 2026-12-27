@@ -76,7 +76,7 @@ public sealed partial class MainWindow
         var stack = new StackPanel { Width = 140 };
         stack.Children.Add(art);
         stack.Children.Add(text);
-        var button = new Button { Content = stack, Padding = new Thickness(0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(10) };
+        var button = new Button { Content = stack, Padding = new Thickness(0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(16) };
         Label(button, kind + " " + name);
         button.Click += (_, _) => Run(start, button);
         return button;
@@ -84,7 +84,7 @@ public sealed partial class MainWindow
 
     private Grid SuggestionRow(Track[] tracks, Track track)
     {
-        var grid = new Grid { ColumnSpacing = 12, Height = 58, Padding = new Thickness(6, 0, 4, 0), CornerRadius = new CornerRadius(10) };
+        var grid = new Grid { ColumnSpacing = 12, Height = 58, Padding = new Thickness(6, 0, 4, 0), CornerRadius = new CornerRadius(16) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -94,21 +94,22 @@ public sealed partial class MainWindow
             SetSource("similar", "Empfehlungen", null);
             StartTrack(queue.Current!);
         }
-        grid.Children.Add(Playable(new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(6), Child = Picture(track, track.Key) }, Play));
+        grid.Children.Add(Playable(new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(10), Child = Picture(track, track.Key) }, Play));
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
-        text.Children.Add(new TextBlock { Text = track.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(new TextBlock { Text = track.Artist, FontSize = 13, Foreground = (Brush)Application.Current.Resources["Muted"], TextTrimming = TextTrimming.CharacterEllipsis });
         var open = new Button
         {
-            Content = text, Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), Padding = new Thickness(0),
+            Content = new TextBlock { Text = track.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
+            Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), Padding = new Thickness(0), MinHeight = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left
         };
         Label(open, track.ToString());
         open.Click += (_, _) => Play();
         Hover.Quiet(open);
         Hover.Whole(grid, Play);
-        Grid.SetColumn(open, 1);
-        grid.Children.Add(open);
+        text.Children.Add(open);
+        text.Children.Add(ByLine(Names(track), library: track.Stream == null));
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         var add = new Button { Content = new FontIcon { Glyph = "\uE710", FontSize = 15 }, Style = (Style)Application.Current.Resources["IconButton"] };
         Label(add, "In die Warteschlange");
@@ -167,23 +168,35 @@ public sealed partial class MainWindow
     {
         var panel = new StackPanel { Spacing = 2, Margin = new Thickness(0, 0, 14, 24) };
         ExtraPane.Content = panel;
-        void Fact(string label, string? value)
+        void Line(string label, FrameworkElement value)
         {
-            if (string.IsNullOrWhiteSpace(value)) return;
             var grid = new Grid { ColumnSpacing = 16, Padding = new Thickness(0, 9, 0, 9) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.Children.Add(new TextBlock { Text = label, Foreground = (Brush)Application.Current.Resources["Muted"] });
-            var text = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
-            Grid.SetColumn(text, 1);
-            grid.Children.Add(text);
+            Grid.SetColumn(value, 1);
+            grid.Children.Add(value);
             panel.Children.Add(grid);
+        }
+        void Fact(string label, string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value)) Line(label, new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+        }
+        // Jeder Name in einer eigenen Zeile, damit keiner abgeschnitten wird.
+        void People(string label, string[] names)
+        {
+            if (names.Length == 0) return;
+            var stack = new StackPanel { Spacing = 4 };
+            foreach (var name in names) stack.Children.Add(ByLine([name], library: track.Stream == null, size: 14));
+            Line(label, stack);
         }
         panel.Children.Add(Caption("Credits"));
         Fact("Titel", track.Title);
-        Fact("Künstler", track.Artist);
-        Fact("Album", track.Album);
-        Fact("Albumkünstler", track.AlbumArtist);
+        if (track.Podcast != null) Fact("Künstler", track.Artist);
+        else People("Künstler", Names(track));
+        if (track.Podcast == null && track.Album.Length > 0) Line("Album", ByLine([], track.Album, library: track.Stream == null, size: 14));
+        else Fact("Album", track.Album);
+        if (track.Podcast == null) People("Albumkünstler", Names(track.AlbumArtist ?? ""));
         Fact("Titelnummer", track.TrackNumber is > 0 ? track.TrackNumber.ToString() : null);
         Fact("Erschienen", track.ReleaseDate);
         Fact("Genre", track.Genre);

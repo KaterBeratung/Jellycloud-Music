@@ -1,8 +1,11 @@
-Kein Anmeldeformular mehr beim Start, dazu Feinschliff an Seitenleiste, Meldungen, Ladekreis, Covern und Hover.
+Aufgeräumteres Design mit einheitlichen Rundungen, dazu Mixe, Zurück-Knöpfe und Endlos-Wiedergabe.
 
-- Mit „Angemeldet bleiben“ verbindet die App beim Start von selbst. Antwortet der Server nicht, gibt es „Erneut versuchen“ statt des Formulars
-- Die Anmeldung für Statistik und Verwaltung bleibt erhalten, weil die App sie bei jedem Start auffrischt. Wer von 0.4.0 oder älter kommt, gibt das Passwort noch einmal ein
-- Cover in Titellisten zeigen ein Play-Zeichen und spielen beim Anklicken
-- Beim Überfahren leuchtet die ganze Zeile oder Kachel auf, und ein Klick irgendwo darauf öffnet sie
-- Die Scrollleiste der Seitenleiste liegt nicht mehr über den Knöpfen
-- Meldungen stehen mittig über dem Play-Knopf, der Ladekreis mitten auf der Seite
+- Playlists wie bei Downtify, aber ruhiger: oben Abspielen, Shuffle, Hinzufügen, Teilen, Offline und Mehr, der Rest steht im Menü
+- Zurück-Knopf oben links auf jeder Unterseite
+- Am Ende der Warteschlange geht es zufällig weiter (in den Einstellungen abschaltbar)
+- Ein Klick auf eine freie Stelle der Player-Leiste öffnet die große Ansicht, beim Überfahren des Covers erscheinen Pfeile
+- Liedtext: nur die gesungene Zeile ist weiß, mit „Synchronisieren“ und Verschieben je Titel
+- Startseite mit Mixen aus deinen Playlists und passenden Playlists
+- Künstlernamen überall anklickbar, auch bei Entdecken
+- Künstlerseiten zeigen alles: - Die Downtify-Einstellungen stehen mit auf der jetzt mittigen Einstellungsseite
+- Weicheres Scrollen, abgerundete Flächen und Dialoge in deiner Akzentfarbe

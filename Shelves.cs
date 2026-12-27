@@ -11,9 +11,17 @@ public sealed partial class MainWindow
 {
     private const double CardStep = 178;
 
-    private StackPanel Section(string title, IEnumerable<Shelf> items, string? destination = null)
+    private StackPanel Section(string title, IEnumerable<Shelf> items, string? destination = null, bool all = false)
     {
         var section = new StackPanel { Spacing = 10 };
+        section.Children.Add(SectionHeading(title, destination));
+        section.Children.Add(all ? Arrows(items.Select(Card)) : Carousel(items));
+        return section;
+    }
+
+    // Eine Überschrift für alle Reihen der Startseite, damit sie bündig und gleich groß sind.
+    private Button SectionHeading(string title, string? destination = null)
+    {
         var heading = new Button
         {
             Content = destination == null ? title : title + "  ›", FontSize = 21,
@@ -22,9 +30,7 @@ public sealed partial class MainWindow
             IsHitTestVisible = destination != null, IsTabStop = destination != null
         };
         if (destination != null) heading.Click += Navigate;
-        section.Children.Add(heading);
-        section.Children.Add(Carousel(items));
-        return section;
+        return heading;
     }
 
     private Grid Carousel(IEnumerable<Shelf> items) => Arrows(items.Take(24).Select(Card));
@@ -59,20 +65,15 @@ public sealed partial class MainWindow
         row.SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(Update);
 
         // Das Mausrad soll die Seite bewegen, nicht in der Reihe hängen bleiben.
-        double? goal = null;
         ScrollViewer? page = null;
         row.PointerWheelChanged += (_, e) =>
         {
             var wheel = e.GetCurrentPoint(row).Properties;
             if (wheel.IsHorizontalMouseWheel || e.KeyModifiers.HasFlag(Windows.System.VirtualKeyModifiers.Shift)) return;
-            if (page == null)
-            {
-                page = Ancestor<ScrollViewer>(scroll);
-                if (page == null) return;
-                page.ViewChanged += (_, args) => { if (!args.IsIntermediate) goal = null; };
-            }
-            goal = Math.Clamp((goal ?? page.VerticalOffset) - wheel.MouseWheelDelta, 0, page.ScrollableHeight);
-            page.ChangeView(null, goal, null);
+            page ??= Ancestor<ScrollViewer>(scroll);
+            if (page == null) return;
+            // Mausrad gleitet wie überall, ein Touchpad wird direkt weitergereicht.
+            if (!SmoothScroll.Wheel(page, e)) page.ChangeView(null, page.VerticalOffset - wheel.MouseWheelDelta, null, true);
             e.Handled = true;
         };
 
@@ -129,13 +130,13 @@ public sealed partial class MainWindow
         picture.Loaded += (_, _) => CoverShelf(picture, item);
         var open = new Button
         {
-            Padding = new Thickness(4), CornerRadius = new CornerRadius(item.Portrait ? 82 : 14),
+            Padding = new Thickness(4), CornerRadius = new CornerRadius(item.Portrait ? 82 : 22),
             Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0),
-            Content = new Border { Width = 156, Height = 156, CornerRadius = new CornerRadius(item.Portrait ? 78 : 12), Child = picture }
+            Content = new Border { Width = 156, Height = 156, CornerRadius = new CornerRadius(item.Portrait ? 78 : 18), Child = picture }
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, item.ToString());
         open.Click += (_, _) => Enter(item);
-        card.CornerRadius = new CornerRadius(16);
+        card.CornerRadius = new CornerRadius(22);
         card.Padding = new Thickness(0, 0, 0, 8);
         Hover.Quiet(open);
         Hover.Whole(card, () => Enter(item));
@@ -178,12 +179,9 @@ public sealed partial class MainWindow
     {
         if (!item.Portrait && item.List == null && item.Podcast == null && item.Art is { } art && art.Credit == item.Subtitle)
         {
-            var link = new LinkButton
-            {
-                Content = item.Subtitle, Style = (Style)Application.Current.Resources["Link"], Margin = new Thickness(4, 0, 4, 0)
-            };
-            link.Click += (_, _) => OpenArtist(art with { Artist = art.Credit });
-            return link;
+            var line = ByLine(Names(art.Credit), library: art.Stream == null);
+            line.Margin = new Thickness(4, 0, 4, 0);
+            return line;
         }
         return new TextBlock
         {
@@ -208,24 +206,30 @@ public sealed partial class MainWindow
     private void ShelfMenu(Shelf item, FrameworkElement anchor)
     {
         var menu = new MenuFlyout();
-        void Item(string label, Action action)
-        {
-            var option = new MenuFlyoutItem { Text = label };
-            option.Click += (_, _) => action();
-            menu.Items.Add(option);
-        }
+        void Item(string label, string glyph, Action action) => menu.Items.Add(Entry(label, glyph, action));
+        if (server != null && item.List is { Liked: false } own)
+            menu.Items.Add(MenuItem(own.Favorite ? "Playlist aus Favoriten entfernen" : "Playlist zu Favoriten hinzufügen",
+                () => PinList(own), own.Favorite ? "\uEB52" : "\uEB51"));
         var tracks = Playable(item.Tracks);
+        var here = page == "Detail" && detail == item;
         if (tracks.Length > 0)
         {
-            Item("Abspielen", () => PlayShelf(item, false));
-            Item("Zufällig abspielen", () => PlayShelf(item, true));
-            Item("Als Nächstes spielen", () => AddQueue(tracks, true));
-            Item("In die Warteschlange", () => AddQueue(tracks, false));
-            menu.Items.Add(new MenuFlyoutSeparator());
+            // Auf der Seite selbst stehen Abspielen und Shuffle schon groß daneben.
+            if (!here)
+            {
+                Item("Abspielen", "\uE768", () => PlayShelf(item, false));
+                Item("Zufallswiedergabe", "\uE8B1", () => PlayShelf(item, true));
+            }
+            Item("Als Nächstes spielen", "\uE893", () => AddQueue(tracks, true));
+            Item("Zur Warteschlange hinzufügen", "\uE8FD", () => AddQueue(tracks, false));
         }
-        if (page != "Detail" || detail != item) Item("Öffnen", () => Enter(item));
+        if (!here)
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+            Item("Öffnen", "\uE8A7", () => Enter(item));
+        }
         if (!item.Portrait && item.List == null && item.Podcast == null && item.Art is { } art && art.Credit.Length > 0)
-            Item("Zum Künstler", () => OpenArtist(art with { Artist = art.Credit }));
+            Item("Zum Künstler", "\uE77B", () => OpenArtist(art with { Artist = art.Credit }, anchor));
         ExtendMenu(item, menu.Items);
         menu.ShowAt(anchor);
     }
@@ -263,43 +267,50 @@ public sealed partial class MainWindow
         if (string.IsNullOrWhiteSpace(name)) return null;
         if (artists.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } known) return known;
         // Gastkünstler auf Samplern haben keinen eigenen Eintrag, bekommen aber eine Seite.
-        var tracks = library.Where(t => t.Artist.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var tracks = library.Where(t => t.Artist.Equals(name, StringComparison.OrdinalIgnoreCase)
+            || Music.Involved(t).Contains(name, StringComparer.OrdinalIgnoreCase)).ToArray();
         return tracks.Length == 0 ? null : new Shelf(name, $"{tracks.Length} Titel", tracks, Portrait: true);
     }
 
     private Shelf? FindAlbum(Track t) => t.Album.Length == 0 ? null
         : albums.FirstOrDefault(a => a.Tracks.Any(x => x.Key.Equals(t.Key, StringComparison.OrdinalIgnoreCase)));
 
-    private void OpenArtist(Track t)
+    // at: der angeklickte Name, dort erscheint bei mehreren Künstlern die Auswahl.
+    private void OpenArtist(Track t, object? at = null)
     {
         if (t.Podcast != null) { if (shows.FirstOrDefault(s => s.Name == t.Artist) is { } show) Enter(show); return; }
-        var shelf = FindArtist(t.Artist) ?? FindArtist(t.Credit) ?? FindArtist(t.Artist.Split(',', ';')[0].Trim());
+        var names = Names(t);
+        var library = t.Stream == null;
+        if (names.Length > 1 && at is FrameworkElement link) { PickArtist(names, link, library); return; }
+        var shelf = library ? FindArtist(t.Artist) ?? FindArtist(t.Credit) : null;
         if (shelf != null) Enter(shelf);
+        else if (names.Length > 0) ShowArtist(names[0], library);
     }
 
     private void OpenAlbum(Track t)
     {
         if (t.Podcast != null) OpenArtist(t);
-        else if (FindAlbum(t) is { } album) Enter(album);
+        else if (t.Stream == null && FindAlbum(t) is { } album) Enter(album);
+        else if (t.Stream != null && t.Album.Length > 0) ShowAlbum(Names(t.Artist).FirstOrDefault() ?? "", t.Album, false);
     }
 
     private void ArtistClick(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is Track t) OpenArtist(t);
+        if (((FrameworkElement)sender).DataContext is Track t) OpenArtist(t, sender);
     }
     private void AlbumClick(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is Track t) OpenAlbum(t);
     }
-    private void CurrentArtist(object sender, RoutedEventArgs e) { if (queue.Current is { } t) OpenArtist(t); }
+    private void CurrentArtist(object sender, RoutedEventArgs e) { if (queue.Current is { } t) OpenArtist(t, sender); }
     private void CurrentAlbum(object sender, RoutedEventArgs e) { if (queue.Current is { } t) OpenAlbum(t); }
     private void DetailArtistClick(object sender, RoutedEventArgs e)
     {
-        if (detail?.Art is { } art) OpenArtist(art with { Artist = art.Credit });
+        if (detail?.Art is { } art) OpenArtist(art with { Artist = art.Credit }, sender);
     }
     private void FeatureArtistClick(object sender, RoutedEventArgs e)
     {
-        if (features.Length > 0 && features[featureIndex].Art is { } art) OpenArtist(art with { Artist = art.Credit });
+        if (features.Length > 0 && features[featureIndex].Art is { } art) OpenArtist(art with { Artist = art.Credit }, sender);
     }
     private void FeatureTapped(object sender, TappedRoutedEventArgs e)
     {

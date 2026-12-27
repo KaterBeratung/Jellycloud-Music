@@ -4,7 +4,37 @@
  <Application.Resources>
   <ResourceDictionary>
    <ResourceDictionary.MergedDictionaries><XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls"/></ResourceDictionary.MergedDictionaries>
+   <!-- Rundungen für Eingaben, Knöpfe, Menüs, Dialoge und Listen. -->
+   <CornerRadius x:Key="ControlCornerRadius">12</CornerRadius>
+   <CornerRadius x:Key="OverlayCornerRadius">18</CornerRadius>
+   <CornerRadius x:Key="ListViewItemCornerRadius">14</CornerRadius>
+   <CornerRadius x:Key="GridViewItemCornerRadius">18</CornerRadius>
+   <Style TargetType="CheckBox" BasedOn="{StaticResource DefaultCheckBoxStyle}"><Setter Property="CornerRadius" Value="6"/></Style>
+   <!-- Rundungen nach Apples Regel: Kapseln haben genau die halbe Höhe als Radius. Auswahlflächen laufen
+        konzentrisch zu ihrem Rahmen (Seitenleiste: Rahmen 20, Abstand 10, Auswahl 10). -->
+   <!-- Die gewählte Zeile zeigt ihre Fläche, ohne den Windows-Strich am Rand. -->
+   <x:Boolean x:Key="ListViewItemSelectionIndicatorVisualEnabled">False</x:Boolean>
+   <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
+   <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+   <SolidColorBrush x:Key="TextControlBorderBrush" Color="#1FFFFFFF"/>
+   <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#38FFFFFF"/>
    <!-- Die Farben setzt Appearance.cs je nach Einstellung. -->
+   <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="AccentButtonBackground" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="AccentButtonForeground" Color="#151127"/>
+   <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#151127"/>
+   <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#151127"/>
+   <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#151127"/>
+   <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#151127"/>
+   <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#151127"/>
    <SolidColorBrush x:Key="Accent" Color="#CBC2FF"/>
    <SolidColorBrush x:Key="Muted" Color="#A1A1A8"/>
    <SolidColorBrush x:Key="PageBrush" Color="#08080A"/>
@@ -22,8 +52,13 @@
    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="#CBC2FF"/>
    <Style x:Key="Nav" TargetType="Button">
     <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="CornerRadius" Value="22"/>
+    <Setter Property="CornerRadius" Value="10"/>
     <Setter Property="Padding" Value="14,0"/>
+    <!-- Ein einzelner Ring genau auf der Auswahlfläche, kein zweites Oval drumherum. -->
+    <Setter Property="UseSystemFocusVisuals" Value="True"/>
+    <Setter Property="FocusVisualPrimaryThickness" Value="2"/>
+    <Setter Property="FocusVisualSecondaryThickness" Value="0"/>
+    <Setter Property="FocusVisualMargin" Value="0"/>
     <Setter Property="Height" Value="40"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="BorderThickness" Value="0"/>
@@ -31,7 +66,6 @@
    <Style x:Key="SideNav" TargetType="Button" BasedOn="{StaticResource Nav}">
     <Setter Property="HorizontalAlignment" Value="Stretch"/>
     <Setter Property="HorizontalContentAlignment" Value="Left"/>
-    <Setter Property="CornerRadius" Value="12"/>
     <Setter Property="Height" Value="39"/>
    </Style>
    <Style x:Key="Pill" TargetType="Button">

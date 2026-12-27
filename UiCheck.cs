@@ -72,6 +72,12 @@ public sealed partial class MainWindow
                 File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
                 return;
             }
+            if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_NEW")=="1")
+            {
+                await CaptureNew(Shot);
+                File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
+                return;
+            }
             await Shot("home");
             Go("Tracks"); await Shot("tracks");
             Go("Albums"); await Shot("albums");
@@ -124,6 +130,12 @@ public sealed partial class MainWindow
         var api=server!;
         Open(OnlineSearchView(query)); await Task.Delay(9000); await shot("search");
         Open(ArtistView(null,query)); await Task.Delay(9000); await shot("artist");
+        Bottom(ViewPane); await Task.Delay(3000); await shot("artistbottom");
+        Press(n=>n=="Alle Titel"); await Task.Delay(9000); await shot("artistsongs");
+        Press(n=>n=="Weitere Titel anzeigen"); await Task.Delay(2000); Bottom(ViewPane); await Task.Delay(2000); await shot("artistsongsmore");
+        Back(this,new RoutedEventArgs()); await Task.Delay(9000);
+        Press(n=>n.StartsWith("Alle ")&&n.EndsWith(" anzeigen")); await Task.Delay(5000); await shot("releases");
+        if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_ARTIST")=="1")return;
         var found=await api.SearchCatalog(query,default);
         var song=found.First(e=>e.Duration is >30 and <400);
         File.AppendAllText("obj/pages.log","Song: "+song.Name+" / "+song.By+Environment.NewLine);
@@ -144,11 +156,81 @@ public sealed partial class MainWindow
         await SyncExtras(); Go("Detail",lists.First()); await shot("mosaic");
         Go("Home"); await shot("home2");
     }
-    private async Task Capture(string name)
+    // Drückt den ersten Knopf der Seite, dessen Name passt.
+    private void Press(Func<string,bool> wanted)
+    {
+        bool Look(DependencyObject at)
+        {
+            if(at is Microsoft.UI.Xaml.Controls.Button b && wanted(Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(b)))
+            {
+                new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(b).Invoke();
+                return true;
+            }
+            for(var i=0;i<Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(at);i++)
+                if(Look(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(at,i)))return true;
+            return false;
+        }
+        if(!Look(ViewPane))File.AppendAllText("obj/pages.log","Knopf nicht gefunden"+Environment.NewLine);
+    }
+    // Mixe, Playlist-Kopf, Menü und Dialog, Einstellungen und mitlaufender Liedtext.
+    private async Task CaptureNew(Func<string,Task> shot)
+    {
+        var api=server!;
+        if(!lists.Any(x=>x.List!.Mine && x.Tracks.Length>=3))
+        {
+            if(!lists.Any(x=>x.List!.Title=="Testliste"))await api.Post("api/v1/playlists",new{name="Testliste"},default);
+            await api.Post("api/v1/playlists/tracks",new{name="Testliste",add=library.Select(t=>t.Id).ToArray()},default);
+            await SyncExtras();
+        }
+        var list=lists.First(x=>x.List!.Mine && x.Tracks.Length>=3);
+        Go("Home"); await Task.Delay(12000); await shot("home");
+        Bottom(HomePane); await shot("homebottom");
+        Go("Detail",list); await shot("playlist");
+        ShelfMenu(list,ViewPane); await Popup("menu");
+        _=AddSongs(list.List!); await Popup("addsongs");
+        Open(MixView(list.List!.Title,list.Tracks)); await Task.Delay(12000); await shot("mix");
+        Go("Settings"); await Task.Delay(2000); await shot("settings");
+        SettingsPane.ChangeView(null,SettingsPane.ScrollableHeight/2,null,true); await shot("settingsmiddle");
+        Bottom(SettingsPane); await shot("settingsbottom");
+        await shot("lyricsbefore");
+        player.MediaFailed+=(_,e)=>File.AppendAllText("obj/pages.log",$"Medienfehler: {e.Error} {e.ErrorMessage} {e.ExtendedErrorCode?.HResult:X8}"+Environment.NewLine);
+        Go("Tracks"); await shot("tracks"); PlayFrom(visible[0]); await Task.Delay(2500);
+        QueueView(this,new RoutedEventArgs()); LyricsView(this,new RoutedEventArgs()); await Task.Delay(2500);
+        if(media!=null)player.PlaybackSession.Position=TimeSpan.FromSeconds(6.5);
+        // Ohne Audiogerät läuft nichts: Dann die Markierung direkt an diese Stelle setzen.
+        else Highlight(6.5);
+        await Task.Delay(1200);
+        File.AppendAllText("obj/pages.log",$"Wiedergabe: lädt={loading!=null} Quelle={media!=null} Zustand={player.PlaybackSession.PlaybackState} Position={player.PlaybackSession.Position.TotalSeconds:0.0} Länge={player.PlaybackSession.NaturalDuration.TotalSeconds:0} Zeile={lyricLine}"+Environment.NewLine);
+        await shot("lyrics");
+        Follow(false); await Task.Delay(2500); await shot("lyricsfree");
+        SyncLyrics(this,new RoutedEventArgs()); LyricsLater(this,new RoutedEventArgs()); await Task.Delay(1200); await shot("lyricsshifted");
+        LyricsReset(this,new RoutedEventArgs());
+        ShowExpandHint(this,new RoutedEventArgs()); await shot("hint"); HideExpandHint(this,new RoutedEventArgs());
+        QueueView(ExpandButton,new RoutedEventArgs()); await shot("collapsed");
+        // Am Ende der Warteschlange muss es zufällig weitergehen.
+        Go("Tracks"); PlayFrom(visible[^1]); await Task.Delay(1500);
+        var before=queue.Items.Count; var last=queue.Index; Skip(1); await Task.Delay(1500);
+        File.AppendAllText("obj/pages.log",$"Ende der Liste: Titel {before}→{queue.Items.Count}, Stelle {last}→{queue.Index}, läuft {queue.Current?.Title}"+Environment.NewLine);
+    }
+    private static void Bottom(Microsoft.UI.Xaml.Controls.ScrollViewer pane)=>pane.ChangeView(null,pane.ScrollableHeight,null,true);
+    // Menüs und Dialoge liegen außerhalb der Wurzel und werden deshalb einzeln fotografiert.
+    private async Task Popup(string name)
+    {
+        await Task.Delay(900);
+        var open=Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot);
+        File.AppendAllText("obj/pages.log",name+": "+string.Join(", ",open.Select(p=>p.Child?.GetType().Name))+Environment.NewLine);
+        if(open.FirstOrDefault(p=>p.Child is FrameworkElement { ActualWidth: >0 })?.Child is FrameworkElement child)await Capture(name,child);
+        foreach(var popup in open)
+            if(popup.Child is Microsoft.UI.Xaml.Controls.ContentDialog dialog)dialog.Hide();
+            else popup.IsOpen=false;
+        await Task.Delay(700);
+    }
+    private async Task Capture(string name,FrameworkElement? element=null)
     {
         await Task.Delay(900);
         var target=new RenderTargetBitmap();
-        await target.RenderAsync(Root,(int)Root.ActualWidth,(int)Root.ActualHeight);
+        element??=Root;
+        await target.RenderAsync(element,(int)element.ActualWidth,(int)element.ActualHeight);
         var buffer=await target.GetPixelsAsync();
         var data=new byte[buffer.Length];
         using(var reader=Windows.Storage.Streams.DataReader.FromBuffer(buffer))reader.ReadBytes(data);

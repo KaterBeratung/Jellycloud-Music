@@ -80,6 +80,9 @@ Check((await empty.LibraryAsync(false, default)).Length == 0, "Leere Bibliothek"
 
 var sorted=Music.Albums([tracks[0] with {TrackNumber=2},tracks[0] with {Id="t3", TrackNumber=1},tracks[0] with {Artist="B"}]);
 Check(sorted.Length==2 && sorted[0].Tracks[0].Id=="t3","Albumgruppierung und Titelnummer");
+var shared=Music.Artists([tracks[0] with {Id="s1",Artist="A"},tracks[0] with {Id="s2",Artist="B"},tracks[0] with {Id="s3",Artist="A, B"}]);
+Check(shared.Single(a=>a.Name=="A").Tracks.Length==2 && shared.Single(a=>a.Name=="B").Tracks.Length==2 && shared.Single(a=>a.Name=="A, B").Tracks.Length==1,
+    "Gemeinsame Titel stehen bei jedem Künstler");
 var repeated=Music.Resolve(["t1","t2","t1"],tracks.ToDictionary(t=>t.Id));
 queue.Set(repeated,repeated[2]);
 Check(queue.Index==2,"Zweites Vorkommen startet an der richtigen Position");

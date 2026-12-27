@@ -39,7 +39,7 @@ public sealed partial class MainWindow
                 Content = art.Credit, Style = (Style)Application.Current.Resources["Link"], FontSize = 15,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
             };
-            link.Click += (_, _) => OpenArtist(art with { Artist = art.Credit });
+            link.Click += (_, _) => OpenArtist(art with { Artist = art.Credit }, link);
             text.Children.Add(link);
         }
         else if (item.List is { } list)
@@ -49,6 +49,7 @@ public sealed partial class MainWindow
         var seconds = item.Tracks.Sum(t => t.Duration);
         var count = item.Tracks.Length == 1 ? "1 TITEL" : item.Tracks.Length + " TITEL";
         if (seconds > 0) count += "  (" + Track.Clock(seconds) + ")";
+        if (item.List is { Visibility: not "private" } open) count += open.Visibility == "public" ? "  ·  ÖFFENTLICH" : "  ·  GETEILT";
         if (item.List == null && item.Art?.ReleaseDate is { Length: >= 4 } released) count += "  ·  " + released[..4];
         text.Children.Add(new TextBlock
         {
@@ -72,6 +73,7 @@ public sealed partial class MainWindow
         shuffle.IsEnabled = item.Tracks.Length > 0;
         shuffle.Click += ShuffleVisible;
         line.Children.Add(shuffle);
+        // Links nur Abspielen und Shuffle, rechts wenige Symbole. Alles Weitere steckt unter „Mehr“.
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right };
         foreach (var action in HeadActions(item)) actions.Children.Add(action);
         if (room >= 760)
@@ -94,9 +96,9 @@ public sealed partial class MainWindow
 
         var filter = new TextBox
         {
-            PlaceholderText = "Nach Titel, Künstler oder Album filtern", CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(14, 10, 14, 8), Text = Search.Text
-        };
+            PlaceholderText = "Nach Titel, Künstler oder Album filtern",
+            Padding = new Thickness(16, 10, 16, 8), Text = Search.Text
+        }.Capsule();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, "In dieser Liste filtern");
         filter.TextChanged += (_, _) =>
         {
@@ -132,7 +134,7 @@ public sealed partial class MainWindow
         content.Children.Add(new TextBlock { Text = label, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
         var button = new Button
         {
-            Content = content, Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(10),
+            Content = content, Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(16),
             Padding = new Thickness(8, 8, 8, 6)
         };
         Label(button, label);
@@ -144,18 +146,11 @@ public sealed partial class MainWindow
     {
         if (item.List is { } list)
         {
-            if (list.Mine && !list.Liked)
-            {
-                yield return Action("\uE70F", "Bearbeiten", button => EditMenu(list).ShowAt(button));
-                if (server != null)
-                    yield return Action(list.Visibility switch { "public" => "\uE774", "shared" => "\uE716", _ => "\uE72E" },
-                        list.Visibility switch { "public" => "Öffentlich", "shared" => "Geteilt", _ => "Privat" },
-                        _ => Run(() => ShareList(list)));
-            }
-            if (server != null && !list.Mine)
-                yield return Action(list.Followed ? "\uE73E" : "\uE710", list.Followed ? "Gefolgt" : "Folgen", _ => Run(() => FollowList(list)));
-            if (server != null)
-                yield return Action(list.Favorite ? "\uE840" : "\uE718", list.Favorite ? "Angeheftet" : "Anheften", _ => Run(() => PinList(list)));
+            if (list.Writable) yield return Action("\uE710", "Hinzufügen", button => Run(() => AddSongs(list), button));
+            if (server != null && list is { Mine: true, Liked: false, Manual: true })
+                yield return Action("\uE72D", "Teilen", button => Run(() => ShareList(list), button));
+            else if (server != null && !list.Mine && !list.Liked)
+                yield return Action(list.Followed ? "\uE73E" : "\uE8FA", list.Followed ? "Gefolgt" : "Folgen", button => Run(() => FollowList(list), button));
         }
         else if (item.Podcast is { } show)
             yield return Action("\uE713", "Verwalten", _ => Open(PodcastView(show.Id)));
@@ -177,7 +172,7 @@ public sealed partial class MainWindow
     // Bei Playlists ein Mosaik aus den ersten vier Alben, sonst ein einzelnes Cover.
     private FrameworkElement HeadArt(Shelf item, double size)
     {
-        var round = item.Portrait ? size / 2 : 10;
+        var round = item.Portrait ? size / 2 : 18;
         var frame = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(round), VerticalAlignment = VerticalAlignment.Center };
         frame.Child = item.List != null ? Mosaic(item, size) : Picture(item.Art, item.Name);
         return frame;

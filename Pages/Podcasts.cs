@@ -32,14 +32,17 @@ public sealed partial class MainWindow
     private View PodcastsView() => new("Podcasts", async kit =>
     {
         kit.Title("Podcasts", "Suchen, abonnieren und verwalten");
-        var box = new TextBox { PlaceholderText = "Podcast suchen oder RSS-/Spotify-Link einfügen", CornerRadius = new CornerRadius(22), Padding = new Thickness(18, 11, 18, 9), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var box = new TextBox { PlaceholderText = "Podcast suchen oder RSS-/Spotify-Link einfügen", Padding = new Thickness(18, 11, 18, 9) }.Capsule();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "Podcast suchen");
         box.KeyDown += (_, e) =>
         {
             var text = box.Text.Trim();
             if (e.Key == Windows.System.VirtualKey.Enter && text.Length > 0) { e.Handled = true; Open(PodcastSearchView(text)); }
         };
-        kit.Add(box);
+        var line = new Grid();
+        line.ColumnDefinitions.Add(new ColumnDefinition { MaxWidth = 720 });
+        line.Children.Add(box);
+        kit.Add(line);
         var shows = (await kit.Api.Get("api/podcasts/shows", kit.Ct)).Items();
         if (shows.Length == 0) { kit.Note("Noch keine Abos."); return; }
         kit.Heading("Deine Abos");

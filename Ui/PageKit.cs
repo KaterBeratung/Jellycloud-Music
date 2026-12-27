@@ -14,7 +14,7 @@ public sealed partial class MainWindow
     private sealed record View(string Nav, Func<PageKit, Task> Build);
 
     private sealed record Tile(string Title, string Subtitle, string? Image, Func<Task> Open,
-        Func<Task>? Play = null, bool Round = false, string? Badge = null);
+        Func<Task>? Play = null, bool Round = false, string? Badge = null, FrameworkElement? Line = null, Track? Art = null);
 
     private sealed class PageKit(MainWindow window, StackPanel panel, Downtify api, CancellationToken token)
     {
@@ -30,18 +30,18 @@ public sealed partial class MainWindow
             return element;
         }
 
-        public void Title(string title, string subtitle = "", string? kicker = null)
+        public StackPanel Title(string title, string subtitle = "", string? kicker = null)
         {
             var stack = new StackPanel { Spacing = 2 };
             if (kicker != null)
                 stack.Children.Add(new TextBlock { Text = kicker, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, CharacterSpacing = 115, Foreground = Muted });
             stack.Children.Add(new TextBlock { Text = title, FontSize = 32, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             if (subtitle.Length > 0) stack.Children.Add(new TextBlock { Text = subtitle, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
-            Add(stack);
+            return Add(stack);
         }
 
         // Kopf mit großem Bild, etwa für Künstler und Alben aus dem Netz.
-        public void Hero(string kicker, string title, string subtitle, string? image, bool round, params UIElement[] actions)
+        public StackPanel Hero(string kicker, string title, string subtitle, string? image, bool round, params UIElement[] actions)
         {
             var grid = new Grid { ColumnSpacing = 22 };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -55,6 +55,7 @@ public sealed partial class MainWindow
             Grid.SetColumn(stack, 1);
             grid.Children.Add(stack);
             Add(grid);
+            return stack;
         }
 
         private static WrapPanel Wrap(Thickness margin, params UIElement[] elements)
@@ -136,7 +137,7 @@ public sealed partial class MainWindow
         public StackPanel Card()
         {
             var stack = new StackPanel();
-            Add(new Border { Background = Ink(255, 255, 255, 14), CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 6, 10, 6), Child = stack });
+            Add(new Border { Background = Ink(255, 255, 255, 14), CornerRadius = new CornerRadius(20), Padding = new Thickness(16, 8, 12, 8), Child = stack });
             return stack;
         }
 
@@ -148,7 +149,7 @@ public sealed partial class MainWindow
             if (source != null && source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 image.Source = new BitmapImage(new Uri(source)) { DecodePixelWidth = (int)(size * 2) };
             else image.Source = Fallback(seed);
-            return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(round ? size / 2 : size > 100 ? 14 : 7), Child = image, VerticalAlignment = VerticalAlignment.Center };
+            return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(round ? size / 2 : size > 100 ? 18 : 10), Child = image, VerticalAlignment = VerticalAlignment.Center };
         }
 
         // Cover eines Titels aus der Mediathek.
@@ -161,11 +162,19 @@ public sealed partial class MainWindow
                 image.Loaded += (_, _) => window.ShowCover(image, track);
                 image.Unloaded += window.UnloadCover;
             }
-            return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(7), Child = image, VerticalAlignment = VerticalAlignment.Center };
+            return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size > 100 ? 18 : 10), Child = image, VerticalAlignment = VerticalAlignment.Center };
         }
 
         // Die Zeile: Bild, Titel mit Unterzeile und rechts die Bedienelemente. Mit open ist sie anklickbar.
-        public Grid Row(StackPanel card, string title, string subtitle = "", UIElement? lead = null, Func<Task>? open = null, params UIElement?[] trail)
+        public Grid Row(StackPanel card, string title, string subtitle = "", UIElement? lead = null, Func<Task>? open = null, params UIElement?[] trail) =>
+            Line(card, title, subtitle.Length == 0 ? null : new TextBlock { Text = subtitle, FontSize = 13, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis },
+                false, lead, open, trail);
+
+        // Wie Row, aber die Unterzeile hat eigene Links, etwa auf Künstler und Album.
+        public Grid LinkedRow(StackPanel card, string title, FrameworkElement below, UIElement? lead = null, Func<Task>? open = null, params UIElement?[] trail) =>
+            Line(card, title, below, true, lead, open, trail);
+
+        private Grid Line(StackPanel card, string title, FrameworkElement? below, bool links, UIElement? lead, Func<Task>? open, UIElement?[] trail)
         {
             var grid = new Grid { ColumnSpacing = 12, MinHeight = 58, Padding = new Thickness(0, 5, 0, 5), Background = Ink(0, 0, 0, 0) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -175,28 +184,31 @@ public sealed partial class MainWindow
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
             var head = new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
             text.Children.Add(head);
-            if (subtitle.Length > 0)
-                text.Children.Add(new TextBlock { Text = subtitle, FontSize = 13, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis });
-            if (open == null) Grid.SetColumn(text, 1);
-            UIElement middle = text;
+            if (below != null && !links) text.Children.Add(below);
+            FrameworkElement middle = text;
             if (open != null)
             {
+                // Links dürfen nicht im Knopf liegen, sonst bekommt er ihre Klicks. Dann trägt er nur den Titel,
+                // der dafür erst aus dem Stapel heraus muss.
+                if (links) text.Children.Remove(head);
                 var button = new Button
                 {
-                    Content = text, Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), Padding = new Thickness(0, 4, 0, 4),
+                    Content = links ? head : text, Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), Padding = new Thickness(0, links ? 0 : 4, 0, links ? 0 : 4),
                     HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(8)
                 };
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
                 button.Click += (_, _) => window.Run(open);
-                Grid.SetColumn(button, 1);
-                middle = button;
+                if (links) { button.MinHeight = 0; text.Children.Add(button); }
+                else middle = button;
                 // Bild, Text und Pfeil leuchten gemeinsam auf; der Rand gleicht den Innenabstand wieder aus.
                 grid.Margin = new Thickness(-8, 3, -6, 3);
                 grid.Padding = new Thickness(8, 5, 8, 5);
-                grid.CornerRadius = new CornerRadius(10);
+                grid.CornerRadius = new CornerRadius(14);
                 Hover.Quiet(button);
                 Hover.Whole(grid, () => window.Run(open));
             }
+            if (below != null && links) text.Children.Add(below);
+            Grid.SetColumn(middle, 1);
             grid.Children.Add(middle);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
             foreach (var element in trail)
@@ -292,7 +304,7 @@ public sealed partial class MainWindow
                 var stack = new StackPanel { Spacing = 2 };
                 stack.Children.Add(new TextBlock { Text = value, FontSize = 24, FontWeight = Microsoft.UI.Text.FontWeights.Bold });
                 stack.Children.Add(new TextBlock { Text = label, FontSize = 13, Foreground = Muted });
-                wrap.Children.Add(new Border { Background = Ink(255, 255, 255, 14), CornerRadius = new CornerRadius(14), Padding = new Thickness(18, 14, 18, 14), MinWidth = 150, Child = stack });
+                wrap.Children.Add(new Border { Background = Ink(255, 255, 255, 14), CornerRadius = new CornerRadius(20), Padding = new Thickness(18, 14, 18, 14), MinWidth = 150, Child = stack });
             }
             Add(wrap);
         }
@@ -306,18 +318,26 @@ public sealed partial class MainWindow
             Add(window.Arrows(cards));
         }
 
+        // Alle Cover untereinander, ohne Obergrenze.
+        public void Wall(IEnumerable<Tile> tiles)
+        {
+            var wrap = new WrapPanel { Spacing = 14 };
+            foreach (var tile in tiles) wrap.Children.Add(TileCard(tile));
+            Add(wrap);
+        }
+
         private FrameworkElement TileCard(Tile tile)
         {
             var card = new StackPanel { Width = 164, Spacing = 3 };
-            var picture = (Border)Cover(tile.Image, tile.Title, 156, tile.Round);
+            var picture = (Border)(tile.Art is { } own ? Cover(own, tile.Title, 156) : Cover(tile.Image, tile.Title, 156, tile.Round));
             var open = new Button
             {
-                Padding = new Thickness(4), CornerRadius = new CornerRadius(tile.Round ? 82 : 16),
+                Padding = new Thickness(4), CornerRadius = new CornerRadius(tile.Round ? 82 : 22),
                 Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), Content = picture
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, tile.Title + ", " + tile.Subtitle);
             open.Click += (_, _) => window.Run(tile.Open);
-            card.CornerRadius = new CornerRadius(16);
+            card.CornerRadius = new CornerRadius(22);
             card.Padding = new Thickness(0, 0, 0, 8);
             Hover.Quiet(open);
             Hover.Whole(card, () => window.Run(tile.Open));
@@ -342,7 +362,8 @@ public sealed partial class MainWindow
             }
             card.Children.Add(art);
             card.Children.Add(new TextBlock { Text = tile.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 2, 4, 0) });
-            card.Children.Add(new TextBlock { Text = tile.Subtitle, FontSize = 13, Foreground = Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 0, 4, 0) });
+            if (tile.Line is { } line) { line.Margin = new Thickness(4, 0, 4, 0); card.Children.Add(line); }
+            else card.Children.Add(new TextBlock { Text = tile.Subtitle, FontSize = 13, Foreground = Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 0, 4, 0) });
             if (tile.Badge is { Length: > 0 } badge)
                 card.Children.Add(new TextBlock { Text = badge, FontSize = 12, Foreground = (Brush)Application.Current.Resources["Accent"], Margin = new Thickness(4, 0, 4, 0) });
             return card;

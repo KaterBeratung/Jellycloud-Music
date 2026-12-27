@@ -49,7 +49,7 @@ public sealed partial class MainWindow
             }
             if(repeatMode==2 && queue.Current is { } same)StartTrack(same);
             else if (queue.Move(1, repeatMode==1) is { } next) StartTrack(next);
-            else if (settings.Autoplay && Extend() && queue.Move(1, false) is { } more) StartTrack(more);
+            else if (settings.KeepPlaying && queue.Current is { Podcast: null } && Extend() && queue.Move(1, false) is { } more) StartTrack(more);
             else Halt();
         });
         player.MediaFailed += (_, error) => ui.TryEnqueue(() =>
@@ -85,11 +85,13 @@ public sealed partial class MainWindow
         UpdatePlayer();
     }
 
-    // Endlos-Wiedergabe: weitere Titel aus der Mediathek anhängen.
+    // Endlos-Wiedergabe: zufällige Titel aus der Mediathek anhängen, zuerst solche, die noch nicht dran waren.
     private bool Extend()
     {
         var queued = queue.Items.Select(t => t.Id).ToHashSet();
         var more = library.Where(t => !queued.Contains(t.Id)).ToArray();
+        // Stand schon alles in der Liste, beginnt die Auswahl von vorn.
+        if (more.Length == 0) more = library.Where(t => t.Id != queue.Current?.Id).ToArray();
         Random.Shared.Shuffle(more);
         foreach (var track in more.Take(20)) queue.Insert(track, false);
         return more.Length > 0;
@@ -173,6 +175,8 @@ public sealed partial class MainWindow
 
     private void Skip(int step)
     {
+        // Auch wer am Ende weiterklickt, bekommt Neues statt wieder den ersten Titel.
+        if (step > 0 && repeatMode == 0 && settings.KeepPlaying && queue.Current is { Podcast: null } && queue.Index == queue.Items.Count - 1) Extend();
         if (queue.Move(step, true) is { } track) StartTrack(track);
     }
 

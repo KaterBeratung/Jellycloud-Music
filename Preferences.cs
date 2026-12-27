@@ -50,7 +50,7 @@ public sealed partial class MainWindow
         AccentBox.SelectedItem = Accents.Any(a => a.Name == settings.Accent) ? settings.Accent : Accents[0].Name;
         BackdropSwitch.IsOn = settings.CoverBackground;
         ResumeSwitch.IsOn = settings.ResumeQueue;
-        AutoplaySwitch.IsOn = settings.Autoplay;
+        AutoplaySwitch.IsOn = settings.KeepPlaying;
         ReportSwitch.IsOn = settings.ReportListens;
         LiveSwitch.IsOn = settings.LiveActivity;
         AutoUpdateSwitch.IsOn = settings.AutoUpdate;
@@ -64,6 +64,7 @@ public sealed partial class MainWindow
         AccountDetail.Text = session?.Address ?? (offlineMode ? "Gespeicherte Titel ohne Serververbindung" : "Dateien von diesem Computer");
         AccountButton.Content = session != null ? "Abmelden" : "Schließen";
         ReportRow.Visibility = V(server != null);
+        FillServerAreas();
         OfflineSection.Visibility = V(offline != null);
         ShowStorage();
     }
@@ -89,7 +90,7 @@ public sealed partial class MainWindow
         settings.Accent = AccentBox.SelectedItem as string ?? settings.Accent;
         settings.CoverBackground = BackdropSwitch.IsOn;
         settings.ResumeQueue = ResumeSwitch.IsOn;
-        settings.Autoplay = AutoplaySwitch.IsOn;
+        settings.KeepPlaying = AutoplaySwitch.IsOn;
         settings.ReportListens = ReportSwitch.IsOn;
         settings.LiveActivity = LiveSwitch.IsOn;
         settings.AutoUpdate = AutoUpdateSwitch.IsOn;

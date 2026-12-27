@@ -51,7 +51,7 @@ public sealed partial class MainWindow
                     "done" => "Fertig", "error" => "Fehler · " + job.Str("message"), _ => status
                 };
                 var key = song.Str("song_id", song.Str("url"));
-                kit.Row(card, CatalogEntry.NameOf(song), string.Join(", ", song.Strings("artists")) + "  ·  " + text,
+                kit.LinkedRow(card, CatalogEntry.NameOf(song), Under(Names(new CatalogEntry(song)), text, status == "error"),
                     kit.Cover(song.Str("cover_url"), CatalogEntry.NameOf(song), 44), null,
                     status == "error" ? kit.Icon("\uE72C", "Erneut versuchen", () => Change(() => Retry(kit.Api, song))) : null,
                     status == "downloading" ? null : kit.Icon("\uE711", "Aus der Liste entfernen", () => Change(() => kit.Api.Delete("api/queue/item?song_id=" + Downtify.Q(key), kit.Ct))));
@@ -70,7 +70,7 @@ public sealed partial class MainWindow
                 foreach (var song in lost.Take(60))
                 {
                     var row = song.Obj("song");
-                    kit.Row(card, song.Str("name"), string.Join(", ", song.Strings("artists")) + "  ·  " + song.Str("error") + $"  ·  {song.Int("attempts")} Versuche",
+                    kit.LinkedRow(card, song.Str("name"), Under(song.Strings("artists"), song.Str("error") + $"  ·  {song.Int("attempts")} Versuche", true),
                         kit.Cover(row.Str("cover_url"), song.Str("name"), 44), null,
                         row.ValueKind == JsonValueKind.Object ? kit.Button("Erneut", () => Change(() => Retry(kit.Api, row))) : null);
                 }
@@ -105,7 +105,7 @@ public sealed partial class MainWindow
                 kit.Heading("Vom Laden ausgeschlossen");
                 var card = kit.Card();
                 foreach (var item in excluded)
-                    kit.Row(card, item.Str("title"), item.Str("artist") + "  ·  " + item.Str("reason"), null, null,
+                    kit.LinkedRow(card, item.Str("title"), Under(Names(item.Str("artist")), item.Str("reason")), null, null,
                         kit.Button("Wieder zulassen", () => Change(() => kit.Api.Delete("api/v1/download-policy/exclusions/" + Downtify.Q(item.Str("id")), kit.Ct))));
             }
         }

@@ -12,7 +12,8 @@ public sealed class Settings
     public string Accent { get; set; } = "Lavendel";
     public bool CoverBackground { get; set; } = true;
     public bool ResumeQueue { get; set; } = true;
-    public bool Autoplay { get; set; }
+    // Neuer Name statt „Autoplay“: Dort steht bei allen noch „aus“ gespeichert, gewünscht ist aber „an“.
+    public bool KeepPlaying { get; set; } = true;
     public bool ReportListens { get; set; } = true;
     public bool LiveActivity { get; set; } = true;
     // Kennung dieser Installation für Live-Aktivität und Fernsteuerung.
@@ -22,6 +23,8 @@ public sealed class Settings
     public int Repeat { get; set; }
     public bool Shuffle { get; set; }
     public Dictionary<string, SortChoice> Sorting { get; set; } = new();
+    // Verschiebung des Liedtexts in Sekunden, je Titel.
+    public Dictionary<string, double> LyricOffsets { get; set; } = new();
     public WindowPlacement? Window { get; set; }
     public LastQueue? Last { get; set; }
 
@@ -33,6 +36,7 @@ public sealed class Settings
         value.Volume = double.IsFinite(value.Volume) ? Math.Clamp(value.Volume, 0, 100) : 70;
         value.Repeat = Math.Clamp(value.Repeat, 0, 2);
         value.Sorting ??= new();
+        value.LyricOffsets ??= new();
         return value;
     }
 

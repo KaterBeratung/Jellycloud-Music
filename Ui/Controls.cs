@@ -14,6 +14,16 @@ public class PillButton : Button
     public PillButton() => SizeChanged += (_, e) => CornerRadius = new CornerRadius(e.NewSize.Height / 2);
 }
 
+// Suchfelder sind Kapseln: Der Radius folgt der tatsächlichen Höhe.
+public static class Shapes
+{
+    public static T Capsule<T>(this T control) where T : Control
+    {
+        control.SizeChanged += (_, e) => control.CornerRadius = new CornerRadius(e.NewSize.Height / 2);
+        return control;
+    }
+}
+
 // Play-Zeichen auf Covern: zeigt, dass ein Klick auf das Bild abspielt. Selbst fängt es keine Klicks ab.
 public sealed class PlayBadge : UserControl
 {
@@ -37,7 +47,35 @@ public sealed class PlayBadge : UserControl
     }
 }
 
-// Zeilen und Kacheln reagieren als Ganzes: eine Fläche beim Überfahren, ein Klick irgendwo darauf öffnet.
+// Eine Textzeile aus Links und normalem Text nebeneinander. Wird es eng, wird das letzte Stück gekürzt.
+public sealed class LinkLine : Panel
+{
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size available)
+    {
+        double x = 0, height = 0;
+        foreach (var child in Children)
+        {
+            child.Measure(new Windows.Foundation.Size(Math.Max(0, available.Width - x), available.Height));
+            x += child.DesiredSize.Width;
+            height = Math.Max(height, child.DesiredSize.Height);
+        }
+        return new Windows.Foundation.Size(Math.Min(x, available.Width), height);
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size size)
+    {
+        double x = 0;
+        foreach (var child in Children)
+        {
+            var width = Math.Min(child.DesiredSize.Width, Math.Max(0, size.Width - x));
+            child.Arrange(new Windows.Foundation.Rect(x, 0, width, size.Height));
+            x += width;
+        }
+        return size;
+    }
+}
+
+// Zeilen und Kacheln reagieren als Ganzes:eine Fläche beim Überfahren, ein Klick irgendwo darauf öffnet.
 public static class Hover
 {
     private static Microsoft.UI.Xaml.Media.SolidColorBrush White(byte alpha) => new(Windows.UI.Color.FromArgb(alpha, 255, 255, 255));

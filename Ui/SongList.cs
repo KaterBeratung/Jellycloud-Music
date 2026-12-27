@@ -11,17 +11,25 @@ public sealed partial class MainWindow
 
     private static (bool Artist, bool Album, bool Added) Room(double width) => (width >= 600, width >= 780, width >= 1000);
 
+    private bool Tight => (Songs.ActualWidth > 0 ? Songs.ActualWidth : Stage.ActualWidth) < 520;
+
     private void Columns(Grid grid)
     {
         var (artist, album, added) = Room(Songs.ActualWidth > 0 ? Songs.ActualWidth : Stage.ActualWidth);
         var columns = grid.ColumnDefinitions;
+        // Ganz schmal bekommt der Titel den Platz: ohne Nummer und nur mit dem Menü am Ende.
+        var tight = Tight;
+        grid.ColumnSpacing = tight ? 8 : 12;
+        columns[0].Width = new GridLength(tight ? 0 : 34);
+        columns[7].Width = new GridLength(tight ? 36 : 108);
         columns[3].Width = artist ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
         columns[4].Width = album ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
         columns[5].Width = new GridLength(added ? 104 : 0);
         foreach (var child in grid.Children.OfType<FrameworkElement>())
         {
             var column = Grid.GetColumn(child);
-            if (column == 3) child.Visibility = V(artist);
+            if (column == 0 && child is not Border) child.Visibility = V(!tight);
+            else if (column == 3) child.Visibility = V(artist);
             else if (column == 4) child.Visibility = V(album);
             else if (column == 5) child.Visibility = V(added);
         }
@@ -51,8 +59,8 @@ public sealed partial class MainWindow
         if (row.FindName("RowSubArtist") is FrameworkElement sub)
             sub.Visibility = V(!Room(Songs.ActualWidth).Artist);
         if (row.FindName("RowAdded") is TextBlock added) added.Text = Ago(track.Added);
-        if (row.FindName("RowHeart") is StateButton heart) Heart(heart, track);
-        if (row.FindName("RowQueue") is Button next) next.Visibility = V(track.Podcast is not { Filename: null });
+        if (row.FindName("RowHeart") is StateButton heart) { Heart(heart, track); heart.Visibility = V(!Tight); }
+        if (row.FindName("RowQueue") is Button next) next.Visibility = V(!Tight && track.Podcast is not { Filename: null });
     }
 
     // Herz bei Titeln der Mediathek, Herunterladen bei gestreamten, nichts bei Podcasts.
@@ -116,7 +124,7 @@ public sealed partial class MainWindow
 
     private Grid ColumnHead()
     {
-        var grid = new Grid { ColumnSpacing = 12, Margin = new Thickness(16, 0, 16, 0) };
+        var grid = new Grid { ColumnSpacing = 12, Margin = new Thickness(12, 0, 12, 0) };
         foreach (var width in new[] { 34d, 44, 0, 0, 0, 104, 50, 108 })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
         grid.ColumnDefinitions[2].Width = new GridLength(3, GridUnitType.Star);

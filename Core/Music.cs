@@ -19,10 +19,23 @@ public static class Music
             g.OrderBy(t => t.TrackNumber is > 0 ? t.TrackNumber : int.MaxValue).ToArray()))
         .OrderByDescending(a => a.Tracks.Max(t => t.Added ?? 0)).ToArray();
 
-    public static Shelf[] Artists(Track[] tracks) => tracks.GroupBy(t => t.Credit, StringComparer.OrdinalIgnoreCase)
-        .Select(g => new Shelf(string.IsNullOrWhiteSpace(g.Key) ? "Unbekannt" : g.Key, $"{g.Count()} Titel",
-            g.OrderBy(t => t.Album).ThenBy(t => t.TrackNumber).ToArray(), Portrait:true))
-        .OrderBy(a => a.Name).ToArray();
+    // Alle Namen hinter einem Titel: „A, B“ sind zwei.
+    public static IEnumerable<string> Involved(Track t) => new[] { t.Artist, t.Credit }
+        .SelectMany(s => s.Split([',', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        .Distinct(StringComparer.OrdinalIgnoreCase);
+
+    public static Shelf[] Artists(Track[] tracks)
+    {
+        var pages = tracks.GroupBy(t => t.Credit, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        // Gemeinsame Titel stehen auch bei jedem Beteiligten, der eine eigene Seite hat.
+        foreach (var t in tracks)
+            foreach (var name in Involved(t))
+                if (pages.TryGetValue(name, out var own) && !own.Contains(t)) own.Add(t);
+        return pages.Select(p => new Shelf(string.IsNullOrWhiteSpace(p.Key) ? "Unbekannt" : p.Key, $"{p.Value.Count} Titel",
+                p.Value.OrderBy(t => t.Album).ThenBy(t => t.TrackNumber).ToArray(), Portrait:true))
+            .OrderBy(a => a.Name).ToArray();
+    }
 
     public static Track[] Resolve(IEnumerable<string> ids, Dictionary<string,Track> index) =>
         ids.Where(index.ContainsKey).Select(id => index[id] with {}).ToArray();
