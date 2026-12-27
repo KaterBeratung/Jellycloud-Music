@@ -279,6 +279,7 @@ public sealed partial class MainWindow
             }
             finally { saving.Remove(missing[i].Id); }
         }
+        MarkRows();
         Message(Notice, "Offline verfügbar · " + item.Name);
     }
 }

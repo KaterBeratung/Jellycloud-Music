@@ -176,7 +176,7 @@ public sealed partial class MainWindow
                 Under(Names(track.Str("artist")), $"{session.Str("client", session.Str("player"))}  ·  {(paused ? "pausiert" : "läuft")} bei {Track.Clock(session.Num("position"))}", library: true),
                 kit.Cover(local, track.Str("title"), 48), null,
                 kit.Icon("\uE892", "Zurück", () => Send("previous")),
-                kit.Icon(paused ? "\uE768" : "\uE769", paused ? "Fortsetzen" : "Anhalten", () => Send(paused ? "play" : "pause")),
+                kit.Icon(paused ? "\uF5B0" : "\uF8AE", paused ? "Fortsetzen" : "Anhalten", () => Send(paused ? "play" : "pause")),
                 kit.Icon("\uE893", "Weiter", () => Send("next")),
                 kit.Button("Hier weiterhören", async () => await TakeOver(kit.Api, session)));
         }

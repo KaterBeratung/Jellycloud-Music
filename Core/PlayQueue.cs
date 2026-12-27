@@ -1,4 +1,4 @@
-﻿namespace JellycloudMusic.Core;
+namespace JellycloudMusic.Core;
 
 public sealed class PlayQueue
 {
@@ -41,6 +41,17 @@ public sealed class PlayQueue
         }
         items.Insert(next ? Index + 1 : items.Count, copy);
         Items = items;
+    }
+
+    // Liegt ein Titel aus dem Netz inzwischen auf dem Server, tritt die Datei an seine Stelle.
+    public Track Replace(Track old, Track next)
+    {
+        var copy = next with {};
+        var items = Items.ToList();
+        if (items.FindIndex(t => ReferenceEquals(t, old)) is var at and >= 0) items[at] = copy;
+        Items = items;
+        if (original != null && Position(original, old) is var was and >= 0) original[was] = copy;
+        return copy;
     }
 
     // Der laufende Titel bleibt stehen, er lässt sich nicht aus der Liste entfernen.

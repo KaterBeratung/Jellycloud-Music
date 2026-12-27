@@ -19,6 +19,13 @@ public sealed class Settings
     // Kennung dieser Installation für Live-Aktivität und Fernsteuerung.
     public string PlayerId { get; set; } = Guid.NewGuid().ToString();
     public bool AutoUpdate { get; set; } = true;
+    // Was in den Titellisten zu sehen ist.
+    public bool ShowFormat { get; set; } = true;
+    public bool ShowBitrate { get; set; } = true;
+    public bool ShowReleased { get; set; } = true;
+    public bool ShowAlbum { get; set; } = true;
+    public bool ShowAdded { get; set; } = true;
+    public bool ShowDownload { get; set; } = true;
     public double Volume { get; set; } = 70;
     public int Repeat { get; set; }
     public bool Shuffle { get; set; }

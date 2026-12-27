@@ -36,7 +36,7 @@ public sealed partial class MainWindow
             var button = new Button
             {
                 Content = grid, Tag = item, Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0),
-                Padding = new Thickness(9, 5, 9, 5), CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(6), CornerRadius = new CornerRadius(12),
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
             };
             button.Click += (_, _) => Enter(item);

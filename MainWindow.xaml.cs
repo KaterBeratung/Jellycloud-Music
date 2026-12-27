@@ -286,9 +286,11 @@ public sealed partial class MainWindow : Window
         ResetBrowser();
         covers.Clear();
         ResetPlayer();
+        videos = [];
+        posters.Clear();
         library = visible = [];
         Songs.ItemsSource = null;
-        Library.Visibility = Visibility.Collapsed;
+        Library.Visibility = BackdropLayer.Visibility = Visibility.Collapsed;
         ShowForm();
         Password.Password = Code.Text = "";
         Message(Notice);
@@ -357,7 +359,7 @@ public sealed partial class MainWindow : Window
         Search.Text = "";
         Welcome.Visibility = Starting.Visibility = Visibility.Collapsed;
         StartRing.IsActive = false;
-        Library.Visibility = Visibility.Visible;
+        Library.Visibility = BackdropLayer.Visibility = Visibility.Visible;
         // Verschwindet die Anmeldung, landet der Fokus sonst sichtbar auf „Start“ und sieht wie eine zweite Auswahl aus.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => NavHome.Focus(FocusState.Pointer));
         SourceName.Text = server?.Current?.User ?? (offlineMode ? "Offline" : "Lokale Musik");
@@ -366,6 +368,7 @@ public sealed partial class MainWindow : Window
         Disconnect.Text = server == null ? "Schließen" : "Abmelden";
         PodcastLink.Visibility = V(server?.HasPodcasts == true);
         DownloadsLink.Visibility = OfflineLink.Visibility = StatsLink.Visibility = ManageLink.Visibility = V(server != null);
+        VideosLink.Visibility = V(server is { LibraryOnly: false });
         DiscoverLink.Visibility = WatchLink.Visibility = V(server is { LibraryOnly: false });
         Reindex();
         Go("Home");
@@ -379,15 +382,21 @@ public sealed partial class MainWindow : Window
         if (image.Tag is CancellationTokenSource pending) pending.Cancel();
         image.Tag = null;
         image.Source = null;
+        if (image == Backdrop) backdropId = null;
     }
+
+    private string? backdropId;
 
     private void LoadCover(FrameworkElement sender, DataContextChangedEventArgs e) =>
         ShowCover((Image)sender, e.NewValue as Track);
 
     private async void ShowCover(Image image, Track? track)
     {
+        // Neu laden würde den Hintergrund bei jedem Seitenwechsel aufblitzen lassen.
+        if (image == Backdrop && track != null && image.Source != null && backdropId == track.Id) return;
         UnloadCover(image, new RoutedEventArgs());
         if (track == null) return;
+        if (image == Backdrop) backdropId = track.Id;
         image.Source = Fallback(track.Key + (track.Album.Length == 0 ? track.Title : ""));
         // Katalogtitel bringen ihre Bildadresse selbst mit.
         if (track.CoverUrl is { } address)

@@ -1,6 +1,6 @@
 # Jellycloud Music für Windows
 
-Nativer Musikplayer für Windows mit C#, WinUI 3, .NET 10 und Windows MediaPlayer. Er spielt die Mediathek eines [Downtify](https://github.com/henriquesebastiao/downtify)-Servers oder lokale Dateien ab. Das Wolkenlogo stammt aus dem Jellycloud Player. Die Schallplatte auf der Anmeldeseite entsteht mit `Tools/Artwork.ps1`, die abstrakten Ersatzcover mit `Tools/Sleeves.ps1`.
+Nativer Musikplayer für Windows mit C#, WinUI 3, .NET 10 und Windows MediaPlayer. Er spielt die Mediathek eines [Downtify](https://github.com/henriquesebastiao/downtify)-Servers oder lokale Dateien ab. Das Logo ist eine Musiknote im Stil des Jellycloud Player. Die Schallplatte auf der Anmeldeseite entsteht mit `Tools/Artwork.ps1`, die abstrakten Ersatzcover mit `Tools/Sleeves.ps1`.
 
 ## Installation
 
@@ -32,6 +32,8 @@ Die Seitenleiste enthält die Mediathek, die Serverfunktionen und darunter die e
 - **Entdecken** – Charts, Empfehlungen aus der eigenen Mediathek und eine Online-Suche, die auch Spotify-, YouTube-, Deezer- und SoundCloud-Links annimmt. Ein Klick spielt sofort: Liegt der Titel nicht in der Mediathek, holt der Server den Ton, ohne ihn zu speichern. Das kann einige Sekunden dauern. Der Pfeil nach unten lädt Titel, Alben, Playlists oder alle Veröffentlichungen eines Künstlers auf den Server. Nur Inhalte speichern, für die die nötige Erlaubnis vorliegt.
 - **Downloads und Beobachten** – Die Warteschlange des Servers mit Fortschritt und erneutem Versuch. Beobachtete Künstler und Playlists lädt Downtify von selbst nach.
 - **Podcasts** – Suchen, abonnieren, Folgen laden und die Hörposition behalten.
+- **Musikvideos** – Die gespeicherten Videos des Servers, eine Suche mit Vorschau und „Zum Titel speichern“. Hat ein Titel ein Video, schaltet der große Player mit „Video ansehen“ um und zurück, mit Vollbild per Knopf oder Doppelklick. Dafür braucht Downtify ffmpeg. Eine Vorschau lädt der Server erst herunter, das kann dauern.
+- **Schon auf dem Server?** – Gleicher Titel vom gleichen Künstler gilt als vorhanden, auch von einem anderen Album. Live-, Remix- und Akustikfassungen bleiben eigene Titel. Beim Abspielen wird die Datei auf dem Server bevorzugt.
 
 - **Offline** – „…“ beim Musiktitel und dann „Offline verfügbar machen“ wählen. Vorhandene Kopien werden bei der Wiedergabe bevorzugt. Für einen Neustart ohne Netzwerk „Angemeldet bleiben“ aktivieren. Dann ist auf der Anmeldeseite „Gespeicherte Musik offline öffnen“ erreichbar. Die Dateien unter `%LOCALAPPDATA%\\JellycloudMusic\\Offline` sind kontoabhängig abgelegt und unverschlüsselt. Abmelden entfernt den lokalen Zugang, die Kopien bleiben bis zum Entfernen über das Titelmenü erhalten.
 
@@ -90,8 +92,8 @@ Danach den Testserver mit Strg+C beenden. Die Tests prüfen unter anderem die Er
 
 Die lokale Test-API deckt auch die erweiterten Funktionen ab. Für den visuellen Debug-Test bei laufender Test-API und ohne gespeichertes Konto die Umgebungsvariable `JELLYCLOUD_UI_FIXTURE=1` für den Start des Debug-Builds setzen. Beim Start im Projektordner entstehen die mit WinUI gerenderten Ansichten unter `obj`. Der Release-Build enthält diesen Modus nicht.
 
-Die App nutzt die Windows-Codecs. Signierte URLs werden für die Wiedergabe bevorzugt. Ohne diese Serverfunktion puffert die App Titel mit bekannter Größe bis 96 MiB im Arbeitsspeicher. Gestreamte Titel werden vor dem Start vollständig in den Arbeitsspeicher geladen. Für das Radio reicht die App den Strom über eine Adresse nur auf diesem Rechner an den Windows-Player weiter. Keine Offline-Synchronisation von Aktionen, keine lückenlosen Übergänge, keine Wiedergabe von Musikvideos.
+Die App nutzt die Windows-Codecs. Signierte URLs werden für die Wiedergabe bevorzugt. Ohne diese Serverfunktion puffert die App Titel mit bekannter Größe bis 96 MiB im Arbeitsspeicher. Gestreamte Titel werden vor dem Start vollständig in den Arbeitsspeicher geladen. Für das Radio reicht die App den Strom über eine Adresse nur auf diesem Rechner an den Windows-Player weiter. Keine Offline-Synchronisation von Aktionen, keine lückenlosen Übergänge.
 
-Geprüft wurde 0.5.0 gegen einen lokal gestarteten Downtify 3.16.1 mit Testdateien, inklusive Suche, Stream, Download, Umbenennen und Löschen. Nicht prüfbar waren die hörbare Ausgabe (kein Audiogerät) und alles, was Dienste voraussetzt, die dort fehlten: Navidrome, slskd, Deemix, ListenBrainz, Benachrichtigungen, Radio und Papierkorb.
+Geprüft gegen einen lokal gestarteten Downtify 3.16.1 mit Testdateien, inklusive Suche, Stream, Download, Umbenennen, Löschen sowie Suche und Speichern von Musikvideos. Nicht prüfbar waren die hörbare Ausgabe und die Videowiedergabe mit Umschalten und Vollbild (kein Audiogerät, getrennte Sitzung) und alles, was Dienste voraussetzt, die dort fehlten: Navidrome, slskd, Deemix, ListenBrainz, Benachrichtigungen, Radio und Papierkorb.
 
 [Downtify-API](https://downtify.henriquesebastiao.com/api-reference/)

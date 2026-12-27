@@ -51,19 +51,22 @@ public sealed partial class Downtify
         return request;
     }
 
-    private async Task<HttpResponseMessage> Perform(HttpMethod method, string path, HttpContent? content, CancellationToken ct, bool radio = false)
+    private async Task<HttpResponseMessage> Perform(HttpMethod method, string path, HttpContent? content, CancellationToken ct, bool radio = false, string? range = null)
     {
         var session = SignedIn;
         var request = Request(method, path, content);
         // Änderungen am Radio nimmt der Server nur mit diesem Kopf an.
         if (radio) request.Headers.Add("X-Downtify-Radio", "1");
+        if (range != null) request.Headers.TryAddWithoutValidation("Range", range);
         var response = await web.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         try { await Ensure(response, session, ct); }
         catch { response.Dispose(); throw; }
         return response;
     }
 
-    public RadioRelay OpenRadio() => new(ct => Perform(HttpMethod.Get, "api/v1/radio/stream", null, ct));
+    public MediaRelay OpenRadio() => new((_, ct) => Perform(HttpMethod.Get, "api/v1/radio/stream", null, ct));
+    // Musikvideos samt Spulen, ebenfalls über die Weiterleitung auf diesem Rechner.
+    public MediaRelay OpenMedia(string path) => new((range, ct) => Perform(HttpMethod.Get, path, null, ct, range: range));
 
     public async Task<JsonElement> Call(HttpMethod method, string path, object? body, CancellationToken ct)
     {

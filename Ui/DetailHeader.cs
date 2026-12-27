@@ -62,18 +62,16 @@ public sealed partial class MainWindow
         panel.Children.Add(hero);
 
         var line = new WrapPanel { Spacing = 12 };
-        var play = headPlay = BigButton("\uE768", "Abspielen", true);
+        var play = headPlay = RoundPlay();
         play.IsEnabled = item.Tracks.Length > 0;
         play.Click += (s, e) =>
         {
             if (IsSource(SourceKey(item))) Toggle(s, e);
             else PlayVisible(s, e);
         };
-        line.Children.Add(play);
-        var shuffle = BigButton("\uE8B1", "Shuffle", false);
+        var shuffle = BigIcon("\uE8B1", "Zufällig abspielen", () => ShuffleVisible(this, new RoutedEventArgs()));
         shuffle.IsEnabled = item.Tracks.Length > 0;
-        shuffle.Click += ShuffleVisible;
-        line.Children.Add(shuffle);
+        line.Children.Add(ActionRow(play, shuffle));
         // Links nur Abspielen und Shuffle, rechts wenige Symbole. Alles Weitere steckt unter „Mehr“.
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right };
         foreach (var action in HeadActions(item)) actions.Children.Add(action);
@@ -115,22 +113,6 @@ public sealed partial class MainWindow
             Filter();
         };
         return filter;
-    }
-
-    private static PillButton BigButton(string glyph, string label, bool light)
-    {
-        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9 };
-        content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 15 });
-        content.Children.Add(new TextBlock { Text = label });
-        var button = new PillButton
-        {
-            Content = content, Style = (Style)Application.Current.Resources["Pill"], Padding = new Thickness(26, 0, 26, 0),
-            Height = 46, MinWidth = 144, HorizontalAlignment = HorizontalAlignment.Left,
-            Background = light ? Ink(248, 248, 251) : Ink(255, 255, 255, 28), BorderThickness = new Thickness(0)
-        };
-        if (light) button.Foreground = Ink(17, 17, 22);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
-        return button;
     }
 
     private Button Action(string glyph, string label, Action<Button> run)

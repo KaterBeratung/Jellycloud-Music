@@ -16,6 +16,9 @@
   <Compile Include="../Core/Live.cs" />
   <Compile Include="../Core/Api.cs" />
   <Compile Include="../Core/Json.cs" />
-  <Compile Include="../Core/RadioRelay.cs" />
+  <Compile Include="../Core/MediaRelay.cs" />
+  <Compile Include="../Core/Videos.cs" />
+  <Compile Include="../Core/SongIndex.cs" />
+  <Compile Include="../Core/Deezer.cs" />
  </ItemGroup>
 </Project>

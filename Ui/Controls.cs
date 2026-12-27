@@ -112,7 +112,7 @@ public static class Hover
     }
 
     // Kacheln heben ihr Cover an und holen den Play-Knopf ins Bild.
-    public static void Card(FrameworkElement card, UIElement cover, Button? play = null)
+    public static void Card(FrameworkElement card, UIElement cover, Button? play = null, float lift = 1.04f)
     {
         if (play != null)
         {
@@ -123,14 +123,14 @@ public static class Hover
         }
         void Show(bool over)
         {
-            Motion.Scale(cover, over ? 1.04f : 1, 240);
+            Motion.Scale(cover, over ? lift : 1, 240);
             if (play != null) Motion.Reveal(play, over);
         }
         card.PointerEntered += (_, _) => Show(true);
         card.PointerExited += (_, _) => Show(false);
         card.PointerCanceled += (_, _) => Show(false);
         cover.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => Motion.Scale(cover, .98f, 90)), true);
-        cover.AddHandler(UIElement.PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => Motion.Scale(cover, 1.04f)), true);
+        cover.AddHandler(UIElement.PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => Motion.Scale(cover, lift)), true);
     }
 
     // Der Knopf in einer solchen Fläche zeichnet keine eigene mehr.
@@ -186,6 +186,7 @@ public sealed class StateButton : Button
 public sealed class WrapPanel : Panel
 {
     public double Spacing { get; set; } = 10;
+    public bool Centered { get; set; }
 
     protected override Size MeasureOverride(Size available) => Lay(available.Width, false);
     protected override Size ArrangeOverride(Size size) { Lay(size.Width, true); return size; }
@@ -193,17 +194,25 @@ public sealed class WrapPanel : Panel
     private Size Lay(double width, bool arrange)
     {
         double x = 0, y = 0, line = 0, widest = 0;
+        var row = new List<(UIElement Child, double X, Size Size)>();
+        // Mit Centered stehen die Teile einer Zeile auf gleicher Mitte, sonst oben bündig.
+        void Place()
+        {
+            if (arrange) foreach (var item in row) item.Child.Arrange(new Rect(item.X, y + (Centered ? (line - item.Size.Height) / 2 : 0), item.Size.Width, item.Size.Height));
+            row.Clear();
+        }
         foreach (var child in Children)
         {
             if (!arrange) child.Measure(new Size(width, double.PositiveInfinity));
             var size = child.DesiredSize;
             if (size.Width == 0) continue;
-            if (x > 0 && x + size.Width > width) { y += line + Spacing; x = 0; line = 0; }
-            if (arrange) child.Arrange(new Rect(x, y, size.Width, size.Height));
+            if (x > 0 && x + size.Width > width) { Place(); y += line + Spacing; x = 0; line = 0; }
+            row.Add((child, x, size));
             x += size.Width + Spacing;
             line = Math.Max(line, size.Height);
             widest = Math.Max(widest, x - Spacing);
         }
+        Place();
         return new Size(widest, y + line);
     }
 }

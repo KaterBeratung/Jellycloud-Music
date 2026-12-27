@@ -42,14 +42,21 @@ public sealed partial class MainWindow
         var playing = Playing;
         static void Show(FontIcon icon, TextBlock label, bool pause, string idle)
         {
-            icon.Glyph = pause ? "\uE769" : "\uE768";
+            icon.Glyph = pause ? "\uF8AE" : "\uF5B0";
             label.Text = pause ? "Pause" : idle;
         }
+        // Runde Knöpfe tragen nur das Zeichen; das Dreieck rückt für die optische Mitte etwas nach rechts.
+        static void Round(FontIcon icon, FrameworkElement button, bool pause)
+        {
+            icon.Glyph = pause ? "\uF8AE" : "\uF5B0";
+            icon.Margin = new Thickness(pause ? 0 : 2, 0, 0, 0);
+            Label(button, pause ? "Pause" : "Abspielen");
+        }
         var here = playing && playSource?.Key == (page == "Detail" && detail != null ? SourceKey(detail) : "page:" + page);
-        Show(PlayAllIcon, PlayAllLabel, here, "Alle abspielen");
+        Round(PlayAllIcon, PlayAll, here);
         Show(HeroPlayIcon, HeroPlayLabel, playing && features.Length > 0 && playSource?.Key == SourceKey(features[featureIndex % features.Length]), "Abspielen");
-        if (headPlay?.Content is StackPanel { Children: [FontIcon icon, TextBlock label] })
-            Show(icon, label, here && page == "Detail", "Abspielen");
+        if (headPlay?.Content is StackPanel { Children.Count: > 0 } content && content.Children[0] is FontIcon icon)
+            Round(icon, headPlay, here && page == "Detail");
         NowSource.Visibility = V(playSource != null && queue.Current != null);
         NowSource.Content = playSource is { } source ? "♪ " + source.Name : "";
         HighlightSidebar();

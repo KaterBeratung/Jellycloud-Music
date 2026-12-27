@@ -187,6 +187,6 @@ public sealed partial class MainWindow
             }),
             kit.Button("Aufwecken", () => kit.Api.Post("api/v1/radio/wake", null, kit.Ct)),
             kit.Button("Hier hören", () => { PlayRadio(kit.Api, now.Str("title", "Radio"), now.Str("artist")); return Task.CompletedTask; },
-                "\uE768", true, now.Bool("online")));
+                "\uF5B0", true, now.Bool("online")));
     });
 }

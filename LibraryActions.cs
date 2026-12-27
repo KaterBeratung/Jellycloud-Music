@@ -35,7 +35,8 @@ public sealed partial class MainWindow
                     if(!api.HasPodcasts)return;
                     var data=await api.Podcasts(ct);
                     if(server==api)shows=data.Select(s=>new Shelf(s.Name,s.EpisodeCount==1 ? "1 Folge" : s.EpisodeCount+" Folgen",[],Podcast:s)).ToArray();
-                }));
+                }),
+                Read("Musikvideos",async()=>{if(!api.LibraryOnly)await LoadVideos(api,ct);}));
             if(server!=api || closed)return;
             Reindex(); RefreshView(); UpdateHeart();
             if(errors.Count>0)Message(Notice,"Nicht geladen · "+string.Join(", ",errors));
@@ -127,6 +128,11 @@ public sealed partial class MainWindow
             Item("Auf den Server laden","\uE896",()=>Run(()=>Download([entry],entry.Name)));
             Item("Zum Künstler","\uE77B",()=>OpenArtist(t,anchor));
         }
+        if(t.InLibrary && server is {LibraryOnly:false})
+        {
+            if(VideoOf(t)!=null) Item("Musikvideo ansehen","\uE714",()=>ShowVideoOf(t));
+            else Item("Musikvideo suchen","\uE714",()=>Open(VideoSearchView(t.Artist+" "+t.Title)));
+        }
         if(t.InLibrary)
         {
             Item(likes.Contains(t.Id)?"Aus Favoriten entfernen":"Zu Favoriten hinzufügen",likes.Contains(t.Id)?"\uEB52":"\uEB51",()=>ToggleLike(t));
@@ -174,7 +180,7 @@ public sealed partial class MainWindow
             }
         }
         catch(Exception ex){if(api==server)HandleError(ex);}
-        finally {saving.Remove(t.Id);}
+        finally {saving.Remove(t.Id); MarkRows();}
     }
 
     private async void ToggleLike(Track t)
@@ -215,10 +221,6 @@ public sealed partial class MainWindow
         if(q.Length==0){Search.Focus(FocusState.Programmatic);return;}
         OpenOnline(q);
     }
-    private Track? Known(CatalogEntry entry) => entry.By.Length==0 ? null : library.FirstOrDefault(t =>
-        t.Title.Equals(entry.Name,StringComparison.OrdinalIgnoreCase) && t.Artist.Length>0
-        && (entry.By.Contains(t.Artist,StringComparison.OrdinalIgnoreCase) || t.Artist.Contains(entry.By,StringComparison.OrdinalIgnoreCase)));
-
     private async void DownloadEpisode(Track t,bool play)
     {
         if(t.Podcast is not { } ep || server is not { } api || detail?.Podcast is not { } show)return;

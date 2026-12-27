@@ -108,6 +108,7 @@ public sealed partial class MainWindow
         BigTitle.Content=t.Title;
         BigArtist.Content=t.Artist;
         ShowCover(LargeImage,t);ShowCover(Backdrop,t);Backdrop.Opacity=.42;
+        ShowVideo();
         var canRead=server is {HasLyrics:true} && t.InLibrary;
         var canMatch=server!=null && t.Podcast==null;
         ShowLyrics.Visibility=V(canRead);
@@ -120,6 +121,7 @@ public sealed partial class MainWindow
         QueueList.Visibility=V(playerTab==0);
         LyricsList.Visibility=V(playerTab==1);
         ExtraPane.Visibility=V(playerTab>=2);
+        ExtraPane.Margin=default;
         TextStatus.Text="";
         LyricsTools.Visibility=Visibility.Collapsed;
         QueueList.ItemsSource=null;

@@ -40,7 +40,7 @@ public sealed partial class MainWindow
             }
             var data = await kit.Api.Get($"api/finder/artist?artist_id={Downtify.Q(key)}&lang=de", kit.Ct);
             var title = data.Str("name", name);
-            var top = Entries(data.Items("top_songs"));
+            var top = await FindOnServer(Entries(data.Items("top_songs")), kit.Ct);
             var list = await Optional(kit.Api.Get("api/finder/artist/albums?artist_id=" + Downtify.Q(key), kit.Ct), kit.Ct);
             var releases = list.Items();
             var fans = data.Num("fans");
@@ -65,8 +65,8 @@ public sealed partial class MainWindow
                 ("Künstler-Radio", () => ArtistRadio(title)),
                 ("Alles laden", () => DownloadReleases(title, releases.Select(a => a.Str("url")).Where(u => u.Length > 0).ToArray()))
             };
-            if (FindArtist(title) is { } local) extra.Add(("In der Mediathek anzeigen", () => { Enter(local); return Task.CompletedTask; }));
             kit.Add(ActionRow(play, shuffle, watch, kit.Menu(extra.ToArray())));
+            if (FindArtist(title) is { Tracks.Length: > 0 } local) kit.Add(OnServerRow(kit, local));
             Pin(title, () => Play(queue.Shuffle ? -1 : 0), top.Length > 0);
 
             if (top.Length > 0)
@@ -107,10 +107,11 @@ public sealed partial class MainWindow
     {
         const int Step = 60;
         var data = await kit.Api.Get($"api/finder/artist/songs?artist_id={Downtify.Q(id)}&name={Downtify.Q(name)}", kit.Ct);
-        var rows = top.Concat(Entries(data.Items("songs")))
-            .DistinctBy(e => (e.Name.ToUpperInvariant(), e.Album.ToUpperInvariant())).ToArray();
+        var rows = await FindOnServer(top.Concat(Entries(data.Items("songs")))
+            .DistinctBy(e => (e.Name.ToUpperInvariant(), e.Album.ToUpperInvariant())).ToArray(), kit.Ct);
         void Again() => Open(ArtistSongsView(id, name, top));
-        kit.Title("Alle Titel", rows.Length + " Titel  ·  Beliebte zuerst", name.ToUpperInvariant());
+        var have = OnServerCount(rows);
+        kit.Title("Alle Titel", rows.Length + " Titel  ·  " + (have > 0 ? have + " auf deinem Server  ·  " : "") + "Beliebte zuerst", name.ToUpperInvariant());
         var play = RoundPlay();
         play.IsEnabled = rows.Length > 0;
         play.Click += (_, _) => PlayEntries(rows, queue.Shuffle ? -1 : 0, name, Again);
@@ -161,7 +162,7 @@ public sealed partial class MainWindow
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         foreach (var action in HeadActions(item)) actions.Children.Add(action);
         // Wird es eng, rutschen die weiteren Aktionen in die nächste Zeile.
-        var row = new WrapPanel { Spacing = 16 };
+        var row = new WrapPanel { Spacing = 16, Centered = true };
         row.Children.Add(ActionRow(play, shuffle));
         row.Children.Add(actions);
         panel.Children.Add(row);
@@ -257,7 +258,7 @@ public sealed partial class MainWindow
     {
         // Die versteckte Beschriftung braucht die Markierung der laufenden Quelle.
         var content = new StackPanel { Orientation = Orientation.Horizontal };
-        content.Children.Add(new FontIcon { Glyph = "\uE768", FontSize = 20 });
+        content.Children.Add(new FontIcon { Glyph = "\uF5B0", FontSize = 20, Margin = new Thickness(2, 0, 0, 0) });
         content.Children.Add(new TextBlock { Visibility = Visibility.Collapsed });
         var button = new PillButton
         {
@@ -308,8 +309,9 @@ public sealed partial class MainWindow
         var entry = rows[position];
         void Play() => PlayEntries(rows, position, source, reopen);
         var names = Names(entry);
+        var known = Known(entry);
 
-        var grid = new Grid { ColumnSpacing = 12, MinHeight = 56, Padding = new Thickness(6, 4, 6, 4), CornerRadius = new CornerRadius(12) };
+        var grid = new Grid { ColumnSpacing = 12, MinHeight = 56, Padding = new Thickness(8), CornerRadius = new CornerRadius(16) };
         foreach (var width in new[] { 32d, 40, 0, 0, 44, 36, 36 })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
         grid.ColumnDefinitions[2].Width = new GridLength(3, GridUnitType.Star);
@@ -333,7 +335,7 @@ public sealed partial class MainWindow
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
         text.Children.Add(new TextBlock { Text = entry.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(ByLine(names));
+        text.Children.Add(Tagged(ByLine(names), known));
         Place(text, 2);
 
         var album = new LinkButton
@@ -363,12 +365,7 @@ public sealed partial class MainWindow
             Place(button, column);
             return button.Press(1.14f, .9f);
         }
-        if (Known(entry) != null)
-        {
-            var here = new FontIcon { Glyph = "\uE73E", FontSize = 15, Foreground = (Brush)Application.Current.Resources["Accent"] };
-            Label(here, "In deiner Mediathek");
-            Place(here, 5);
-        }
+        if (known != null) Place(ServerMark(), 5);
         else
         {
             var load = Small("\uE896", "Auf den Server laden", 5);

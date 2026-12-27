@@ -34,6 +34,9 @@ public sealed record CatalogEntry(JsonElement Data)
     public string By => Data.TryGetProperty("artists", out var a) && a.ValueKind == JsonValueKind.Array
         ? string.Join(", ", a.EnumerateArray().Select(NameOf)) :
         Data.TryGetProperty("artist", out var one) ? one.ToString() : "";
+    // Die Künstler einzeln, so wie der Katalog sie nennt.
+    public string[] Artists => Data.TryGetProperty("artists", out var a) && a.ValueKind == JsonValueKind.Array
+        ? a.EnumerateArray().Select(NameOf).ToArray() : [By];
     public string Album => Field("album_name") ?? Field("album") ?? "";
     public double Duration => Data.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number ? d.GetDouble() : 0;
     public string? Cover => (Field("cover_url") ?? Field("cover")) is { } url && url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? url : null;

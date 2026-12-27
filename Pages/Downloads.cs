@@ -24,7 +24,7 @@ public sealed partial class MainWindow
         var actions = new List<UIElement>();
         if (kit.Api.Admin || !kit.Api.SignedIn)
             actions.Add(kit.Button(paused ? "Fortsetzen" : "Anhalten", () => Change(() => kit.Api.Post(paused ? "api/queue/resume" : "api/queue/pause", null, kit.Ct), true),
-                paused ? "\uE768" : "\uE769", paused));
+                paused ? "\uF5B0" : "\uF8AE", paused));
         actions.Add(kit.Button("Fertige ausblenden", () => Change(() => kit.Api.Delete("api/queue/completed", kit.Ct)), "\uE73E", enabled: rows.Any(r => r.Str("status") == "done")));
         actions.Add(kit.Button("Liste leeren", async () =>
         {

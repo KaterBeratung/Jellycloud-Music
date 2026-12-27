@@ -9,7 +9,10 @@ namespace JellycloudMusic;
 // Cover-Reihen mit Pfeilen, Abspielknopf beim Darüberfahren und Kontextmenü.
 public sealed partial class MainWindow
 {
-    private const double CardStep = 178;
+    // Eine Kachel hat rundherum gleich viel Luft ums Cover. Ihre Fläche läuft konzentrisch dazu
+    // (Radius außen = Radius des Covers + Abstand).
+    private const double CardCover = 156, CardPadding = 12, CardRadius = 16, CardGap = 4;
+    private const double CardStep = CardCover + 2 * CardPadding + CardGap;
 
     private StackPanel Section(string title, IEnumerable<Shelf> items, string? destination = null, bool all = false)
     {
@@ -26,7 +29,7 @@ public sealed partial class MainWindow
         {
             Content = destination == null ? title : title + "  ›", FontSize = 21,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Background = Ink(0, 0, 0, 0),
-            BorderThickness = new Thickness(0), Padding = new Thickness(3), Tag = destination,
+            BorderThickness = new Thickness(0), Padding = new Thickness(10, 4, 10, 6), Margin = new Thickness(-10, 0, 0, 0), Tag = destination,
             IsHitTestVisible = destination != null, IsTabStop = destination != null
         };
         if (destination != null) heading.Click += Navigate;
@@ -38,7 +41,7 @@ public sealed partial class MainWindow
     // Eine Reihe, die statt eines Rollbalkens Pfeile an den Seiten hat.
     private Grid Arrows(IEnumerable<FrameworkElement> cards)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Background = Ink(0, 0, 0, 0) };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CardGap, Background = Ink(0, 0, 0, 0) };
         foreach (var card in cards) row.Children.Add(card);
         var scroll = new ScrollViewer
         {
@@ -77,7 +80,8 @@ public sealed partial class MainWindow
             e.Handled = true;
         };
 
-        var host = new Grid();
+        // Das Cover sitzt bündig unter der Überschrift, die Fläche beim Überfahren ragt in den Rand.
+        var host = new Grid { Margin = new Thickness(-CardPadding, -8, -CardPadding, 0) };
         host.Children.Add(scroll);
         host.Children.Add(back);
         host.Children.Add(forward);
@@ -103,7 +107,7 @@ public sealed partial class MainWindow
         {
             Content = new FontIcon { Glyph = glyph, FontSize = 16 }, Width = 42, Height = 42, Padding = new Thickness(0),
             CornerRadius = new CornerRadius(21), Background = Ink(32, 32, 38, 235), BorderBrush = Ink(255, 255, 255, 40),
-            HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(2, 61, 2, 0),
+            HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4, CardPadding + CardCover / 2 - 21, 4, 0),
             Visibility = Visibility.Collapsed
         };
         Label(button, label);
@@ -136,46 +140,16 @@ public sealed partial class MainWindow
 
     private StackPanel Card(Shelf item)
     {
-        var card = new StackPanel { Width = 164, Spacing = 3 };
         var picture = new Image { Stretch = Stretch.UniformToFill };
         picture.Unloaded += UnloadCover;
         picture.Loaded += (_, _) => CoverShelf(picture, item);
-        var open = new Button
-        {
-            Padding = new Thickness(4), CornerRadius = new CornerRadius(item.Portrait ? 82 : 22),
-            Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0),
-            Content = new Border { Width = 156, Height = 156, CornerRadius = new CornerRadius(item.Portrait ? 78 : 18), Child = picture }
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, item.ToString());
-        open.Click += (_, _) => Enter(item);
-        card.CornerRadius = new CornerRadius(22);
-        card.Padding = new Thickness(0, 0, 0, 8);
-        Hover.Quiet(open);
-        Hover.Whole(card, () => Enter(item));
-        var art = new Grid();
-        art.Children.Add(open);
-        if (item.Podcast == null && item.Tracks.Length > 0)
-        {
-            var play = new Button
-            {
-                Content = new FontIcon { Glyph = "\uE768", FontSize = 16 }, Width = 42, Height = 42, Padding = new Thickness(0),
-                CornerRadius = new CornerRadius(21), Background = (Brush)Application.Current.Resources["Accent"],
-                Foreground = Ink(21, 17, 39), BorderThickness = new Thickness(0),
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 11, 11), Opacity = 0
-            };
-            Label(play, item.Name + " abspielen");
-            play.Click += (_, _) => PlayShelf(item, false);
-            art.Children.Add(play);
-            Hover.Card(card, open, play);
-        }
-        else Hover.Card(card, open);
         picture.ImageOpened += (_, _) => Motion.FadeIn(picture);
-        card.Children.Add(art);
+        var card = CardShell(new Border { Width = CardCover, Height = CardCover, Child = picture }, item.Portrait, item.ToString(),
+            () => Enter(item), item.Podcast == null && item.Tracks.Length > 0 ? () => PlayShelf(item, false) : null, item.Name);
         var name = new LinkButton
         {
             Content = item.Name, Style = (Style)Application.Current.Resources["Link"], FontSize = 15,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Ink(245, 245, 247), Margin = new Thickness(4, 2, 4, 0),
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Ink(245, 245, 247), Margin = new Thickness(0, 5, 0, 0),
             IsTabStop = false
         };
         name.Click += (_, _) => Enter(item);
@@ -185,19 +159,65 @@ public sealed partial class MainWindow
         return card;
     }
 
+    // Das Gerüst jeder Kachel: das Cover, bei Bedarf mit Play-Knopf darin. Die Zeilen darunter hängt der Aufrufer an.
+    private StackPanel CardShell(Border cover, bool round, string label, Action open, Action? play, string name, bool onServer = false)
+    {
+        cover.CornerRadius = new CornerRadius(round ? CardCover / 2 : CardRadius);
+        var button = new Button
+        {
+            Padding = new Thickness(0), CornerRadius = cover.CornerRadius, Content = cover,
+            Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0)
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
+        button.Click += (_, _) => open();
+        var card = new StackPanel
+        {
+            Width = CardCover + 2 * CardPadding, Spacing = 3, Padding = new Thickness(CardPadding),
+            CornerRadius = new CornerRadius(CardRadius + CardPadding)
+        };
+        Hover.Quiet(button);
+        Hover.Whole(card, open);
+        var art = new Grid();
+        art.Children.Add(button);
+        if (play != null)
+        {
+            var start = new Button
+            {
+                Content = new FontIcon { Glyph = "\uF5B0", FontSize = 16, Margin = new Thickness(2, 0, 0, 0) }, Width = 42, Height = 42, Padding = new Thickness(0),
+                CornerRadius = new CornerRadius(21), Background = (Brush)Application.Current.Resources["Accent"],
+                Foreground = Ink(21, 17, 39), BorderThickness = new Thickness(0), Opacity = 0,
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 8, 8)
+            };
+            Label(start, name + " abspielen");
+            start.Click += (_, _) => play();
+            art.Children.Add(start);
+            Hover.Card(card, button, start, 1.02f);
+        }
+        else Hover.Card(card, button, lift: 1.02f);
+        if (onServer)
+        {
+            var mark = ServerMark(26, onCover: true);
+            mark.HorizontalAlignment = HorizontalAlignment.Right;
+            mark.VerticalAlignment = VerticalAlignment.Top;
+            // Bei runden Bildern sitzt er etwas weiter innen, auf dem Kreis.
+            mark.Margin = new Thickness(0, round ? 10 : 8, round ? 10 : 8, 0);
+            art.Children.Add(mark);
+        }
+        card.Children.Add(art);
+        return card;
+    }
     // Unter Alben steht der Künstler, und der ist anklickbar.
     private FrameworkElement Byline(Shelf item)
     {
         if (!item.Portrait && item.List == null && item.Podcast == null && item.Art is { } art && art.Credit == item.Subtitle)
         {
-            var line = ByLine(Names(art.Credit), library: art.Stream == null);
-            line.Margin = new Thickness(4, 0, 4, 0);
-            return line;
+            return ByLine(Names(art.Credit), library: art.Stream == null);
         }
         return new TextBlock
         {
             Text = item.Subtitle, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis,
-            Foreground = (Brush)Application.Current.Resources["Muted"], Margin = new Thickness(4, 0, 4, 0)
+            Foreground = (Brush)Application.Current.Resources["Muted"]
         };
     }
 
@@ -228,7 +248,7 @@ public sealed partial class MainWindow
             // Auf der Seite selbst stehen Abspielen und Shuffle schon groß daneben.
             if (!here)
             {
-                Item("Abspielen", "\uE768", () => PlayShelf(item, false));
+                Item("Abspielen", "\uF5B0", () => PlayShelf(item, false));
                 Item("Zufallswiedergabe", "\uE8B1", () => PlayShelf(item, true));
             }
             Item("Als Nächstes spielen", "\uE893", () => AddQueue(tracks, true));
@@ -250,7 +270,7 @@ public sealed partial class MainWindow
     private static void ShowTilePlay(object sender, bool over)
     {
         if (sender is not FrameworkElement tile) return;
-        if (tile.FindName("TileCover") is Border cover) Motion.Scale(cover, over ? 1.04f : 1, 240);
+        if (tile.FindName("TileCover") is Border cover) Motion.Scale(cover, over ? 1.02f : 1, 240);
         if (tile.FindName("TilePlayButton") is Button play) Motion.Reveal(play, over);
     }
     private void CoverOpened(object sender, RoutedEventArgs e) => Motion.FadeIn((UIElement)sender);

@@ -77,12 +77,12 @@ public sealed partial class MainWindow
     {
         var title = "Mix · " + name;
         kit.Title(title, "Titel, die zu dieser Playlist passen. Jeden Tag neu.", "FÜR DICH");
-        var rows = await MixRows(kit.Api, name, tracks);
+        var rows = await FindOnServer(await MixRows(kit.Api, name, tracks), kit.Ct);
         if (rows.Length == 0) { kit.Note("Dazu wurde nichts Passendes gefunden. Der Server braucht dafür Internet.", true); return; }
         void Again() => Open(MixView(name, tracks));
         kit.Actions(
-            kit.Button("Abspielen", () => { PlayEntries(rows, 0, title, Again); return Task.CompletedTask; }, "\uE768", true),
-            kit.Button("Zufällig", () => { SetShuffle(true); PlayEntries(rows, -1, title, Again); return Task.CompletedTask; }, "\uE8B1"),
+            kit.Play(() => PlayEntries(rows, 0, title, Again)),
+            kit.Shuffle(() => { SetShuffle(true); PlayEntries(rows, -1, title, Again); }),
             kit.Button("Als Playlist laden", () => Download(rows, title, playlist: title), "\uE896"));
         OnlineSongs(kit, rows, title, Again);
     });

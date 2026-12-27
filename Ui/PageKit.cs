@@ -14,7 +14,7 @@ public sealed partial class MainWindow
     private sealed record View(string Nav, Func<PageKit, Task> Build);
 
     private sealed record Tile(string Title, string Subtitle, string? Image, Func<Task> Open,
-        Func<Task>? Play = null, bool Round = false, string? Badge = null, FrameworkElement? Line = null, Track? Art = null);
+        Func<Task>? Play = null, bool Round = false, bool OnServer = false, FrameworkElement? Line = null, Track? Art = null);
 
     private sealed class PageKit(MainWindow window, StackPanel panel, Downtify api, CancellationToken token)
     {
@@ -60,12 +60,28 @@ public sealed partial class MainWindow
 
         private static WrapPanel Wrap(Thickness margin, params UIElement[] elements)
         {
-            var wrap = new WrapPanel { Margin = margin };
+            var wrap = new WrapPanel { Margin = margin, Centered = true };
             foreach (var element in elements) wrap.Children.Add(element);
             return wrap;
         }
 
         public void Actions(params UIElement[] buttons) => Add(Wrap(default, buttons));
+
+        // Runder Play-Knopf und daneben Zufall, wie auf den Seiten der Künstler.
+        public Button Play(Action play, bool enabled = true)
+        {
+            var button = RoundPlay();
+            button.IsEnabled = enabled;
+            button.Click += (_, _) => play();
+            return button;
+        }
+
+        public Button Shuffle(Action play, bool enabled = true)
+        {
+            var button = BigIcon("\uE8B1", "Zufällig abspielen", play);
+            button.IsEnabled = enabled;
+            return button;
+        }
 
         public Button Button(string label, Func<Task> action, string? glyph = null, bool primary = false, bool enabled = true)
         {
@@ -202,9 +218,10 @@ public sealed partial class MainWindow
                 if (links) { button.MinHeight = 0; text.Children.Add(button); }
                 else middle = button;
                 // Bild, Text und Pfeil leuchten gemeinsam auf; der Rand gleicht den Innenabstand wieder aus.
-                grid.Margin = new Thickness(-8, 3, -6, 3);
-                grid.Padding = new Thickness(8, 5, 8, 5);
-                grid.CornerRadius = new CornerRadius(14);
+                grid.Margin = new Thickness(-8, 1, -8, 1);
+                grid.Padding = new Thickness(8);
+                grid.MinHeight = 62;
+                grid.CornerRadius = new CornerRadius(16);
                 Hover.Quiet(button);
                 Hover.Whole(grid, () => window.Run(open));
             }
@@ -325,52 +342,21 @@ public sealed partial class MainWindow
         // Alle Cover untereinander, ohne Obergrenze.
         public void Wall(IEnumerable<Tile> tiles)
         {
-            var wrap = new WrapPanel { Spacing = 14 };
+            var wrap = new WrapPanel { Spacing = CardGap, Margin = new Thickness(-CardPadding, -8, -CardPadding, 0) };
             foreach (var tile in tiles) wrap.Children.Add(TileCard(tile));
             Add(wrap);
         }
 
         private FrameworkElement TileCard(Tile tile)
         {
-            var card = new StackPanel { Width = 164, Spacing = 3 };
-            var picture = (Border)(tile.Art is { } own ? Cover(own, tile.Title, 156) : Cover(tile.Image, tile.Title, 156, tile.Round));
-            var open = new Button
-            {
-                Padding = new Thickness(4), CornerRadius = new CornerRadius(tile.Round ? 82 : 22),
-                Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), Content = picture
-            };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, tile.Title + ", " + tile.Subtitle);
-            open.Click += (_, _) => window.Run(tile.Open);
-            card.CornerRadius = new CornerRadius(22);
-            card.Padding = new Thickness(0, 0, 0, 8);
-            Hover.Quiet(open);
-            Hover.Whole(card, () => window.Run(tile.Open));
-            var art = new Grid();
-            art.Children.Add(open);
-            if (tile.Play is { } start)
-            {
-                var play = new Button
-                {
-                    Content = new FontIcon { Glyph = "\uE768", FontSize = 16 }, Width = 42, Height = 42, Padding = new Thickness(0),
-                    CornerRadius = new CornerRadius(21), Background = (Brush)Application.Current.Resources["Accent"],
-                    Foreground = Ink(21, 17, 39), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 11, 11), Opacity = 0
-                };
-                Label(play, tile.Title + " abspielen");
-                play.Click += (_, _) => window.Run(start);
-                art.Children.Add(play);
-                Hover.Card(card, open, play);
-            }
-            else Hover.Card(card, open);
-            card.Children.Add(art);
-            card.Children.Add(new TextBlock { Text = tile.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 2, 4, 0) });
-            if (tile.Line is { } line) { line.Margin = new Thickness(4, 0, 4, 0); card.Children.Add(line); }
-            else card.Children.Add(new TextBlock { Text = tile.Subtitle, FontSize = 13, Foreground = Muted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 0, 4, 0) });
-            if (tile.Badge is { Length: > 0 } badge)
-                card.Children.Add(new TextBlock { Text = badge, FontSize = 12, Foreground = (Brush)Application.Current.Resources["Accent"], Margin = new Thickness(4, 0, 4, 0) });
+            var picture = (Border)(tile.Art is { } own ? Cover(own, tile.Title, CardCover) : Cover(tile.Image, tile.Title, CardCover, tile.Round));
+            var card = window.CardShell(picture, tile.Round, tile.Title + ", " + tile.Subtitle + (tile.OnServer ? ", auf deinem Server" : ""),
+                () => window.Run(tile.Open), tile.Play is { } start ? () => window.Run(start) : null, tile.Title, tile.OnServer);
+            card.Children.Add(new TextBlock { Text = tile.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0) });
+            if (tile.Line is { } line) card.Children.Add(line);
+            else card.Children.Add(new TextBlock { Text = tile.Subtitle, FontSize = 13, Foreground = Muted, TextTrimming = TextTrimming.CharacterEllipsis });
             return card;
         }
-
         // Neu bauen, ohne zu springen. Etwa nach einer Änderung.
         public Task Reload() => window.BuildView(true);
 

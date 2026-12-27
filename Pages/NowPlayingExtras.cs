@@ -24,7 +24,7 @@ public sealed partial class MainWindow
         {
             var artist = track.Artist.Split(',', ';')[0].Trim();
             var data = await Optional(api.Get($"api/similar/tracks?artist={Downtify.Q(artist)}&track={Downtify.Q(track.Title)}&limit=25", lifetime.Token), lifetime.Token);
-            tracks = Entries(data.Items("tracks")).Select(StreamTrack).Where(t => t.Id != track.Id).ToArray();
+            tracks = (await FindOnServer(Entries(data.Items("tracks")), lifetime.Token)).Select(StreamTrack).Where(t => t.Id != track.Id).ToArray();
         }
         if (tracks.Length == 0)
         {
@@ -39,7 +39,9 @@ public sealed partial class MainWindow
 
     private async void ShowSimilarPane(Track track)
     {
-        var panel = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 14, 24) };
+        // Die Fläche der Empfehlungen ragt wie überall in den Rand, damit ihre Cover bündig unter den Überschriften stehen.
+        var panel = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 14, 24), Padding = new Thickness(8, 0, 0, 0) };
+        ExtraPane.Margin = new Thickness(-8, 0, 0, 0);
         ExtraPane.Content = panel;
         panel.Children.Add(Caption("Mixe und Radio"));
         var mixes = new WrapPanel { Spacing = 12 };
@@ -84,7 +86,7 @@ public sealed partial class MainWindow
 
     private Grid SuggestionRow(Track[] tracks, Track track)
     {
-        var grid = new Grid { ColumnSpacing = 12, Height = 58, Padding = new Thickness(6, 0, 4, 0), CornerRadius = new CornerRadius(16) };
+        var grid = new Grid { ColumnSpacing = 12, Height = 64, Padding = new Thickness(8, 0, 8, 0), Margin = new Thickness(-8, 0, -8, 0), CornerRadius = new CornerRadius(18) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -107,7 +109,7 @@ public sealed partial class MainWindow
         Hover.Quiet(open);
         Hover.Whole(grid, Play);
         text.Children.Add(open);
-        text.Children.Add(ByLine(Names(track), library: track.Stream == null));
+        text.Children.Add(Tagged(ByLine(Names(track), library: track.Stream == null), track));
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
@@ -147,12 +149,12 @@ public sealed partial class MainWindow
             if (id.Length > 0)
             {
                 var data = await api.Get($"api/finder/artist?artist_id={Downtify.Q(id)}&lang=de", lifetime.Token);
-                pool.AddRange(Entries(data.Items("top_songs")).Select(StreamTrack));
+                pool.AddRange((await FindOnServer(Entries(data.Items("top_songs")), lifetime.Token)).Select(StreamTrack));
                 // Ein paar Titel verwandter Künstler dazu.
                 foreach (var other in data.Items("related").Take(3))
                 {
                     var more = await Optional(api.Get($"api/finder/artist?artist_id={Downtify.Q(other.Str("artist_id"))}&lang=de", lifetime.Token), lifetime.Token);
-                    pool.AddRange(Entries(more.Items("top_songs").Take(4)).Select(StreamTrack));
+                    pool.AddRange((await FindOnServer(Entries(more.Items("top_songs").Take(4)), lifetime.Token)).Select(StreamTrack));
                 }
             }
         }

@@ -142,7 +142,7 @@ public sealed partial class MainWindow
                     await kit.Reload();
                 }));
             kit.Row(list, episode.Title, info, null, null,
-                loaded ? kit.Icon("\uE768", "Abspielen", () =>
+                loaded ? kit.Icon("\uF5B0", "Abspielen", () =>
                 {
                     var track = Music.EpisodeTrack(record, episode);
                     queue.Set([track], track, keepOrder: true);

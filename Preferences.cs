@@ -23,6 +23,7 @@ public sealed partial class MainWindow
 
     private void InitPreferences()
     {
+        ApplyQuality();
         Volume.Value = settings.Volume;
         repeatMode = settings.Repeat;
         queue.SetShuffle(settings.Shuffle);

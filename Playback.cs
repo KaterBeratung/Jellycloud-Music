@@ -17,9 +17,12 @@ public sealed partial class MainWindow
     private CancellationTokenSource? loading;
     private MediaSource? media;
     private IRandomAccessStream? audioBuffer;
-    private RadioRelay? radio;
+    private MediaRelay? radio;
     private bool updating;
     private double seekAfterOpen;
+
+    private const string NoSpeaker = "Kein Audioausgabegerät gefunden. Verbinde Lautsprecher oder Kopfhörer und starte die Wiedergabe erneut.";
+    private static bool HasSpeaker => !string.IsNullOrEmpty(Windows.Media.Devices.MediaDevice.GetDefaultAudioRenderId(Windows.Media.Devices.AudioDeviceRole.Default));
 
     private void InitPlayer()
     {
@@ -56,9 +59,8 @@ public sealed partial class MainWindow
         {
             if (closed || media == null) return;
             StopSource();
-            var id = Windows.Media.Devices.MediaDevice.GetDefaultAudioRenderId(Windows.Media.Devices.AudioDeviceRole.Default);
-            Message(Notice, string.IsNullOrEmpty(id)
-                ? "Kein Audioausgabegerät gefunden. Verbinde Lautsprecher oder Kopfhörer und starte den Titel erneut."
+            Message(Notice, !HasSpeaker
+                ? NoSpeaker
                 : $"Wiedergabe fehlgeschlagen ({error.ExtendedErrorCode?.HResult:X8}). Prüfe Verbindung, Datei und Audiocodec.");
             UpdatePlayer();
         });
@@ -108,6 +110,8 @@ public sealed partial class MainWindow
         media = null;
         audioBuffer?.Dispose();
         audioBuffer = null;
+        clip?.Dispose();
+        clip = null;
         radio?.Dispose();
         radio = null;
     }
@@ -129,6 +133,7 @@ public sealed partial class MainWindow
         playSource = null;
         SongTitle.Content = "Keine Wiedergabe";
         NowArtist.Content = "";
+        ShowQuality(null);
         ShowCover(Artwork, null);
         UpdatePlayer();
     }
@@ -136,6 +141,8 @@ public sealed partial class MainWindow
     private void ShutdownPlayer()
     {
         StopSource();
+        VideoFrame.SetMediaPlayer(null);
+        FullFrame.SetMediaPlayer(null);
         player.Dispose();
     }
 
@@ -170,6 +177,7 @@ public sealed partial class MainWindow
     {
         SongTitle.Content = track.Title;
         NowArtist.Content = track.Artist;
+        ShowQuality(track);
         ShowCover(Artwork, track);
         Motion.Enter(NowText, 10);
     }
@@ -186,6 +194,8 @@ public sealed partial class MainWindow
 
     private async void StartTrack(Track track)
     {
+        // Auch wenn die Warteschlange älter ist als der Download: erst in der Mediathek nachsehen.
+        if (track.Stream is { } wanted && Known(wanted) is { } here) track = queue.Replace(track, here);
         StopSource();
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         loading = request;
@@ -199,11 +209,32 @@ public sealed partial class MainWindow
         UpdatePlayer();
         try
         {
+            if (track.Stream is { } unknown)
+            {
+                await FindOnServer([unknown], ct);
+                ct.ThrowIfCancellationRequested();
+                if (Known(unknown) is { } owned)
+                {
+                    track = queue.Replace(track, owned);
+                    ShowCurrent(track);
+                    MarkRows();
+                    if (page == "Player") DisplayPlayer();
+                    UpdatePlayer();
+                }
+            }
             if (track.Id == "radio:live")
             {
                 if (server is not { } station) return;
                 radio = station.OpenRadio();
                 media = MediaSource.CreateFromUri(radio.Address);
+            }
+            else if ((videoMode && page == "Player" ? VideoOf(track) : track.Video) is { } show && server is { } host)
+            {
+                // Ohne Tongerät kann der Video-Player von Windows die App einfrieren, statt einen Fehler zu melden.
+                if (!HasSpeaker) { Message(Notice, NoSpeaker); ShowVideo(); return; }
+                if (show.File == null) Message(Notice, "Video wird vom Server vorbereitet · " + track.Title);
+                clip = host.OpenMedia(show.Path);
+                media = MediaSource.CreateFromUri(clip.Address);
             }
             else if ((track.LocalPath ?? offline?.Find(track)) is { } path)
             {
@@ -235,6 +266,7 @@ public sealed partial class MainWindow
                 media = MediaSource.CreateFromStream(audioBuffer, audio.Type);
             }
             else return;
+            ShowVideo();
             var item = new MediaPlaybackItem(media);
             var info = item.GetDisplayProperties();
             info.Type = Windows.Media.MediaPlaybackType.Music;
@@ -251,6 +283,7 @@ public sealed partial class MainWindow
         {
             if (ct.IsCancellationRequested) return;
             StopSource();
+            ShowVideo();
             HandleError(ex);
         }
         finally
@@ -298,6 +331,7 @@ public sealed partial class MainWindow
     {
         var session = player.PlaybackSession;
         var duration = media == null || radio != null ? 0 : session.NaturalDuration.TotalSeconds;
+        if (clip != null && media != null && duration > 0 && Notice.Text.StartsWith("Video wird vom Server", StringComparison.Ordinal)) Message(Notice);
         var position = media == null ? 0 : session.Position.TotalSeconds;
         Observe(position,duration);
         if (queue.Current?.Id != heartId) UpdateHeart();
@@ -312,7 +346,8 @@ public sealed partial class MainWindow
         Total.Text = Track.Clock(duration);
         var shown = PlayIcon.Glyph;
         PlayIcon.Glyph = loading != null ? "\uE71A" : media != null &&
-            session.PlaybackState == MediaPlaybackState.Playing ? "\uE769" : "\uE768";
+            session.PlaybackState == MediaPlaybackState.Playing ? "\uF8AE" : "\uF5B0";
+        PlayIcon.Margin = new Thickness(PlayIcon.Glyph == "\uF5B0" ? 2 : 0, 0, 0, 0);
         if (shown != PlayIcon.Glyph) Motion.Pop(PlayIcon);
         TrackState();
         ShowTaskbar();

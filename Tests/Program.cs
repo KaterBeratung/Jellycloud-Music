@@ -44,11 +44,29 @@ Check(handler.Radio == "1", "Radio-Änderung mit eigenem Kopf");
 var refused = await api.Get("api/forbidden", default).ContinueWith(t => t.Exception?.InnerException as ApiException);
 Check(refused is { Status: HttpStatusCode.Forbidden, Message: "Das darf nur ein Administrator." }, "Fehlende Rechte verständlich melden");
 
-using (var relay = new RadioRelay(_ => Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent([4, 5, 6]) { Headers = { ContentType = new("audio/mpeg") } } })))
+using (var relay = new MediaRelay((_, _) => Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent([4, 5, 6]) { Headers = { ContentType = new("audio/mpeg") } } })))
 using (var listener = new HttpClient())
 {
     Check(relay.Address.Host == "127.0.0.1" && (await listener.GetByteArrayAsync(relay.Address)).SequenceEqual(new byte[] { 4, 5, 6 }), "Radio-Weiterleitung liefert den Strom");
     Check((await listener.GetAsync(new Uri(relay.Address, "/falsch"))).StatusCode == HttpStatusCode.NotFound, "Radio-Weiterleitung nur mit der zufälligen Adresse");
+}
+
+string? wanted = null;
+using (var relay = new MediaRelay((range, _) =>
+{
+    wanted = range;
+    var part = new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = new ByteArrayContent([5, 6]) };
+    part.Content.Headers.ContentType = new("video/mp4");
+    part.Content.Headers.ContentRange = new(1, 2, 3);
+    return Task.FromResult(part);
+}))
+using (var listener = new HttpClient())
+{
+    var ask = new HttpRequestMessage(HttpMethod.Get, relay.Address);
+    ask.Headers.Range = new(1, 2);
+    using var answer = await listener.SendAsync(ask);
+    Check(wanted == "bytes=1-2" && answer.StatusCode == HttpStatusCode.PartialContent && answer.Content.Headers.ContentRange?.Length == 3
+        && (await answer.Content.ReadAsByteArrayAsync()).SequenceEqual(new byte[] { 5, 6 }), "Weiterleitung reicht Ausschnitte zum Spulen durch");
 }
 
 var alive = new Mock();
@@ -126,11 +144,33 @@ Check(Due("paused",101,32) && !Due("paused",101,40) && Due("paused",101,62),"Pau
 Check(!Due("paused",101,1900),"Nach 30 Minuten Pause verstummen");
 Check(Due("stopped",0,1901) && !Due("stopped",0,1990) && pace.Idle,"Gestoppt nur einmal melden");
 Check(Read("""{"status":"done","progress":100}""") is {Type:"download",Action:"done"} && Read("""{"type":"library_changed"}""")!.Type=="library_changed" && Read("kein json")==null && Read("[1]")==null,"Servermeldungen lesen");
+var quality=new Track("q","A","B","C",1,Codec:"flac"){Bitrate=1011000};
+Check(quality.Quality=="FLAC · 1011 kbit/s" && !new Track("s","A","B","C",1,Codec:"Stream"){Stream=new(default(JsonElement))}.HasQuality && (quality with {Bitrate=null}).Quality=="FLAC","Format und Bitrate anzeigen");
+Track.ShowFormat=false; var onlyRate=quality.Quality; Track.ShowFormat=true; Track.ShowBitrate=false; var onlyFormat=quality.Quality; Track.ShowBitrate=true;
+Check(onlyRate=="1011 kbit/s" && onlyFormat=="FLAC","Format und Bitrate einzeln abschaltbar");
+Check((quality with {ReleaseDate="2025-03-14"}).Released=="14.03.2025" && (quality with {ReleaseDate="2025"}).Year=="2025" && (quality with {ReleaseDate=""}).Released=="" && quality.Released=="","Erscheinungsdatum lesen");
+using(var deezer=System.Text.Json.JsonDocument.Parse("""{"data":[{"title":"Mix","nb_tracks":3,"link":"https://www.deezer.com/playlist/7","picture_big":"b","user":{"name":"Wer"}},{"title":"Leer","nb_tracks":0,"link":"https://www.deezer.com/playlist/8"},{"title":"Fremd","nb_tracks":2,"link":"https://example.org/9"}]}"""))
+{
+    var lists=DeezerSearch.Parse(deezer.RootElement);
+    Check(lists is [{Name:"Mix",Owner:"Wer",Tracks:3,Cover:"b"}] && DeezerSearch.Parse(default).Length==0,"Playlist-Suche bei Deezer lesen");
+}
 
 CatalogEntry Entry(string json)=>new(JsonDocument.Parse(json).RootElement.Clone());
 var song=Entry("""{"name":"Lied","artists":["Wer"],"song_id":"abcdefghijk","duration":200,"album_name":"Platte","cover_url":"https://bild.invalid/c.jpg"}""");
 Check(Downtify.VideoIdOf(song)=="abcdefghijk" && Downtify.VideoIdOf(Entry("""{"name":"x","song_id":"4uLU6hMCjMI75M1A2tKUQC"}"""))==null,"Videokennung erkennen");
 Check(song.ToTrack() is {InLibrary:false,Album:"Platte",Duration:200,CoverUrl:"https://bild.invalid/c.jpg"} && Entry("""{"name":"x","cover_url":"file:///c:/x"}""").Cover==null,"Katalogtitel als Wiedergabetitel");
+var owned=new SongIndex([
+    new Track("1","Lied (Remastered 2011)","Wer, Gast","Best of",200) {Bitrate=128000},
+    new Track("2","Lied","Wer","Platte",200) {Bitrate=96000},
+    new Track("3","Lied - Live","Wer","Konzert",200),
+    new Track("4","Café","Other & Friends","X",100)
+]);
+Check(owned.Find("Lied",["Wer"],"Platte")?.Id=="2" && owned.Find("Lied (feat. Jemand)",["Wer"],"Single")?.Id=="1","Gleicher Titel von anderem Album erkannt");
+Check(owned.Find("Cafe",["other"])?.Id=="4" && owned.Find("Lied",["Niemand"])==null && owned.Find("Lied (Acoustic)",["Wer"])==null && owned.Find("Lied",[""])==null,"Fremde Fassungen nicht verwechseln");
+using(var clips=JsonDocument.Parse("""{"videos":[{"file":"a.mp3","url":"/api/music-video/file?file=a.mp3","poster":"/api/music-video/poster?file=a.mp3","duration":12,"song":{"title":"Lied","artist":"Wer"}},{"file":"b.mp3","url":"https://fremd.invalid/x","song":{}}]}"""))
+    Check(MusicVideo.Saved(clips.RootElement) is [{Title:"Lied",Artist:"Wer",Path:"api/music-video/file?file=a.mp3",Poster:"api/music-video/poster?file=a.mp3",File:"a.mp3"}],"Gespeicherte Musikvideos lesen");
+using(var hits=JsonDocument.Parse("""[{"video_id":"abcdefghijk","title":"Lied (Video)","song_title":"Lied","artists":["Kanal"],"song_artists":["Wer"],"duration_seconds":90,"thumbnail_url":"https://i.invalid/a.jpg","library":{"file":"a.mp3","saved":true}},{"video_id":"../x","title":"y"}]"""))
+    Check(VideoHit.Parse(hits.RootElement) is [{SongTitle:"Lied",Artist:"Wer",Saved:true,File:"a.mp3",PreviewPath:"api/music-video/preview?video_id=abcdefghijk&duration=90"}],"Treffer der Videosuche lesen");
 var net=new Mock();
 using(var live=new Downtify(host,net))
 {

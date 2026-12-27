@@ -50,6 +50,22 @@
    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#CBC2FF"/>
    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#CBC2FF"/>
    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="#CBC2FF"/>
+   <!-- Kleines Schild für Format und Bitrate. -->
+   <Style x:Key="QualityChip" TargetType="Border">
+    <Setter Property="Background" Value="#17FFFFFF"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Height" Value="16"/>
+    <Setter Property="Padding" Value="6,0"/>
+    <Setter Property="Margin" Value="0,0,6,0"/>
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+   </Style>
+   <Style x:Key="QualityText" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="10"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="#C9C7D1"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+   </Style>
    <Style x:Key="Nav" TargetType="Button">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="CornerRadius" Value="10"/>

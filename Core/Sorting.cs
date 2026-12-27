@@ -1,6 +1,6 @@
 namespace JellycloudMusic.Core;
 
-public enum SortKey { Default, Title, Artist, Album, Duration, Added, Count }
+public enum SortKey { Default, Title, Artist, Album, Duration, Added, Count, Released }
 public sealed record SortChoice(SortKey Key = SortKey.Default, bool Reverse = false);
 
 public static class Sorting
@@ -17,6 +17,7 @@ public static class Sorting
             SortKey.Album => source.OrderBy(t => t.Album, Text).ThenBy(t => t.TrackNumber),
             SortKey.Duration => source.OrderBy(t => t.Duration),
             SortKey.Added => source.OrderByDescending(t => t.Added ?? 0),
+            SortKey.Released => source.OrderByDescending(t => t.ReleaseDate ?? "", StringComparer.Ordinal),
             _ => source
         };
         return (choice.Reverse ? result.Reverse() : result).ToArray();

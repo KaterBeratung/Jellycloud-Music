@@ -20,12 +20,26 @@ public sealed record Track(string Id, string Title, string Artist, string Album,
     // Gesetzt bei Titeln aus dem Katalog, die nur gestreamt werden.
     [System.Text.Json.Serialization.JsonIgnore] public CatalogEntry? Stream { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public string? CoverUrl { get; init; }
-    [System.Text.Json.Serialization.JsonIgnore] public bool InLibrary => Podcast == null && Stream == null;
+    // Gesetzt bei Titeln, die nur als Musikvideo laufen, etwa der Vorschau eines Suchtreffers.
+    [System.Text.Json.Serialization.JsonIgnore] public MusicVideo? Video { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public bool InLibrary => Podcast == null && Stream == null && Video == null;
     public string Credit => string.IsNullOrWhiteSpace(AlbumArtist) ? Artist : AlbumArtist;
     public string Key => string.IsNullOrWhiteSpace(AlbumId) ? Credit + "\n" + Album : AlbumId;
     public override string ToString() => string.IsNullOrEmpty(Artist) ? Title : $"{Title} – {Artist}";
     public string Time => Clock(Duration);
     public string Format => Codec?.ToUpperInvariant() ?? "";
+    // Was das Schild am Titel zeigt, stellt man unter „Anzeige“ ein.
+    public static bool ShowFormat { get; set; } = true;
+    public static bool ShowBitrate { get; set; } = true;
+    // Format und Bitrate der Datei, etwa „MP3 · 320 kbit/s“; leer bei allem, was nicht in der Mediathek liegt.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Quality => !InLibrary ? "" : string.Join(" · ", new[] { ShowFormat ? Format : "", ShowBitrate && Bitrate is > 0 ? $"{Bitrate.Value / 1000:0} kbit/s" : "" }.Where(x => x.Length > 0));
+    [System.Text.Json.Serialization.JsonIgnore] public bool HasQuality => Quality.Length > 0;
+    // Erscheinungsdatum so genau, wie der Server es kennt: Tag, Monat oder nur das Jahr.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Released => ReleaseDate?.Split('T')[0].Split('-') is { Length: > 0 } part && part[0].Length == 4
+        ? part.Length == 3 ? $"{part[2]}.{part[1]}.{part[0]}" : part.Length == 2 ? $"{part[1]}.{part[0]}" : part[0] : "";
+    [System.Text.Json.Serialization.JsonIgnore] public string Year => Released.Length >= 4 ? Released[^4..] : "";
     public static string Clock(double seconds) => TimeSpan.FromSeconds(Math.Max(0, seconds))
         .ToString(seconds >= 3600 ? @"h\:mm\:ss" : @"m\:ss");
 }

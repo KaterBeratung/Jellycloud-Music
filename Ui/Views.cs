@@ -9,6 +9,7 @@ namespace JellycloudMusic;
 public sealed partial class MainWindow
 {
     private View? current;
+    private double? returnTo;
     private CancellationTokenSource building = new();
 
     private void Open(View view) => Go("View", remember: true, view: view);
@@ -38,19 +39,34 @@ public sealed partial class MainWindow
         var panel = new StackPanel { Spacing = 14, Margin = new Thickness(30, 10, 30, 90) };
         var offset = ViewPane.VerticalOffset;
         var kit = new PageKit(this, panel, api, ct);
-        // Beim ersten Aufbau treten die Abschnitte nacheinander auf, beim Auffrischen bleibt alles ruhig.
-        if (!keep && Motion.On)
-            panel.ChildrenTransitions = [new Microsoft.UI.Xaml.Media.Animation.EntranceThemeTransition { FromVerticalOffset = 20, IsStaggeringEnabled = true }];
-        if (!keep)
+        var back = keep ? null : returnTo;
+        returnTo = null;
+        // Nur beim ersten Öffnen gleitet der Inhalt herein, beim Zurückgehen und Auffrischen bleibt alles ruhig.
+        if (!keep && back == null && Motion.On)
+            panel.ChildrenTransitions = [new Microsoft.UI.Xaml.Media.Animation.EntranceThemeTransition { FromVerticalOffset = 16, IsStaggeringEnabled = false }];
+        var attached = keep;
+        void Attach()
         {
-            // Der Ring liegt mittig über der Seite, die sich darunter schon füllen kann.
-            Loading(true);
-            ct.Register(() => Loading(false));
+            if (attached || ct.IsCancellationRequested) return;
+            attached = true;
             ViewPane.Content = panel;
+            ViewPane.ChangeView(null, 0, null, true);
         }
         try
         {
-            await view.Build(kit);
+            var work = view.Build(kit);
+            if (!keep)
+            {
+                // Schnelle Seiten erscheinen gleich fertig. Erst wenn es dauert, kommt der Ladering.
+                await Task.WhenAny(work, Task.Delay(180));
+                if (!work.IsCompleted && !ct.IsCancellationRequested)
+                {
+                    Attach();
+                    Loading(true);
+                    ct.Register(() => Loading(false));
+                }
+            }
+            await work;
         }
         catch (Exception ex)
         {
@@ -62,8 +78,13 @@ public sealed partial class MainWindow
         }
         if (ct.IsCancellationRequested) return;
         Loading(false);
-        if (!keep) return;
-        ViewPane.Content = panel;
+        if (keep) ViewPane.Content = panel;
+        else
+        {
+            Attach();
+            if (back == null) return;
+            offset = back.Value;
+        }
         ViewPane.UpdateLayout();
         ViewPane.ChangeView(null, offset, null, true);
     }

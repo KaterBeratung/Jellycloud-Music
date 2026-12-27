@@ -57,11 +57,11 @@ public sealed partial class MainWindow
         {
             var stack = (StackPanel)b.Content;
             stack.Children[1].Visibility = V(!compact);
-            b.Height=compact||low?32:39;
+            b.Height=compact||low?30:39;
             b.Padding = new Thickness(compact ? 13 : 14,0,compact ? 13 : 14,0);
         }
         NavShell.Width=compact ? 68 : 236;
-        Tabs.Margin=new Thickness(0,0,compact ? 10 : 12,0);
+        Tabs.Margin=new Thickness(0,0,compact ? 6 : 8,0);
         Tabs.Spacing=compact ? 0 : low ? 1 : 2;
         SideRule.Margin=low ? new Thickness(12,4,12,4) : new Thickness(12,14,12,10);
         LibraryLabel.Margin=new Thickness(14,low ? 8 : 19,0,low ? 3 : 6);
@@ -80,12 +80,9 @@ public sealed partial class MainWindow
         }
         ShowSimilar.Content=bodyWidth<520 ? "Ähnlich" : "Ähnliche Songs";
         SortLabel.Visibility=V(bodyWidth>760);
-        PlayAllLabel.Visibility=V(bodyWidth>560);
         HeroArt.Width = HeroArt.Height = Math.Clamp(bodyWidth*.26,110,230);
         HeroArt.Visibility = V(bodyWidth >= 545);
-        LargeArt.Visibility = V(bodyWidth >= 720);
-        Grid.SetColumn(DetailPanel,bodyWidth >= 720 ? 1 : 0);
-        Grid.SetColumnSpan(DetailPanel,bodyWidth >= 720 ? 1 : 2);
+        ShowVideo();
         FeatureTitle.FontSize = bodyWidth<680 ? 32 : 46;
         SizeArt();
     }
@@ -115,7 +112,7 @@ public sealed partial class MainWindow
 
     private void SizeArt()
     {
-        BigFrame.Width = BigFrame.Height = Math.Clamp(Math.Min(Stage.ActualWidth*.45-60,Stage.ActualHeight-115),60,560);
+        BigFrame.Width = BigFrame.Height = Math.Clamp(Math.Min(Stage.ActualWidth*.45-60,Stage.ActualHeight-138),60,560);
     }
 
     private void ResetBrowser()
@@ -169,23 +166,31 @@ public sealed partial class MainWindow
         scroller.ChangeView(null,offset,null,true);
     });
 
-    private void Go(string next, Shelf? item=null, bool remember=false, string query="", View? view=null)
+    private void Go(string next, Shelf? item=null, bool remember=false, string query="", View? view=null, double? back=null)
     {
         if (remember && (page!=next || detail!=item || current!=view)) trail.Push((page,detail,Search.Text,CurrentScroller()?.VerticalOffset ?? 0,current));
         else if (next=="Home") trail.Clear();
         this.view.Cancel(); this.view.Dispose(); this.view=new CancellationTokenSource();
         switching=true;
         page=next; detail=item; current=view; detailSort=new(); headerKey="";
+        // Video läuft nur, solange man im großen Player gewählt hat.
+        if (next != "Player") { videoMode=false; SetFullScreen(false); }
         Search.Text=query;
         switching=false;
         Message(Notice);
         Unpin();
         Render();
+        returnTo=back;
         if (page=="View") _ = BuildView(false);
-        else ViewPane.Content=null;
-        ScrollTo(0);
-        // Die neue Seite gleitet herein, der große Player kommt von unten.
-        foreach(var pane in new FrameworkElement[]{HomePane,Browse,ViewPane,SettingsPane,Expanded})
+        else
+        {
+            ViewPane.Content=null;
+            ScrollTo(back ?? 0);
+        }
+        if(back!=null) return;
+        // Die neue Seite gleitet herein, der große Player kommt von unten. Seiten aus dem Baukasten
+        // blenden ihren Inhalt selbst ein; beides zugleich würde flackern.
+        foreach(var pane in new FrameworkElement[]{HomePane,Browse,SettingsPane,Expanded})
             if(pane.Visibility==Visibility.Visible) Motion.Enter(pane, pane==Expanded ? 56 : 16, pane==Expanded ? 340 : 260);
     }
 
@@ -205,7 +210,7 @@ public sealed partial class MainWindow
         View? section = tag switch
         {
             "Discover"=>DiscoverView(), "Downloads"=>DownloadsView(), "Watches"=>WatchesView(),
-            "Stats"=>StatsView(), "Manage"=>ManageView(), _=>null
+            "Stats"=>StatsView(), "Manage"=>ManageView(), "Videos"=>VideosView(), _=>null
         };
         if (section != null) Go("View",view:section);
         else Go(tag);
@@ -213,7 +218,7 @@ public sealed partial class MainWindow
 
     private void Back(object sender, RoutedEventArgs e)
     {
-        if (trail.TryPop(out var previous)) { Go(previous.Page,previous.Shelf,false,previous.Query,previous.View); ScrollTo(previous.Offset); }
+        if (trail.TryPop(out var previous)) Go(previous.Page,previous.Shelf,false,previous.Query,previous.View,previous.Offset);
         else Go("Home");
     }
 
@@ -226,7 +231,8 @@ public sealed partial class MainWindow
         var focused=FocusManager.GetFocusedElement(Root.XamlRoot);
         var typing=focused is TextBox or PasswordBox or ComboBox or ComboBoxItem;
         var control=Held(VirtualKey.Control);
-        if (e.Key==VirtualKey.Escape && page!="Home") Back(sender,e);
+        if (e.Key==VirtualKey.Escape && FullVideo.Visibility==Visibility.Visible) SetFullScreen(false);
+        else if (e.Key==VirtualKey.Escape && page!="Home") Back(sender,e);
         else if (e.Key==VirtualKey.Left && Held(VirtualKey.Menu)) Back(sender,e);
         else if (e.Key==VirtualKey.F && control) OpenSearch(sender,e);
         else if ((int)e.Key==188 && control) OpenSettings(sender,e); // Strg+Komma
@@ -282,7 +288,13 @@ public sealed partial class MainWindow
         CatalogButton.Visibility=V(server is { LibraryOnly:false });
         NewList.Visibility=V(page=="Lists" && (server?.CanEdit ?? true));
         DetailMenu.Visibility=V(page=="Podcasts" && server!=null || page=="Lists" && server!=null);
-        PlayAll.Visibility=ShuffleAll.Visibility=V(!tile);
+        PlayRow.Visibility=V(!tile);
+        // Bei Titellisten steht die Sortierung neben den Play-Knöpfen, bei Kacheln neben der Überschrift.
+        foreach(var part in new FrameworkElement[]{Order,NewList,DetailMenu})
+        {
+            Grid.SetRow(part,tile ? 0 : 1);
+            part.Margin=new Thickness(0,tile ? 0 : 14,0,0);
+        }
         Headline.Text=page switch {
             "Recent"=>"Zuletzt gehört","Albums"=>"Alben","Artists"=>"Künstler","Lists"=>"Playlists","Likes"=>"Favoriten",
             "Search"=>"Suche","Offline"=>"Offline verfügbar","Podcasts"=>"Podcasts",
@@ -297,7 +309,7 @@ public sealed partial class MainWindow
             visible=library;
             return;
         }
-        if(page=="Settings") { ShowCover(Backdrop,null); ShowSettings(); return; }
+        if(page=="Settings") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; ShowSettings(); return; }
         if(page=="View") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; return; }
         ShowCover(Backdrop,detail?.Art ?? library.FirstOrDefault());
         Backdrop.Opacity=page=="Detail"?.36:.16;
@@ -328,8 +340,11 @@ public sealed partial class MainWindow
         "Lists"=>[(SortKey.Default,"Standard"),(SortKey.Title,"Name"),(SortKey.Count,"Anzahl Titel")],
         "Podcasts"=>[(SortKey.Default,"Standard"),(SortKey.Title,"Name")],
         "Detail" when detail is {List:null,Podcast:null,Portrait:false}=>[(SortKey.Default,"Albumreihenfolge"),(SortKey.Title,"Titel"),(SortKey.Duration,"Dauer")],
-        _=>[(SortKey.Default,page=="Recent"?"Zuletzt gehört":"Standard"),(SortKey.Title,"Titel"),(SortKey.Artist,"Künstler"),
-            (SortKey.Album,"Album"),(SortKey.Duration,"Dauer"),(SortKey.Added,"Zuletzt hinzugefügt")]
+        // Ohne eigene Reihenfolge ordnet die Mediathek nach Künstler, Album und Titelnummer.
+        "Recent" or "Likes" or "Detail"=>[(SortKey.Default,page=="Recent"?"Zuletzt gehört":page=="Likes"?"Favoriten-Reihenfolge":detail?.List!=null?"Playlist-Reihenfolge":"Standard"),
+            (SortKey.Title,"Titel"),(SortKey.Artist,"Künstler"),(SortKey.Album,"Album"),(SortKey.Added,"Zuletzt hinzugefügt"),(SortKey.Released,"Erscheinungsdatum"),(SortKey.Duration,"Dauer")],
+        _=>[(SortKey.Default,"Künstler"),(SortKey.Title,"Titel"),(SortKey.Album,"Album"),(SortKey.Added,"Zuletzt hinzugefügt"),
+            (SortKey.Released,"Erscheinungsdatum"),(SortKey.Duration,"Dauer")]
     };
 
     private void ShowSortLabel()
@@ -380,7 +395,9 @@ public sealed partial class MainWindow
             "Offline"=>library.Where(t=>offline?.Find(t)!=null).ToArray(),
             _=>library
         };
-        visible=Sorting.Tracks(PlayQueue.Filter(pool,Search.Text),CurrentSort);
+        var order=CurrentSort;
+        if(order.Key==SortKey.Default && page is not ("Recent" or "Likes" or "Detail")) order=order with {Key=SortKey.Artist};
+        visible=Sorting.Tracks(PlayQueue.Filter(pool,Search.Text),order);
         Songs.Visibility=Visibility.Visible;
         BuildHeader();
         Songs.ItemsSource=visible;
@@ -427,7 +444,7 @@ public sealed partial class MainWindow
         Songs.Header=panel;
     }
 
-    private static FrameworkElement Inset(FrameworkElement row) { row.Margin=new Thickness(8,0,8,0); return row; }
+    private static FrameworkElement Inset(FrameworkElement row) { row.Margin=new Thickness(12,0,12,0); return row; }
 
     // ---------- Startseite ----------
 
@@ -513,7 +530,7 @@ public sealed partial class MainWindow
     private void LoadTile(FrameworkElement element,DataContextChangedEventArgs e)
     {
         if(e.NewValue is not Shelf s)return;
-        if(element.Parent is Border parent)parent.CornerRadius=new CornerRadius(s.Portrait?84:18);
+        if(element.Parent is Border parent)parent.CornerRadius=new CornerRadius(s.Portrait?83:16);
         CoverShelf((Image)element,s);
         if(element.FindName("TilePlayButton") is Button play)play.Visibility=V(s.Tracks.Length>0);
     }
