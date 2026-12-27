@@ -1,0 +1,32 @@
+﻿using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace JellycloudMusic.Core;
+
+internal static class SessionStore
+{
+    private static readonly string Folder = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JellycloudMusic");
+    private static readonly string FileName = Path.Combine(Folder, "session.dat");
+
+    public static Session? Read()
+    {
+        if (!File.Exists(FileName)) return null;
+        return JsonSerializer.Deserialize<Session>(ProtectedData.Unprotect(
+            File.ReadAllBytes(FileName), null, DataProtectionScope.CurrentUser));
+    }
+
+    public static void Save(Session session)
+    {
+        Directory.CreateDirectory(Folder);
+        var bytes = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(session),
+            null, DataProtectionScope.CurrentUser);
+        File.WriteAllBytes(FileName + ".tmp", bytes);
+        File.Move(FileName + ".tmp", FileName, true);
+    }
+
+    public static void Clear()
+    {
+        if (Directory.Exists(Folder)) File.Delete(FileName);
+    }
+}

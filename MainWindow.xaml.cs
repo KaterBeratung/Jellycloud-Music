@@ -1,0 +1,359 @@
+﻿using JellycloudMusic.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Imaging;
+using System.Net;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using Windows.Storage.FileProperties;
+using Windows.Storage.Streams;
+using Windows.System;
+
+namespace JellycloudMusic;
+
+public sealed partial class MainWindow : Window
+{
+    private Downtify? server;
+    private readonly CancellationTokenSource lifetime = new();
+    private Track[] library = [], visible = [];
+    private bool pairing, busy, closed;
+    private int sort;
+    private readonly SemaphoreSlim coverSlots = new(6);
+    private readonly Dictionary<string, BitmapImage> covers = new();
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(TitleArea);
+        AppWindow.TitleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
+        AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Jellycloud.ico"));
+        var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(AppWindow.Id,
+            Microsoft.UI.Windowing.DisplayAreaFallback.Primary).WorkArea;
+        var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
+        int w = Math.Min((int)(1120 * scale), area.Width - 40);
+        int h = Math.Min((int)(760 * scale), area.Height - 40);
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = Math.Min(w, (int)(490 * scale));
+            presenter.PreferredMinimumHeight = Math.Min(h, (int)(480 * scale));
+        }
+        AppWindow.MoveAndResize(new(area.X + (area.Width-w)/2, area.Y + (area.Height-h)/2, w, h));
+        InitPlayer();
+        InitBrowser();
+        Closed += (_, _) =>
+        {
+            closed = true;
+            lifetime.Cancel();
+            server?.Dispose();
+            ShutdownPlayer();
+        };
+        Root.Loaded += Restore;
+        Root.Loaded += StartUpdates;
+#if DEBUG
+        if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_FIXTURE")=="1") Root.Loaded+=ShowFixture;
+#endif
+    }
+
+    private void StartUpdates(object sender, RoutedEventArgs e)
+    {
+        Root.Loaded -= StartUpdates;
+        InitUpdates();
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr window);
+
+    private void OnResize(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width < 960;
+        Visual.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumn(SignInPane, narrow ? 0 : 1);
+        Grid.SetColumnSpan(SignInPane, narrow ? 2 : 1);
+        Adapt(e.NewSize.Width);
+    }
+
+    private void AddressChanged(object sender, TextChangedEventArgs e)
+    {
+        if (Insecure != null) Insecure.Visibility = Address.Text.TrimStart().StartsWith("http://",
+            StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Message(TextBlock box, string message = "")
+    {
+        if (box == Notice) { Alert.Visibility = V(message.Length > 0); ToolTipService.SetToolTip(Notice,message); }
+        box.Text = message;
+        box.Visibility = message.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void SetBusy(bool value)
+    {
+        busy = value;
+        Address.IsEnabled = User.IsEnabled = Password.IsEnabled = Code.IsEnabled = Remember.IsEnabled = SwitchMode.IsEnabled = Local.IsEnabled = Refresh.IsEnabled = Disconnect.IsEnabled = !value;
+        Busy.IsActive = value;
+        Busy.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        ConnectLabel.Text = value ? "Abbrechen" : "Verbinden";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ConnectButton, ConnectLabel.Text);
+    }
+
+    private string Describe(Exception e) => e switch
+    {
+        InvalidDataException => e.Message,
+        HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "Zugangsdaten oder Kopplungscode ungültig. Bitte erneut anmelden.",
+        HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } => "Zu viele Versuche. Bitte warte einen Moment.",
+        HttpRequestException { StatusCode: HttpStatusCode.NotFound } when server != null => "Eintrag oder Funktion nicht gefunden. Bitte aktualisieren.",
+        HttpRequestException { StatusCode: HttpStatusCode.NotFound } => "Downtify wurde unter dieser Adresse nicht gefunden.",
+        HttpRequestException { StatusCode: { } s } => $"Der Server antwortet mit HTTP {(int)s}.",
+        HttpRequestException => "Server nicht erreichbar. Prüfe Adresse, Verbindung und Zertifikat.",
+        OperationCanceledException => "Zeitüberschreitung beim Verbindungsaufbau.",
+        System.Text.Json.JsonException => "Unerwartete Antwort. Prüfe die Adresse und die Downtify-Version.",
+        _ => "Die Aktion ist fehlgeschlagen. Bitte versuche es erneut."
+    };
+
+    private void ToggleMode(object sender, RoutedEventArgs e)
+    {
+        pairing = !pairing;
+        PasswordMode.Visibility = pairing ? Visibility.Collapsed : Visibility.Visible;
+        CodeMode.Visibility = pairing ? Visibility.Visible : Visibility.Collapsed;
+        SwitchMode.Content = pairing ? "Passwort verwenden" : "Code verwenden";
+        Password.Password = Code.Text = "";
+        Message(LoginError);
+    }
+
+    private CancellationTokenSource? connecting;
+    private async void Restore(object sender, RoutedEventArgs e)
+    {
+        Root.Loaded -= Restore;
+        try
+        {
+            if (SessionStore.Read() is not { } saved) return;
+            offline = new Offline(saved);
+            OpenOffline.Visibility = V(offline.Read().Length > 0);
+            Address.Text = saved.Address;
+            User.Text = saved.User;
+            await LoginAsync(saved);
+        }
+        catch { Message(LoginError, "Die gespeicherte Anmeldung konnte nicht gelesen werden."); }
+    }
+
+    private void SubmitKey(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter || busy) return;
+        e.Handled = true;
+        Connect_Click(sender, e);
+    }
+
+    private async void Connect_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy) { connecting?.Cancel(); return; }
+        if (string.IsNullOrWhiteSpace(Address.Text))
+        { Message(LoginError, "Bitte gib die Adresse deines Downtify-Servers ein."); return; }
+        if (pairing ? string.IsNullOrWhiteSpace(Code.Text) :
+            string.IsNullOrWhiteSpace(User.Text) || Password.Password.Length == 0)
+        { Message(LoginError, pairing ? "Bitte gib deinen Kopplungscode ein." : "Bitte gib Benutzername und Passwort ein."); return; }
+        await LoginAsync(null);
+    }
+
+    private async Task LoginAsync(Session? saved)
+    {
+        SetBusy(true);
+        Message(LoginError);
+        connecting = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        Downtify? candidate = null;
+        try
+        {
+            candidate = new Downtify(Address.Text);
+            var session = await candidate.ConnectAsync(User.Text.Trim(), Password.Password,
+                pairing ? Code.Text.Trim() : null, saved, connecting.Token);
+            Password.Password = Code.Text = "";
+            var tracks = await candidate.LibraryAsync(false, connecting.Token);
+            connecting.Token.ThrowIfCancellationRequested();
+            if (Remember.IsChecked == true) SessionStore.Save(session);
+            else SessionStore.Clear();
+            server = candidate;
+            candidate = null;
+            offline = new Offline(session);
+            ShowLibrary(tracks);
+            await SyncExtras();
+        }
+        catch (OperationCanceledException) when (connecting.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (saved != null && ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized })
+            {
+                ClearSession();
+                OpenOffline.Visibility = Visibility.Collapsed;
+                offline = null;
+            }
+            Message(LoginError, Describe(ex));
+        }
+        finally
+        {
+            connecting.Dispose();
+            connecting = null;
+            candidate?.Dispose();
+            if (!closed) SetBusy(false);
+        }
+    }
+
+    private void ClearSession()
+    {
+        try { SessionStore.Clear(); }
+        catch { Message(LoginError, "Gespeicherte Anmeldung konnte nicht entfernt werden."); }
+    }
+
+    private void Logout(object sender, RoutedEventArgs e)
+    {
+        if (server != null) { ClearSession(); OpenOffline.Visibility = Visibility.Collapsed; offline = null; }
+        User.Text = "";
+        server?.Dispose();
+        server = null;
+        ResetBrowser();
+        covers.Clear();
+        ResetPlayer();
+        library = visible = [];
+        Songs.ItemsSource = null;
+        Library.Visibility = Visibility.Collapsed;
+        Welcome.Visibility = Visibility.Visible;
+        Password.Password = Code.Text = "";
+        Message(Notice);
+    }
+
+    private void HandleError(Exception ex)
+    {
+        if (ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized })
+        {
+            Logout(this, new RoutedEventArgs());
+            Message(LoginError, Describe(ex));
+        }
+        else Message(Notice, Describe(ex));
+    }
+
+    private async void Reload(object sender, RoutedEventArgs e)
+    {
+        if (server == null) { OpenFiles(sender, e); return; }
+        SetBusy(true);
+        Message(Notice);
+        var source = server;
+        try
+        {
+            var tracks = await source.LibraryAsync(true, lifetime.Token);
+            if (source == server && !closed) { covers.Clear(); library = tracks; await SyncExtras(); }
+        }
+        catch (Exception ex) { if (!closed && server == source) HandleError(ex); }
+        finally { if (!closed) SetBusy(false); }
+    }
+
+    private async void OpenFiles(object sender, RoutedEventArgs e)
+    {
+        if (busy) return;
+        SetBusy(true);
+        try
+        {
+            var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.MusicLibrary };
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+            foreach (var ext in new[] { ".mp3", ".flac", ".m4a", ".aac", ".wav", ".wma", ".ogg", ".opus" })
+                picker.FileTypeFilter.Add(ext);
+            var files = await picker.PickMultipleFilesAsync();
+            if (files.Count == 0) return;
+            var tracks = new List<Track>(library);
+            foreach (var file in files)
+            {
+                if (closed) return;
+                if (tracks.Any(t => t.Id.Equals(file.Path, StringComparison.OrdinalIgnoreCase))) continue;
+                MusicProperties? meta = null;
+                try { meta = await file.Properties.GetMusicPropertiesAsync(); }
+                catch { /* Missing tags do not prevent playback. */ }
+                tracks.Add(new(file.Path, string.IsNullOrWhiteSpace(meta?.Title) ? file.DisplayName : meta.Title,
+                    meta?.Artist ?? "", meta?.Album ?? "", meta?.Duration.TotalSeconds ?? 0,
+                    true, file.Path, file.FileType.TrimStart('.'), AlbumArtist:meta?.AlbumArtist, TrackNumber:(int?)meta?.TrackNumber));
+            }
+            ShowLibrary(tracks.ToArray());
+        }
+        catch { Message(Library.Visibility == Visibility.Visible ? Notice : LoginError, "Diese Dateien konnten nicht geöffnet werden."); }
+        finally { if (!closed) SetBusy(false); }
+    }
+
+    private void ShowLibrary(Track[] tracks)
+    {
+        library = tracks;
+        Search.Text = "";
+        sort = 0;
+        Welcome.Visibility = Visibility.Collapsed;
+        Library.Visibility = Visibility.Visible;
+        SourceName.Text = server?.Current?.User ?? (offlineMode ? "Offline" : "Lokale Musik");
+        Refresh.Text = server == null ? "Dateien hinzufügen" : "Aktualisieren";
+        Refresh.Visibility = V(!offlineMode);
+        Disconnect.Text = server == null ? "Schließen" : "Abmelden";
+        PodcastLink.Visibility = V(server?.HasPodcasts == true);
+        DownloadsLink.Visibility = OfflineLink.Visibility = V(server != null);
+        Reindex();
+        Go("Home");
+    }
+
+    private void UnloadCover(object sender, RoutedEventArgs e)
+    {
+        var image = (Image)sender;
+        if (image.Tag is CancellationTokenSource pending) pending.Cancel();
+        image.Tag = null;
+        image.Source = null;
+    }
+
+    private void LoadCover(FrameworkElement sender, DataContextChangedEventArgs e) =>
+        ShowCover((Image)sender, e.NewValue as Track);
+
+    private async void ShowCover(Image image, Track? track)
+    {
+        UnloadCover(image, new RoutedEventArgs());
+        if (track == null) return;
+        image.Source = Fallback(track.Key + (track.Album.Length == 0 ? track.Title : ""));
+        if (!track.HasCover) return;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        image.Tag = request;
+        var source = server;
+        int size = image == FeatureImage || image == LargeImage || image == Backdrop ? 600 :
+            image == Artwork || image.Parent is Grid ? 150 : 300;
+        var key = size + ":" + track.Id;
+        try
+        {
+            await coverSlots.WaitAsync(request.Token);
+            try
+            {
+                if (covers.TryGetValue(key, out var cached))
+                {
+                    if (!request.IsCancellationRequested && source == server) image.Source = cached;
+                    return;
+                }
+                var bmp = new BitmapImage { DecodePixelWidth = size };
+                if (track.LocalPath is { } path)
+                {
+                    var file = await StorageFile.GetFileFromPathAsync(path);
+                    using var thumbnail = await file.GetThumbnailAsync(ThumbnailMode.MusicView, (uint)size, ThumbnailOptions.None);
+                    if (thumbnail?.Type != ThumbnailType.Image) return;
+                    await bmp.SetSourceAsync(thumbnail);
+                }
+                else if (source != null)
+                {
+                    var bytes = await source.CoverAsync(track, request.Token, size);
+                    using var stream = new MemoryStream(bytes).AsRandomAccessStream();
+                    await bmp.SetSourceAsync(stream);
+                }
+                if (!request.IsCancellationRequested && source == server)
+                {
+                    if (covers.Count >= 128) covers.Remove(covers.Keys.First());
+                    covers[key] = bmp;
+                    image.Source = bmp;
+                }
+            }
+            finally { coverSlots.Release(); }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            if (source == server && !closed) HandleError(ex);
+        }
+        catch { /* Keep the fallback glyph when artwork is missing. */ }
+        finally { if (image.Tag == request) image.Tag = null; }
+    }
+}

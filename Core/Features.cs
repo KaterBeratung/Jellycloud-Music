@@ -1,0 +1,103 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace JellycloudMusic.Core;
+
+public sealed record Playlist(string Name, string[] TrackIds, bool Manual, bool Mine, bool CanEditTracks, string? Owner, bool Liked)
+{
+    public bool Writable => Manual && !Liked && (Mine || CanEditTracks);
+    public override string ToString() => Name;
+}
+public sealed record Show(int Id, string Name, string Author, int EpisodeCount);
+public sealed record Episode(int Id, string Title, string? Filename, double? DurationSeconds, double? PositionSeconds, bool Played);
+public sealed record Lyrics(string? Plain, string? Synced);
+public sealed record Job(JsonElement Song, string Status, double? Progress, string? Message)
+{
+    public string Name => CatalogEntry.NameOf(Song);
+    public string State => Status switch {
+        "queued" => "Wartet", "downloading" => $"Wird geladen · {Progress ?? 0:0} %",
+        "done" => "Fertig", "error" => "Fehler · " + Message, _ => Status
+    };
+}
+public sealed record CatalogEntry(JsonElement Data)
+{
+    public static string NameOf(JsonElement row) => row.ValueKind != JsonValueKind.Object ? row.ToString()
+        : row.TryGetProperty("name", out var n) ? n.ToString()
+        : row.TryGetProperty("title", out var t) ? t.ToString() : "Ohne Titel";
+    public string Name => NameOf(Data);
+    public string By => Data.TryGetProperty("artists", out var a) && a.ValueKind == JsonValueKind.Array
+        ? string.Join(", ", a.EnumerateArray().Select(NameOf)) :
+        Data.TryGetProperty("artist", out var one) ? one.ToString() : "";
+}
+
+public sealed partial class Downtify
+{
+    private sealed record Likes(string[] TrackIds);
+    private sealed record EpisodeList(Episode[] Episodes);
+    public bool CanEdit { get; private set; }
+    public bool LibraryOnly { get; private set; }
+    public bool HasPodcasts { get; private set; }
+    public bool HasLyrics { get; private set; }
+
+    private static string AudioPath(Track track)
+    {
+        if (track.Podcast == null) return Route(track, "stream");
+        var parts = track.Podcast.Filename?.Split('/');
+        if (parts == null || parts.Any(x => x is "" or "." or ".." || x.Contains('\\')))
+            throw new InvalidDataException("Diese Folge ist auf dem Server noch nicht verfügbar.");
+        return "downloads/" + string.Join("/", parts.Select(Uri.EscapeDataString));
+    }
+
+    private async Task Write(string url, object body, CancellationToken ct, bool put = false)
+    {
+        using var r = put ? await http.PutAsJsonAsync(url, body, Json, ct)
+            : await http.PostAsJsonAsync(url, body, Json, ct);
+        r.EnsureSuccessStatusCode();
+    }
+    public Task<Playlist[]> Playlists(CancellationToken ct) => Send<Playlist[]>("api/v1/playlists",ct);
+    public Task Create(string name, CancellationToken ct) => Write("api/v1/playlists",new { name },ct);
+    public Task Add(string name, string id, CancellationToken ct) =>
+        Write("api/v1/playlists/tracks",new { name, add = new[] { id } },ct);
+    public Task Remove(string name, string id, int occurrence, CancellationToken ct) =>
+        Write("api/v1/playlists/tracks",new { name, removeEntries = new[] { new { trackId=id, occurrence } } },ct);
+    public async Task<string[]> Favorites(CancellationToken ct) => (await Send<Likes>("api/v1/likes",ct)).TrackIds;
+    public Task Like(string id, bool liked, CancellationToken ct) =>
+        Write("api/v1/likes",new { trackId=id, liked },ct,true);
+    public Task<Lyrics> Text(Track t, CancellationToken ct) => Send<Lyrics>(Route(t,"lyrics"),ct);
+    public Task Listen(string id, Guid playId, DateTime playedAt, CancellationToken ct) =>
+        Write("api/discover/listens",new { trackId=id, playId, playedAt },ct);
+    public Task<Job[]> Jobs(CancellationToken ct) => Send<Job[]>("api/queue",ct);
+
+    public async Task<CatalogEntry[]> SearchCatalog(string q, CancellationToken ct)
+    {
+        if (LibraryOnly) return [];
+        var results = await Send<JsonElement[]>("api/songs/search?query=" + Uri.EscapeDataString(q), ct);
+        return results.Where(r => r.ValueKind == JsonValueKind.Object).Select(r => new CatalogEntry(r)).ToArray();
+    }
+
+    public async Task<int> Enqueue(CatalogEntry row, CancellationToken ct)
+    {
+        if (LibraryOnly) throw new InvalidDataException("Dieser Server erlaubt nur die eigene Mediathek.");
+        var response = await Send<JsonElement>("api/download/batch", ct, new {
+            songs = new[] {row.Data}, skipIfInLibrary = true, generateM3u = false
+        });
+        return response.TryGetProperty("count",out var count) ? count.GetInt32() : 1;
+    }
+
+    public Task<Show[]> Podcasts(CancellationToken ct) => Send<Show[]>("api/podcasts/shows",ct);
+    public async Task<Episode[]> Episodes(int id, CancellationToken ct) =>
+        (await Send<EpisodeList>($"api/podcasts/shows/{id}/episodes",ct)).Episodes;
+    public Task<Episode> FetchEpisode(int id, CancellationToken ct) =>
+        Send<Episode>($"api/podcasts/episodes/{id}/download",ct,new {});
+    public Task SavePosition(int id, double position, bool played, CancellationToken ct) =>
+        Write($"api/podcasts/episodes/{id}/playback",new { positionSeconds=position, played },ct,true);
+
+    public async Task CopyAudio(Track track, Stream destination, CancellationToken ct)
+    {
+        using var r = await http.GetAsync(AudioPath(track) + "?download=true", HttpCompletionOption.ResponseHeadersRead,ct);
+        r.EnsureSuccessStatusCode();
+        if (r.Content.Headers.ContentType?.MediaType?.StartsWith("text/") == true || r.Content.Headers.ContentLength == 0)
+            throw new InvalidDataException("Die Antwort enthält keine Audiodatei.");
+        await r.Content.CopyToAsync(destination,ct);
+    }
+}
