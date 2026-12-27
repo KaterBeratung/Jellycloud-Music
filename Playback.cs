@@ -1,4 +1,4 @@
-﻿using JellycloudMusic.Core;
+using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -18,6 +18,7 @@ public sealed partial class MainWindow
     private MediaSource? media;
     private IRandomAccessStream? audioBuffer;
     private bool updating;
+    private double seekAfterOpen;
 
     private void InitPlayer()
     {
@@ -26,7 +27,10 @@ public sealed partial class MainWindow
         UpdateHeart();
         player.MediaOpened += (_,_) => ui.TryEnqueue(() =>
         {
-            if (closed || media == null || queue.Current?.Podcast is not { } ep) return;
+            if (closed || media == null) return;
+            if (seekAfterOpen > 0 && player.PlaybackSession.CanSeek)
+            { player.PlaybackSession.Position = TimeSpan.FromSeconds(seekAfterOpen); seekAfterOpen = 0; }
+            if (queue.Current?.Podcast is not { } ep) return;
             var seconds=resume.GetValueOrDefault(ep.Id,ep.Played ? 0 : ep.PositionSeconds ?? 0);
             if(seconds>0 && player.PlaybackSession.CanSeek)
                 player.PlaybackSession.Position=TimeSpan.FromSeconds(seconds);
@@ -35,9 +39,17 @@ public sealed partial class MainWindow
         {
             if (closed || media == null || loading != null) return;
             if(queue.Current is {Podcast:not null} finished)ReportProgress(finished,player.PlaybackSession.NaturalDuration.TotalSeconds,true);
+            if(sleepAfterTrack)
+            {
+                SleepBox.SelectedIndex = 0;
+                Halt();
+                Message(Notice, "Einschlaf-Timer · Wiedergabe angehalten");
+                return;
+            }
             if(repeatMode==2 && queue.Current is { } same)StartTrack(same);
             else if (queue.Move(1, repeatMode==1) is { } next) StartTrack(next);
-            else { player.Pause(); player.PlaybackSession.Position = TimeSpan.Zero; UpdatePlayer(); }
+            else if (settings.Autoplay && Extend() && queue.Move(1, false) is { } more) StartTrack(more);
+            else Halt();
         });
         player.MediaFailed += (_, error) => ui.TryEnqueue(() =>
         {
@@ -65,6 +77,23 @@ public sealed partial class MainWindow
         UpdatePlayer();
     }
 
+    private void Halt()
+    {
+        player.Pause();
+        player.PlaybackSession.Position = TimeSpan.Zero;
+        UpdatePlayer();
+    }
+
+    // Endlos-Wiedergabe: weitere Titel aus der Mediathek anhängen.
+    private bool Extend()
+    {
+        var queued = queue.Items.Select(t => t.Id).ToHashSet();
+        var more = library.Where(t => !queued.Contains(t.Id)).ToArray();
+        Random.Shared.Shuffle(more);
+        foreach (var track in more.Take(20)) queue.Insert(track, false);
+        return more.Length > 0;
+    }
+
     private void StopSource()
     {
         loading?.Cancel();
@@ -82,8 +111,8 @@ public sealed partial class MainWindow
     {
         StopSource();
         queue.Set([]);
-        SongTitle.Text = "Keine Wiedergabe";
-        NowArtist.Text = "";
+        SongTitle.Content = "Keine Wiedergabe";
+        NowArtist.Content = "";
         ShowCover(Artwork, null);
         UpdatePlayer();
     }
@@ -103,8 +132,24 @@ public sealed partial class MainWindow
     private void PlayFrom(Track track)
     {
         if(track.Podcast is {Filename:null}) {DownloadEpisode(track,true);return;}
-        queue.Set(visible.Where(t=>t.Podcast==null || t.Podcast.Filename!=null), track);
+        queue.Set(Playable(visible), track);
         StartTrack(track);
+    }
+
+    private void ShuffleVisible(object sender, RoutedEventArgs e)
+    {
+        var tracks = Playable(visible);
+        if (tracks.Length == 0) return;
+        queue.Set(tracks, tracks[Random.Shared.Next(tracks.Length)]);
+        queue.Mix();
+        StartTrack(queue.Current!);
+    }
+
+    private void ShowCurrent(Track track)
+    {
+        SongTitle.Content = track.Title;
+        NowArtist.Content = track.Artist;
+        ShowCover(Artwork, track);
     }
 
     private void Skip(int step)
@@ -122,10 +167,8 @@ public sealed partial class MainWindow
         loading = request;
         BeginReport();
         var ct = request.Token;
-        SongTitle.Text = track.Title;
-        NowArtist.Text = track.Artist;
+        ShowCurrent(track);
         Songs.SelectedItem = track;
-        ShowCover(Artwork, track);
         if(page=="Player")DisplayPlayer();
         Message(Notice);
         UpdatePlayer();
@@ -136,6 +179,16 @@ public sealed partial class MainWindow
                 var file = await StorageFile.GetFileFromPathAsync(path);
                 ct.ThrowIfCancellationRequested();
                 media = MediaSource.CreateFromStorageFile(file);
+            }
+            else if (track.Stream is { } entry && server is { } source)
+            {
+                Message(Notice, "Wird vom Server vorbereitet · " + track.Title);
+                var video = await source.ResolveVideo(entry, ct);
+                var audio = await source.StreamedAudioAsync(video, entry.Duration, ct);
+                ct.ThrowIfCancellationRequested();
+                audioBuffer = new MemoryStream(audio.Bytes).AsRandomAccessStream();
+                media = MediaSource.CreateFromStream(audioBuffer, audio.Type);
+                Message(Notice);
             }
             else if (server?.CanSign == true)
             {
@@ -161,6 +214,7 @@ public sealed partial class MainWindow
             player.Source = item;
             player.Play();
             timer.Start();
+            ShowSystemCover(item, track);
         }
         catch (Exception ex)
         {
@@ -173,6 +227,27 @@ public sealed partial class MainWindow
             if (loading == request) loading = null;
             if (!closed) UpdatePlayer();
         }
+    }
+
+    // Cover für die Mediensteuerung von Windows (Lautstärke-Anzeige und Sperrbildschirm).
+    private async void ShowSystemCover(MediaPlaybackItem item, Track track)
+    {
+        try
+        {
+            RandomAccessStreamReference? image = null;
+            if (track.CoverUrl is { } url) image = RandomAccessStreamReference.CreateFromUri(new Uri(url));
+            else if (track.LocalPath is { } path)
+                image = RandomAccessStreamReference.CreateFromStream(await (await StorageFile.GetFileFromPathAsync(path))
+                    .GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.MusicView, 300));
+            else if (track.HasCover && server is { } api)
+                image = RandomAccessStreamReference.CreateFromStream(
+                    new MemoryStream(await api.CoverAsync(track, lifetime.Token, 300)).AsRandomAccessStream());
+            if (image == null || closed || media == null || queue.Current?.Id != track.Id) return;
+            var info = item.GetDisplayProperties();
+            info.Thumbnail = image;
+            item.ApplyDisplayProperties(info);
+        }
+        catch { /* Die Wiedergabe braucht kein Bild. */ }
     }
 
     private void Toggle(object sender, RoutedEventArgs e)

@@ -1,7 +1,8 @@
-﻿using JellycloudMusic.Core;
+using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.System;
 
 namespace JellycloudMusic;
@@ -37,7 +38,7 @@ public sealed partial class MainWindow
                     if(server==api)shows=data.Select(s=>new Shelf(s.Name,s.EpisodeCount==1 ? "1 Folge" : s.EpisodeCount+" Folgen",[],Podcast:s)).ToArray();
                 }));
             if(server!=api || closed)return;
-            Reindex(); Render(); UpdateHeart();
+            Reindex(); RefreshView(); UpdateHeart();
             if(errors.Count>0)Message(Notice,"Nicht geladen · "+string.Join(", ",errors));
         }
         finally {syncing=false;}
@@ -112,7 +113,18 @@ public sealed partial class MainWindow
 
     private void SongMenu(object sender,RoutedEventArgs e)
     {
-        if(sender is not Button {DataContext:Track t} b)return;
+        if(sender is Button {DataContext:Track t} button) ShowSongMenu(t,button);
+    }
+    private void SongContext(UIElement sender,ContextRequestedEventArgs e)
+    {
+        if(e.OriginalSource is not FrameworkElement source)return;
+        var container=source as ListViewItem ?? Ancestor<ListViewItem>(source);
+        if(container==null || Songs.ItemFromContainer(container) is not Track t)return;
+        e.Handled=true;
+        ShowSongMenu(t,container);
+    }
+    private void ShowSongMenu(Track t,FrameworkElement anchor)
+    {
         var fly=new MenuFlyout();
         void Item(string label,Action action)
         {
@@ -127,7 +139,12 @@ public sealed partial class MainWindow
             Item("Als Nächstes spielen",()=>AddQueue(t,true));
             Item("In die Warteschlange",()=>AddQueue(t,false));
         }
-        if(t.Podcast==null)
+        if(t.Stream is {} entry && server!=null)
+        {
+            Item("Auf dem Server speichern",()=>SaveToServer(entry));
+            Item("Zum Künstler",()=>OpenArtist(t));
+        }
+        if(t.InLibrary)
         {
             Item(likes.Contains(t.Id)?"Aus Favoriten entfernen":"Zu Favoriten hinzufügen",()=>ToggleLike(t));
             var choices=playlists.Where(p=>p.Writable).ToArray();
@@ -146,12 +163,11 @@ public sealed partial class MainWindow
                 Item("Aus dieser Playlist entfernen",async()=>await ChangeList(current.Name,t,true));
             if(server!=null && offline!=null)
                 Item(offline.Find(t)==null?"Offline verfügbar machen":"Lokale Kopie entfernen",()=>Store(t));
-            if(albums.FirstOrDefault(a=>a.Art?.Key==t.Key) is { } album)
-                Item("Zum Album",()=>Enter(album));
-            if(artists.FirstOrDefault(a=>a.Art?.Credit==t.Credit) is { } artist)
-                Item("Zum Künstler",()=>Enter(artist));
+            fly.Items.Add(new MenuFlyoutSeparator());
+            if(FindAlbum(t)!=null) Item("Zum Album",()=>OpenAlbum(t));
+            Item("Zum Künstler",()=>OpenArtist(t));
         }
-        fly.ShowAt(b);
+        fly.ShowAt(anchor);
     }
 
     private async void Store(Track t)
@@ -179,7 +195,7 @@ public sealed partial class MainWindow
 
     private async void ToggleLike(Track t)
     {
-        if(editing || t.Podcast!=null)return;
+        if(editing || !t.InLibrary)return;
         var api=server;
         var liked=!likes.Contains(t.Id);
         try
@@ -202,7 +218,7 @@ public sealed partial class MainWindow
     private void UpdateHeart()
     {
         heartId=queue.Current?.Id;
-        CurrentHeart.IsEnabled=queue.Current is {Podcast:null};
+        CurrentHeart.IsEnabled=queue.Current is {InLibrary:true};
         var selected=queue.Current is { } t && likes.Contains(t.Id);
         ((FontIcon)CurrentHeart.Content).Glyph=selected?"\uEB52":"\uEB51";
         CurrentHeart.Foreground=selected?Ink(255,123,164):Ink(235,235,240);
@@ -229,24 +245,50 @@ public sealed partial class MainWindow
             Message(Notice);
             Summary.Text=data.Length+" Katalogtreffer";
             CatalogButton.Content="Mediathek";
-            Order.Visibility=PlayAll.Visibility=Songs.Visibility=Visibility.Collapsed;
+            Order.Visibility=PlayAll.Visibility=ShuffleAll.Visibility=Songs.Visibility=Visibility.Collapsed;
             RemoteRows.Visibility=Visibility.Visible;
             RemoteRows.IsItemClickEnabled=true;
-            RemoteRows.ItemsSource=data.Select(r=>new RemoteRow(r.Name,r.By,"Auf Server laden",r)).ToArray();
+            Empty.Text="";
+            RemoteRows.ItemsSource=data.Select(r=>
+            {
+                var known=Known(r);
+                return new RemoteRow(r.Name,r.By,known!=null?"In der Mediathek":r.Duration>0?Track.Clock(r.Duration):"",r,known==null,r.Cover);
+            }).ToArray();
             Empty.Text=data.Length==0?"Keine Katalogtreffer.":"";
         }
         catch(Exception ex){if(!ct.IsCancellationRequested && version==catalogVersion) HandleError(ex);}
     }
-    private async void RemoteClick(object sender,ItemClickEventArgs e)
+    private Track? Known(CatalogEntry entry) => library.FirstOrDefault(t =>
+        t.Title.Equals(entry.Name,StringComparison.OrdinalIgnoreCase)
+        && (entry.By.Contains(t.Artist,StringComparison.OrdinalIgnoreCase) || t.Artist.Contains(entry.By,StringComparison.OrdinalIgnoreCase)));
+
+    // Ein Klick spielt sofort: aus der Mediathek oder gestreamt, ohne etwas zu speichern.
+    private void RemoteClick(object sender,ItemClickEventArgs e)
     {
-        if(e.ClickedItem is not RemoteRow {Entry: {} entry} || server is not { } api)return;
+        if(e.ClickedItem is not RemoteRow {Entry: {} clicked} || server is null) return;
+        var rows=(RemoteRows.ItemsSource as RemoteRow[]) ?? [];
+        var tracks=rows.Where(r=>r.Entry!=null).Select(r=>(r.Entry!,Track:Known(r.Entry!) ?? r.Entry!.ToTrack())).ToArray();
+        var first=tracks.FirstOrDefault(x=>ReferenceEquals(x.Item1,clicked)).Track;
+        if(first==null)return;
+        queue.Set(tracks.Select(x=>x.Track),first);
+        StartTrack(first);
+    }
+
+    private void SaveRemote(object sender,RoutedEventArgs e)
+    {
+        if(sender is Button {DataContext:RemoteRow {Entry: {} entry}}) SaveToServer(entry);
+    }
+
+    private async void SaveToServer(CatalogEntry entry)
+    {
+        if(server is not { } api) return;
         if(!await Confirm("Auf dem Server speichern?",entry.Name+" · "+entry.By+"\n\nNur für Inhalte, die du herunterladen darfst.","Auftrag starten") || api!=server)return;
         try
         {
             var count=await api.Enqueue(entry,lifetime.Token);
             if(api!=server)return;
-            if(count>0)Go("Jobs",remember:true);
-            else Message(Notice,"Dieser Titel ist bereits in deiner Mediathek.");
+            Message(Notice,count>0 ? "Wird auf dem Server geladen und erscheint dann in der Mediathek · "+entry.Name
+                : "Dieser Titel ist bereits in deiner Mediathek.");
         }
         catch(Exception ex){if(api==server)HandleError(ex);}
     }

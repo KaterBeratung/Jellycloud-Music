@@ -20,6 +20,17 @@ public sealed class PlayQueue
         Items = items;
     }
 
+    // Der laufende Titel bleibt stehen, er lässt sich nicht aus der Liste entfernen.
+    public bool Remove(int index)
+    {
+        if (index < 0 || index >= Items.Count || index == Index) return false;
+        var items = Items.ToList();
+        items.RemoveAt(index);
+        Items = items;
+        if (index < Index) Index--;
+        return true;
+    }
+
     public Track Pick(int index)
     {
         Index = index;

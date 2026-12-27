@@ -1,0 +1,299 @@
+using JellycloudMusic.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+
+namespace JellycloudMusic;
+
+// Cover-Reihen mit Pfeilen, Abspielknopf beim Darüberfahren und Kontextmenü.
+public sealed partial class MainWindow
+{
+    private const double CardStep = 178;
+
+    private StackPanel Section(string title, IEnumerable<Shelf> items, string? destination = null)
+    {
+        var section = new StackPanel { Spacing = 10 };
+        var heading = new Button
+        {
+            Content = destination == null ? title : title + "  ›", FontSize = 21,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Background = Ink(0, 0, 0, 0),
+            BorderThickness = new Thickness(0), Padding = new Thickness(3), Tag = destination,
+            IsHitTestVisible = destination != null, IsTabStop = destination != null
+        };
+        if (destination != null) heading.Click += Navigate;
+        section.Children.Add(heading);
+        section.Children.Add(Carousel(items));
+        return section;
+    }
+
+    private Grid Carousel(IEnumerable<Shelf> items)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Background = Ink(0, 0, 0, 0) };
+        foreach (var item in items.Take(24)) row.Children.Add(Card(item));
+        var scroll = new ScrollViewer
+        {
+            HorizontalScrollMode = ScrollMode.Enabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            VerticalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = row
+        };
+        var back = Arrow("\uE76B", "Zurückblättern", HorizontalAlignment.Left);
+        var forward = Arrow("\uE76C", "Weiterblättern", HorizontalAlignment.Right);
+        void Update()
+        {
+            back.Visibility = V(scroll.HorizontalOffset > 4);
+            forward.Visibility = V(scroll.HorizontalOffset < scroll.ScrollableWidth - 4);
+        }
+        void Page(int direction)
+        {
+            var step = Math.Max(1, Math.Floor(scroll.ViewportWidth / CardStep)) * CardStep;
+            scroll.ChangeView(Math.Clamp(scroll.HorizontalOffset + direction * step, 0, scroll.ScrollableWidth), null, null);
+        }
+        back.Click += (_, _) => Page(-1);
+        forward.Click += (_, _) => Page(1);
+        scroll.ViewChanged += (_, _) => Update();
+        scroll.SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(Update);
+        row.SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(Update);
+
+        // Das Mausrad soll die Seite bewegen, nicht in der Reihe hängen bleiben.
+        double? goal = null;
+        ScrollViewer? page = null;
+        row.PointerWheelChanged += (_, e) =>
+        {
+            var wheel = e.GetCurrentPoint(row).Properties;
+            if (wheel.IsHorizontalMouseWheel || e.KeyModifiers.HasFlag(Windows.System.VirtualKeyModifiers.Shift)) return;
+            if (page == null)
+            {
+                page = Ancestor<ScrollViewer>(scroll);
+                if (page == null) return;
+                page.ViewChanged += (_, args) => { if (!args.IsIntermediate) goal = null; };
+            }
+            goal = Math.Clamp((goal ?? page.VerticalOffset) - wheel.MouseWheelDelta, 0, page.ScrollableHeight);
+            page.ChangeView(null, goal, null);
+            e.Handled = true;
+        };
+
+        var host = new Grid();
+        host.Children.Add(scroll);
+        host.Children.Add(back);
+        host.Children.Add(forward);
+        Update();
+        return host;
+    }
+
+    private static Button Arrow(string glyph, string label, HorizontalAlignment side)
+    {
+        var button = new Button
+        {
+            Content = new FontIcon { Glyph = glyph, FontSize = 16 }, Width = 42, Height = 42, Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(21), Background = Ink(32, 32, 38, 235), BorderBrush = Ink(255, 255, 255, 40),
+            HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(2, 61, 2, 0),
+            Visibility = Visibility.Collapsed
+        };
+        Label(button, label);
+        return button;
+    }
+
+    private static void Label(FrameworkElement element, string label)
+    {
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(element, label);
+        ToolTipService.SetToolTip(element, label);
+    }
+
+    private static T? Ancestor<T>(DependencyObject element) where T : DependencyObject
+    {
+        for (var parent = VisualTreeHelper.GetParent(element); parent != null; parent = VisualTreeHelper.GetParent(parent))
+            if (parent is T found) return found;
+        return null;
+    }
+
+    private static T? Descendant<T>(DependencyObject element) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+        {
+            var child = VisualTreeHelper.GetChild(element, i);
+            if (child is T found) return found;
+            if (Descendant<T>(child) is { } deeper) return deeper;
+        }
+        return null;
+    }
+
+    private StackPanel Card(Shelf item)
+    {
+        var card = new StackPanel { Width = 164, Spacing = 3 };
+        var picture = new Image { Stretch = Stretch.UniformToFill };
+        picture.Unloaded += UnloadCover;
+        picture.Loaded += (_, _) => CoverShelf(picture, item);
+        var open = new Button
+        {
+            Padding = new Thickness(4), CornerRadius = new CornerRadius(item.Portrait ? 82 : 14),
+            Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0),
+            Content = new Border { Width = 156, Height = 156, CornerRadius = new CornerRadius(item.Portrait ? 78 : 12), Child = picture }
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, item.ToString());
+        open.Click += (_, _) => Enter(item);
+        var art = new Grid();
+        art.Children.Add(open);
+        if (item.Podcast == null && item.Tracks.Length > 0)
+        {
+            var play = new Button
+            {
+                Content = new FontIcon { Glyph = "\uE768", FontSize = 16 }, Width = 42, Height = 42, Padding = new Thickness(0),
+                CornerRadius = new CornerRadius(21), Background = (Brush)Application.Current.Resources["Accent"],
+                Foreground = Ink(21, 17, 39), BorderThickness = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 11, 11), Opacity = 0
+            };
+            Label(play, item.Name + " abspielen");
+            play.Click += (_, _) => PlayShelf(item, false);
+            play.GotFocus += (_, _) => play.Opacity = 1;
+            play.LostFocus += (_, _) => play.Opacity = 0;
+            card.PointerEntered += (_, _) => play.Opacity = 1;
+            card.PointerExited += (_, _) => play.Opacity = 0;
+            art.Children.Add(play);
+        }
+        card.Children.Add(art);
+        var name = new LinkButton
+        {
+            Content = item.Name, Style = (Style)Application.Current.Resources["Link"], FontSize = 15,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Ink(245, 245, 247), Margin = new Thickness(4, 2, 4, 0),
+            IsTabStop = false
+        };
+        name.Click += (_, _) => Enter(item);
+        card.Children.Add(name);
+        card.Children.Add(Byline(item));
+        card.ContextRequested += (_, e) => { e.Handled = true; ShelfMenu(item, card); };
+        return card;
+    }
+
+    // Unter Alben steht der Künstler, und der ist anklickbar.
+    private FrameworkElement Byline(Shelf item)
+    {
+        if (!item.Portrait && item.List == null && item.Podcast == null && item.Art is { } art && art.Credit == item.Subtitle)
+        {
+            var link = new LinkButton
+            {
+                Content = item.Subtitle, Style = (Style)Application.Current.Resources["Link"], Margin = new Thickness(4, 0, 4, 0)
+            };
+            link.Click += (_, _) => OpenArtist(art with { Artist = art.Credit });
+            return link;
+        }
+        return new TextBlock
+        {
+            Text = item.Subtitle, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis,
+            Foreground = (Brush)Application.Current.Resources["Muted"], Margin = new Thickness(4, 0, 4, 0)
+        };
+    }
+
+    private static Track[] Playable(IEnumerable<Track> tracks) =>
+        tracks.Where(t => t.Podcast == null || t.Podcast.Filename != null).ToArray();
+
+    private void PlayShelf(Shelf item, bool shuffle)
+    {
+        var tracks = Playable(item.Tracks);
+        if (tracks.Length == 0) { Enter(item); return; }
+        queue.Set(tracks, tracks[shuffle ? Random.Shared.Next(tracks.Length) : 0]);
+        if (shuffle) queue.Mix();
+        StartTrack(queue.Current!);
+    }
+
+    private void ShelfMenu(Shelf item, FrameworkElement anchor)
+    {
+        var menu = new MenuFlyout();
+        void Item(string label, Action action)
+        {
+            var option = new MenuFlyoutItem { Text = label };
+            option.Click += (_, _) => action();
+            menu.Items.Add(option);
+        }
+        var tracks = Playable(item.Tracks);
+        if (tracks.Length > 0)
+        {
+            Item("Abspielen", () => PlayShelf(item, false));
+            Item("Zufällig abspielen", () => PlayShelf(item, true));
+            Item("Als Nächstes spielen", () => AddQueue(tracks, true));
+            Item("In die Warteschlange", () => AddQueue(tracks, false));
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
+        Item("Öffnen", () => Enter(item));
+        if (!item.Portrait && item.List == null && item.Podcast == null && item.Art is { } art && art.Credit.Length > 0)
+            Item("Zum Künstler", () => OpenArtist(art with { Artist = art.Credit }));
+        menu.ShowAt(anchor);
+    }
+
+    private void TileEnter(object sender, PointerRoutedEventArgs e) => ShowTilePlay(sender, 1);
+    private void TileLeave(object sender, PointerRoutedEventArgs e) => ShowTilePlay(sender, 0);
+    private static void ShowTilePlay(object sender, double opacity)
+    {
+        if (sender is FrameworkElement tile && tile.FindName("TilePlayButton") is Button play) play.Opacity = opacity;
+    }
+    private void TilePlayFocus(object sender, RoutedEventArgs e) => ((UIElement)sender).Opacity = 1;
+    private void TilePlayBlur(object sender, RoutedEventArgs e) => ((UIElement)sender).Opacity = 0;
+    private void TilePlay(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is Shelf shelf) PlayShelf(shelf, false);
+    }
+    private void TileContext(UIElement sender, ContextRequestedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: Shelf shelf } tile) { e.Handled = true; ShelfMenu(shelf, tile); }
+    }
+    private void TileArtist(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is Shelf { Art: { } art } shelf)
+        {
+            if (!shelf.Portrait && shelf.List == null && shelf.Podcast == null) OpenArtist(art with { Artist = art.Credit });
+            else Enter(shelf);
+        }
+        else if (((FrameworkElement)sender).DataContext is Shelf empty) Enter(empty);
+    }
+
+    // ---------- Künstler und Alben aus einem Titel heraus öffnen ----------
+
+    private Shelf? FindArtist(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        if (artists.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } known) return known;
+        // Gastkünstler auf Samplern haben keinen eigenen Eintrag, bekommen aber eine Seite.
+        var tracks = library.Where(t => t.Artist.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
+        return tracks.Length == 0 ? null : new Shelf(name, $"{tracks.Length} Titel", tracks, Portrait: true);
+    }
+
+    private Shelf? FindAlbum(Track t) => t.Album.Length == 0 ? null
+        : albums.FirstOrDefault(a => a.Tracks.Any(x => x.Key.Equals(t.Key, StringComparison.OrdinalIgnoreCase)));
+
+    private void OpenArtist(Track t)
+    {
+        if (t.Podcast != null) { if (shows.FirstOrDefault(s => s.Name == t.Artist) is { } show) Enter(show); return; }
+        var shelf = FindArtist(t.Artist) ?? FindArtist(t.Credit) ?? FindArtist(t.Artist.Split(',', ';')[0].Trim());
+        if (shelf != null) Enter(shelf);
+    }
+
+    private void OpenAlbum(Track t)
+    {
+        if (t.Podcast != null) OpenArtist(t);
+        else if (FindAlbum(t) is { } album) Enter(album);
+    }
+
+    private void ArtistClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is Track t) OpenArtist(t);
+    }
+    private void AlbumClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is Track t) OpenAlbum(t);
+    }
+    private void CurrentArtist(object sender, RoutedEventArgs e) { if (queue.Current is { } t) OpenArtist(t); }
+    private void CurrentAlbum(object sender, RoutedEventArgs e) { if (queue.Current is { } t) OpenAlbum(t); }
+    private void DetailArtistClick(object sender, RoutedEventArgs e)
+    {
+        if (detail?.Art is { } art) OpenArtist(art with { Artist = art.Credit });
+    }
+    private void FeatureArtistClick(object sender, RoutedEventArgs e)
+    {
+        if (features.Length > 0 && features[featureIndex].Art is { } art) OpenArtist(art with { Artist = art.Credit });
+    }
+    private void FeatureTapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (features.Length > 0) Enter(features[featureIndex]);
+    }
+}

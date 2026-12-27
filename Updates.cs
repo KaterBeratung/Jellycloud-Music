@@ -27,18 +27,18 @@ public sealed partial class MainWindow
     private async void InitUpdates()
     {
         var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "";
-        VersionItem.Text = WelcomeVersion.Text = "Version " + version;
+        VersionItem.Text = WelcomeVersion.Text = SettingsVersion.Text = "Version " + version;
         try { updates = new UpdateManager(UpdateSource()); }
         catch { return; }
         // Aus dem Build-Ordner oder als kopierter Ordner gibt es nichts zu aktualisieren.
         if (!updates.IsInstalled) return;
-        CheckItem.Visibility = WelcomeCheck.Visibility = Visibility.Visible;
+        CheckItem.Visibility = WelcomeCheck.Visibility = SettingsCheck.Visibility = Visibility.Visible;
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(4), lifetime.Token);
             while (true)
             {
-                await CheckForUpdate(false);
+                if (settings.AutoUpdate) await CheckForUpdate(false);
                 await Task.Delay(TimeSpan.FromHours(6), lifetime.Token);
             }
         }
@@ -97,7 +97,7 @@ public sealed partial class MainWindow
         catch { return; } // Es ist schon ein anderer Dialog offen.
 
         installing = true;
-        UpdateButton.IsEnabled = CheckItem.IsEnabled = WelcomeCheck.IsEnabled = false;
+        UpdateButton.IsEnabled = CheckItem.IsEnabled = WelcomeCheck.IsEnabled = SettingsCheck.IsEnabled = false;
         UpdateLabel.Text = "Lädt …";
         try
         {
@@ -115,7 +115,7 @@ public sealed partial class MainWindow
         {
             installing = false;
             if (closed) return;
-            UpdateButton.IsEnabled = CheckItem.IsEnabled = WelcomeCheck.IsEnabled = true;
+            UpdateButton.IsEnabled = CheckItem.IsEnabled = WelcomeCheck.IsEnabled = SettingsCheck.IsEnabled = true;
             UpdateLabel.Text = $"Update {update.TargetFullRelease.Version}";
             await Inform("Update fehlgeschlagen",
                 "Die neue Version konnte nicht geladen oder installiert werden. Die bisherige Version bleibt erhalten.");

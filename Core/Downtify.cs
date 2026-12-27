@@ -10,6 +10,10 @@ public sealed record Track(string Id, string Title, string Artist, string Album,
     int? TrackNumber = null, double? Added = null)
 {
     [System.Text.Json.Serialization.JsonIgnore] public Episode? Podcast { get; init; }
+    // Gesetzt bei Titeln aus dem Katalog, die nur gestreamt werden.
+    [System.Text.Json.Serialization.JsonIgnore] public CatalogEntry? Stream { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public string? CoverUrl { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public bool InLibrary => Podcast == null && Stream == null;
     public string Credit => string.IsNullOrWhiteSpace(AlbumArtist) ? Artist : AlbumArtist;
     public string Key => string.IsNullOrWhiteSpace(AlbumId) ? Credit + "\n" + Album : AlbumId;
     public override string ToString() => string.IsNullOrEmpty(Artist) ? Title : $"{Title} – {Artist}";

@@ -57,6 +57,15 @@ public sealed class Offline
         }
         finally { File.Delete(tmp); }
     }
+    public string Folder => folder;
+    public long Size() => !Directory.Exists(folder) ? 0
+        : new DirectoryInfo(folder).EnumerateFiles().Sum(f => f.Length);
+    public void Clear()
+    {
+        if (!Directory.Exists(folder)) return;
+        foreach (var file in Directory.EnumerateFiles(folder)) File.Delete(file);
+    }
+
     public void Remove(Track track)
     {
         var path = Prefix(track.Id);

@@ -1,4 +1,4 @@
-﻿using JellycloudMusic.Core;
+using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -18,13 +18,15 @@ public sealed partial class MainWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     private Track[] library = [], visible = [];
     private bool pairing, busy, closed;
-    private int sort;
+    // Meldungen verschwinden nach einer Weile von selbst.
+    private readonly DispatcherTimer fade = new() { Interval = TimeSpan.FromSeconds(7) };
     private readonly SemaphoreSlim coverSlots = new(6);
     private readonly Dictionary<string, BitmapImage> covers = new();
 
     public MainWindow()
     {
         InitializeComponent();
+        fade.Tick += (_, _) => { fade.Stop(); Message(Notice); };
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
         AppWindow.TitleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
@@ -33,18 +35,24 @@ public sealed partial class MainWindow : Window
         var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(AppWindow.Id,
             Microsoft.UI.Windowing.DisplayAreaFallback.Primary).WorkArea;
         var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
-        int w = Math.Min((int)(1120 * scale), area.Width - 40);
+        int w = Math.Min((int)(1180 * scale), area.Width - 40);
         int h = Math.Min((int)(760 * scale), area.Height - 40);
         if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
         {
             presenter.PreferredMinimumWidth = Math.Min(w, (int)(490 * scale));
             presenter.PreferredMinimumHeight = Math.Min(h, (int)(480 * scale));
         }
-        AppWindow.MoveAndResize(new(area.X + (area.Width-w)/2, area.Y + (area.Height-h)/2, w, h));
+        if (!RestoreWindow())
+            AppWindow.MoveAndResize(new(area.X + (area.Width-w)/2, area.Y + (area.Height-h)/2, w, h));
         InitPlayer();
         InitBrowser();
+        InitLive();
+        InitPreferences();
         Closed += (_, _) =>
         {
+            SaveState();
+            StopLive();
+            sleep.Stop();
             closed = true;
             lifetime.Cancel();
             server?.Dispose();
@@ -86,6 +94,9 @@ public sealed partial class MainWindow : Window
         if (box == Notice) { Alert.Visibility = V(message.Length > 0); ToolTipService.SetToolTip(Notice,message); }
         box.Text = message;
         box.Visibility = message.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (box != Notice) return;
+        fade.Stop();
+        if (message.Length > 0) fade.Start();
     }
 
     private void SetBusy(bool value)
@@ -206,7 +217,9 @@ public sealed partial class MainWindow : Window
 
     private void Logout(object sender, RoutedEventArgs e)
     {
-        if (server != null) { ClearSession(); OpenOffline.Visibility = Visibility.Collapsed; offline = null; }
+        StopLive();
+        if (server != null) { settings.Last = null; SaveSettings(); ClearSession(); OpenOffline.Visibility = Visibility.Collapsed; offline = null; }
+        else offline = null;
         User.Text = "";
         server?.Dispose();
         server = null;
@@ -240,7 +253,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var tracks = await source.LibraryAsync(true, lifetime.Token);
-            if (source == server && !closed) { covers.Clear(); library = tracks; await SyncExtras(); }
+            if (source == server && !closed) { covers.Clear(); library = tracks; Reindex(); RefreshView(); await SyncExtras(); }
         }
         catch (Exception ex) { if (!closed && server == source) HandleError(ex); }
         finally { if (!closed) SetBusy(false); }
@@ -280,7 +293,6 @@ public sealed partial class MainWindow : Window
     {
         library = tracks;
         Search.Text = "";
-        sort = 0;
         Welcome.Visibility = Visibility.Collapsed;
         Library.Visibility = Visibility.Visible;
         SourceName.Text = server?.Current?.User ?? (offlineMode ? "Offline" : "Lokale Musik");
@@ -291,6 +303,8 @@ public sealed partial class MainWindow : Window
         DownloadsLink.Visibility = OfflineLink.Visibility = V(server != null);
         Reindex();
         Go("Home");
+        RestoreQueue();
+        StartLive();
     }
 
     private void UnloadCover(object sender, RoutedEventArgs e)
@@ -309,6 +323,12 @@ public sealed partial class MainWindow : Window
         UnloadCover(image, new RoutedEventArgs());
         if (track == null) return;
         image.Source = Fallback(track.Key + (track.Album.Length == 0 ? track.Title : ""));
+        // Katalogtitel bringen ihre Bildadresse selbst mit.
+        if (track.CoverUrl is { } address)
+        {
+            image.Source = new BitmapImage(new Uri(address)) { DecodePixelWidth = 300 };
+            return;
+        }
         if (!track.HasCover) return;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         image.Tag = request;

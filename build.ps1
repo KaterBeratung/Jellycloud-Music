@@ -1,4 +1,4 @@
-﻿param(
+param(
     [ValidateSet("Build","Test","Start","Publish","Pack","Release")] [string]$Action = "Build"
 )
 $ErrorActionPreference = 'Stop'
@@ -45,6 +45,14 @@ if ($Action -in 'Pack','Release') {
         --packTitle 'Jellycloud Music' --packAuthors KaterBeratung --icon .\Assets\Jellycloud.ico `
         --releaseNotes .\RELEASE_NOTES.md
     Stop-OnError
+    # Die Downloads heißen ohne Herausgeber davor. Die Paketkennung bleibt, sonst reißen die Updates ab.
+    $assets = Get-Content -LiteralPath out\release\assets.win.json -Raw
+    foreach ($pair in @{ 'Setup.exe' = 'Jellycloud-Music-Setup.exe'; 'Portable.zip' = 'Jellycloud-Music-Portable.zip' }.GetEnumerator()) {
+        $original = "KaterBeratung.JellycloudMusic-win-$($pair.Key)"
+        Rename-Item -LiteralPath "out\release\$original" -NewName $pair.Value
+        $assets = $assets.Replace($original, $pair.Value)
+    }
+    [IO.File]::WriteAllText("$PSScriptRoot\out\release\assets.win.json", $assets)
     if ($Action -eq 'Release') {
         dotnet vpk upload github --repoUrl $repository -o .\out\release --publish `
             --releaseName "Jellycloud Music $version" --tag "v$version" --targetCommitish main

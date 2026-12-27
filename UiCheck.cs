@@ -1,4 +1,4 @@
-﻿#if DEBUG
+#if DEBUG
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics.Imaging;
@@ -20,23 +20,31 @@ public sealed partial class MainWindow
             await Capture("home");
             Go("Albums"); await Capture("albums");
             Go("Tracks"); await Capture("tracks");
-            Go("Artists"); await Capture("artists");
+            Enter(FindArtist("Studio Nord")!); await Capture("artist");
+            Enter(albums.First()); await Capture("album");
+            Go("Search"); Search.Text="lo"; await Capture("search");
+            CatalogSearch(this,e); await Capture("catalog");
+            var row=((Core.RemoteRow[])RemoteRows.ItemsSource)[1];
+            var streamed=row.Entry!.ToTrack(); queue.Set([streamed],streamed); StartTrack(streamed);
+            await Task.Delay(1500); await Capture("streaming");
             Go("Lists"); await Capture("playlists");
             Go("Detail",lists.First()); await Capture("detail");
-            Go("Tracks");
-            PlayFrom(visible[0]);
-            await Task.Delay(1300);
-            QueueView(this,e);
-            await Capture("now");
-            LyricsView(this,e);
-            await Capture("text");
-            Go("Home");
+            Go("Tracks"); PlayFrom(visible[0]); await Task.Delay(1300);
+            QueueView(this,e); await Capture("now");
+            LyricsView(this,e); await Capture("text");
+            Go("Settings"); await Capture("settings");
+            SettingsPane.ChangeView(null,900,null,true); await Capture("settings2");
+            ThemeBox.SelectedItem="Midnight Blue"; AccentBox.SelectedItem="Grün"; Go("Settings"); await Capture("blue");
+            Go("Home"); await Capture("bluehome");
+            ThemeBox.SelectedItem="Midnight"; AccentBox.SelectedItem="Lavendel";
             var scale=Root.XamlRoot.RasterizationScale;
             AppWindow.Resize(new((int)(510*scale),(int)(680*scale)));
             await Capture("compact");
-            Go("Tracks");await Capture("smalltracks");
-            Go("Search"); await Capture("smallsearch");
+            Go("Tracks"); await Capture("smalltracks");
+            Go("Detail",albums.First()); await Capture("smallalbum");
+            Go("Settings"); await Capture("smallsettings");
             Go("Home");
+            File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
         }
         catch(Exception ex){File.WriteAllText("obj/fixture-error.log",ex.ToString());}
     }

@@ -1,0 +1,160 @@
+using JellycloudMusic.Core;
+using Microsoft.UI.Xaml;
+using Windows.Media.Playback;
+
+namespace JellycloudMusic;
+
+// Verbindung zum Server: Live-Aktivität melden, Fernsteuerung und automatische Aktualisierung.
+public sealed partial class MainWindow
+{
+    private CancellationTokenSource? live;
+    private readonly DispatcherTimer activity = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly ActivityPace pace = new();
+    private bool libraryStale, listsStale, refreshing;
+    private DateTime staleSince;
+
+    private void InitLive() => activity.Tick += (_, _) => { ReportActivity(); ApplyChanges(); };
+
+    private void StartLive()
+    {
+        StopLive();
+        if (server is not { } api) return;
+        live = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        activity.Start();
+        Listen(api, live.Token);
+    }
+
+    // Meldet "gestoppt", solange die Verbindung noch besteht.
+    private void StopLive()
+    {
+        activity.Stop();
+        live?.Cancel();
+        live = null;
+        libraryStale = listsStale = false;
+        if (pace.Idle || server is not { } api) return;
+        pace.Reset();
+        var player = settings.PlayerId;
+        try
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromMilliseconds(700));
+            Task.Run(() => api.ReportPlayback(player, new("stopped", null, 0, 0), limit.Token)).Wait(limit.Token);
+        }
+        catch { /* Der Server vergisst stille Geräte nach kurzer Zeit selbst. */ }
+    }
+
+    private NowState CurrentState()
+    {
+        var state = media == null || queue.Current == null ? "stopped"
+            : this.player.PlaybackSession.PlaybackState is MediaPlaybackState.Playing or MediaPlaybackState.Buffering ? "playing" : "paused";
+        return new(state, queue.Current, media == null ? 0 : this.player.PlaybackSession.Position.TotalSeconds,
+            this.player.IsMuted ? 0 : this.player.Volume);
+    }
+
+    private async void ReportActivity()
+    {
+        if (server is not { } api || loading != null) return;
+        if (!settings.LiveActivity)
+        {
+            if (pace.Idle) return;
+            pace.Reset();
+            try { await api.ReportPlayback(settings.PlayerId, new("stopped", null, 0, 0), lifetime.Token); } catch { }
+            return;
+        }
+        var now = CurrentState();
+        if (!pace.Due(now, DateTime.UtcNow)) return;
+        // Eine verpasste Meldung wird nicht nachgeholt, die nächste ersetzt sie.
+        try { await api.ReportPlayback(settings.PlayerId, now, lifetime.Token); }
+        catch (Exception) { }
+    }
+
+    private async void Listen(Downtify api, CancellationToken ct)
+    {
+        var wait = 3;
+        var connectedBefore = false;
+        while (!ct.IsCancellationRequested && server == api)
+        {
+            var started = DateTime.UtcNow;
+            try
+            {
+                if (connectedBefore) Changed(library: true, lists: true);
+                connectedBefore = true;
+                await api.Events(settings.PlayerId, value => DispatcherQueue.TryEnqueue(() =>
+                { if (!ct.IsCancellationRequested && server == api) Handle(value); }), ct);
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            { if (server == api) HandleError(ex); return; }
+            catch (Exception) { /* Ohne Echtzeitverbindung bleibt die App voll nutzbar. */ }
+            wait = DateTime.UtcNow - started > TimeSpan.FromMinutes(1) ? 3 : Math.Min(wait * 2, 60);
+            try { await Task.Delay(TimeSpan.FromSeconds(wait), ct); }
+            catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private void Changed(bool library = false, bool lists = false)
+    {
+        libraryStale |= library;
+        listsStale |= lists;
+        staleSince = DateTime.UtcNow;
+    }
+
+    private void Handle(ServerEvent value)
+    {
+        switch (value.Type)
+        {
+            case "library_changed": Changed(library: true); break;
+            case "playlists_changed":
+            case "likes":
+            case "podcasts": Changed(lists: true); break;
+            case "playback_transferred" when settings.LiveActivity && value.IsFor(settings.PlayerId):
+                player.Pause(); UpdatePlayer(); break;
+            case "playback_command" when settings.LiveActivity && value.IsFor(settings.PlayerId):
+                Command(value); break;
+        }
+    }
+
+    private void Command(ServerEvent value)
+    {
+        var playing = media != null && player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing;
+        switch (value.Action)
+        {
+            case "play" when !playing && loading == null: Toggle(this, new RoutedEventArgs()); break;
+            case "pause": player.Pause(); UpdatePlayer(); break;
+            case "next": Skip(1); break;
+            case "previous": Skip(-1); break;
+            case "seek" when value.Position is { } to && media != null && player.PlaybackSession.CanSeek:
+                player.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, to)); break;
+            case "volume" when value.Level is { } level: Volume.Value = Math.Clamp(level, 0, 1) * 100; break;
+            case "load" when value.Queue is { Length: > 0 } ids:
+                var tracks = Music.Resolve(ids, index);
+                if (tracks.Length == 0) break;
+                var wanted = value.Index >= 0 && value.Index < ids.Length ? ids[value.Index] : null;
+                var first = tracks.FirstOrDefault(t => t.Id == wanted) ?? tracks[0];
+                queue.Set(tracks, first);
+                seekAfterOpen = value.Position ?? 0;
+                StartTrack(first);
+                break;
+        }
+    }
+
+    // Mehrere Meldungen kurz hintereinander führen zu einer Aktualisierung.
+    private async void ApplyChanges()
+    {
+        if (refreshing || (!libraryStale && !listsStale) || DateTime.UtcNow - staleSince < TimeSpan.FromSeconds(2)) return;
+        if (server is not { } api || busy || editing) return;
+        refreshing = true;
+        var (reload, lists) = (libraryStale, listsStale);
+        libraryStale = listsStale = false;
+        try
+        {
+            if (reload)
+            {
+                var tracks = await api.LibraryAsync(false, lifetime.Token);
+                if (server != api || closed) return;
+                if (!tracks.SequenceEqual(library)) { library = tracks; lists = true; }
+            }
+            if (lists) await SyncExtras();
+        }
+        catch (Exception) { /* Die nächste Änderung oder "Aktualisieren" holt es nach. */ }
+        finally { refreshing = false; }
+    }
+}

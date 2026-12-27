@@ -4,8 +4,22 @@
  <Application.Resources>
   <ResourceDictionary>
    <ResourceDictionary.MergedDictionaries><XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls"/></ResourceDictionary.MergedDictionaries>
+   <!-- Die Farben setzt Appearance.cs je nach Einstellung. -->
    <SolidColorBrush x:Key="Accent" Color="#CBC2FF"/>
-   <SolidColorBrush x:Key="Muted" Color="#A8A8B6"/>
+   <SolidColorBrush x:Key="Muted" Color="#A1A1A8"/>
+   <SolidColorBrush x:Key="PageBrush" Color="#08080A"/>
+   <SolidColorBrush x:Key="SideBrush" Color="#101012"/>
+   <SolidColorBrush x:Key="BarBrush" Color="#161618"/>
+   <SolidColorBrush x:Key="SliderTrackValueFill" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="SliderThumbBackground" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#CBC2FF"/>
+   <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="#CBC2FF"/>
    <Style x:Key="Nav" TargetType="Button">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="CornerRadius" Value="22"/>
@@ -33,6 +47,34 @@
     <Setter Property="Padding" Value="0"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
+   </Style>
+   <Style x:Key="Link" TargetType="Button">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="UseSystemFocusVisuals" Value="True"/>
+    <Setter Property="Template">
+     <Setter.Value>
+      <ControlTemplate TargetType="Button">
+       <Grid Background="{TemplateBinding Background}">
+        <VisualStateManager.VisualStateGroups>
+         <VisualStateGroup x:Name="CommonStates">
+          <VisualState x:Name="Normal"/>
+          <VisualState x:Name="PointerOver"><VisualState.Setters>
+           <Setter Target="Label.TextDecorations" Value="Underline"/><Setter Target="Label.Foreground" Value="White"/>
+          </VisualState.Setters></VisualState>
+          <VisualState x:Name="Pressed"><VisualState.Setters>
+           <Setter Target="Label.TextDecorations" Value="Underline"/><Setter Target="Label.Opacity" Value="0.7"/>
+          </VisualState.Setters></VisualState>
+          <VisualState x:Name="Disabled"/>
+         </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+        <TextBlock x:Name="Label" Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}" TextTrimming="CharacterEllipsis"/>
+       </Grid>
+      </ControlTemplate>
+     </Setter.Value>
+    </Setter>
    </Style>
   </ResourceDictionary>
  </Application.Resources>

@@ -1,4 +1,4 @@
-﻿using JellycloudMusic.Core;
+using JellycloudMusic.Core;
 using System.Net;
 using System.Text.Json;
 
@@ -50,6 +50,59 @@ Check(Line.Parse(new(null,"[00:02.30][01:01.2]Test\n[00:05]Zwei")) is
     [{Seconds:2.3},{Seconds:5},{Seconds:61.2}],"LRC mit mehreren Zeitmarken");
 Check(Line.Parse(new("Text",null)).Single().Seconds<0,"Einfacher Liedtext");
 
+Track[] mixed=[new("a","Zebra","Berta","Zwei",30,Added:1),new("b","Ärger","Anton","Eins",90,Added:3),new("c","Anfang","Cäsar","Drei",60,Added:2)];
+string Ids(IEnumerable<Track> t)=>string.Concat(t.Select(x=>x.Id));
+Check(Ids(Sorting.Tracks(mixed,new()))=="abc" && Ids(Sorting.Tracks(mixed,new(SortKey.Default,true)))=="cba","Standardreihenfolge und Umkehren");
+Check(Ids(Sorting.Tracks(mixed,new(SortKey.Title)))=="cba" && Ids(Sorting.Tracks(mixed,new(SortKey.Artist)))=="bac","Sortieren nach Titel und Künstler mit Umlauten");
+Check(Ids(Sorting.Tracks(mixed,new(SortKey.Duration)))=="acb" && Ids(Sorting.Tracks(mixed,new(SortKey.Added)))=="bca","Sortieren nach Dauer und Neuzugang");
+Shelf[] boxes=[new("Klein","",[mixed[0]]),new("Groß","",[mixed[1],mixed[2]])];
+Check(Sorting.Shelves(boxes,new(SortKey.Count))[0].Name=="Groß" && Sorting.Shelves(boxes,new(SortKey.Title))[0].Name=="Groß","Alben sortieren");
+var line=new PlayQueue();line.Set(mixed,mixed[1]);
+Check(!line.Remove(1) && line.Remove(0) && line.Index==0 && line.Current==mixed[1] && line.Items.Count==2,"Aus der Warteschlange entfernen");
+
+var prefs=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
+try
+{
+    Check(Settings.Load(prefs) is {Theme:"Midnight",Volume:70,LiveActivity:true},"Voreinstellungen ohne Datei");
+    var mine=new Settings{Theme="AMOLED",Volume=300,Repeat=2,Last=new("k",["a"],"a")};
+    mine.Sorting["Tracks"]=new(SortKey.Album,true);
+    Check(mine.Save(prefs) && Settings.Load(prefs) is {Theme:"AMOLED",Volume:100,Repeat:2} back && back.Sorting["Tracks"]==new SortChoice(SortKey.Album,true)
+        && back.Last!.CurrentId=="a" && back.PlayerId==mine.PlayerId,"Einstellungen speichern und laden");
+    File.WriteAllText(prefs,"{kaputt");
+    Check(Settings.Load(prefs).Theme=="Midnight","Beschädigte Einstellungen abfangen");
+}
+finally { File.Delete(prefs); }
+
+ServerEvent? Read(string json)=>ServerEvent.Parse(System.Text.Encoding.UTF8.GetBytes(json));
+var command=Read("""{"type":"playback_command","player":"dev1:me","action":"load","position":12.5,"queue":{"items":[{"track_id":"t1"},{"track_id":"t2"}],"index":1}}""")!;
+Check(command.IsFor("me") && !command.IsFor("you") && command.Position==12.5 && command.Index==1 && command.Queue is ["t1","t2"],"Fernsteuerungsbefehl lesen");
+var pace=new ActivityPace(); var t0=new DateTime(2026,1,1,12,0,0,DateTimeKind.Utc);
+bool Due(string state,double at,double after)=>pace.Due(new(state,mixed[0],at,1),t0.AddSeconds(after));
+Check(Due("playing",0,0) && !Due("playing",1,1) && Due("playing",30,30),"Laufende Wiedergabe alle 30 Sekunden melden");
+Check(Due("playing",100,31) && !Due("playing",101,32),"Sprung in der Zeitleiste sofort melden");
+Check(Due("paused",101,32) && !Due("paused",101,40) && Due("paused",101,62),"Pausierte Wiedergabe bleibt sichtbar");
+Check(!Due("paused",101,1900),"Nach 30 Minuten Pause verstummen");
+Check(Due("stopped",0,1901) && !Due("stopped",0,1990) && pace.Idle,"Gestoppt nur einmal melden");
+Check(Read("""{"status":"done","progress":100}""") is {Type:"download",Action:"done"} && Read("""{"type":"library_changed"}""")!.Type=="library_changed" && Read("kein json")==null && Read("[1]")==null,"Servermeldungen lesen");
+
+CatalogEntry Entry(string json)=>new(JsonDocument.Parse(json).RootElement.Clone());
+var song=Entry("""{"name":"Lied","artists":["Wer"],"song_id":"abcdefghijk","duration":200,"album_name":"Platte","cover_url":"https://bild.invalid/c.jpg"}""");
+Check(Downtify.VideoIdOf(song)=="abcdefghijk" && Downtify.VideoIdOf(Entry("""{"name":"x","song_id":"4uLU6hMCjMI75M1A2tKUQC"}"""))==null,"Videokennung erkennen");
+Check(song.ToTrack() is {InLibrary:false,Album:"Platte",Duration:200,CoverUrl:"https://bild.invalid/c.jpg"} && Entry("""{"name":"x","cover_url":"file:///c:/x"}""").Cover==null,"Katalogtitel als Wiedergabetitel");
+var net=new Mock();
+using(var live=new Downtify(host,net))
+{
+    await live.ConnectAsync("","",null,session,default);
+    await live.ReportPlayback("me",new("playing",mixed[0],12,0.5),default);
+    Check(net.Path.EndsWith("/api/activity/playback") && net.Body.Contains("\"track_id\":\"a\"") && net.Body.Contains("\"device_name\":") && net.Body.Contains("\"state\":\"playing\""),"Live-Aktivität melden");
+    await live.ReportPlayback("me",new("stopped",mixed[0],0,0),default);
+    Check(net.Body.Contains("\"track\":{}"),"Gestoppt ohne Titel melden");
+    var audio=await live.StreamedAudioAsync("abcdefghijk",200.4,default);
+    Check(audio.Type=="audio/mp4" && net.Query=="?video_id=abcdefghijk&duration=200","Titel ohne Download streamen");
+    await Reject<InvalidDataException>(() => live.StreamedAudioAsync("../etc",0,default), "Ungültige Videokennung abweisen");
+    Check(await live.ResolveVideo(Entry("""{"name":"Lied","duration":200}"""),default)=="abcdefghijk","Videokennung nachschlagen");
+}
+
 if (args.Contains("--fixture"))
 {
     using var client = new Downtify("http://127.0.0.1:45819");
@@ -91,6 +144,19 @@ if (args.Contains("--fixture"))
     using var stream = Windows.Media.Core.MediaSource.CreateFromUri(uri);
     await stream.OpenAsync();
     Check(stream.Duration?.TotalSeconds == 24, "Windows öffnet den signierten Teststream");
+    var heard = new List<ServerEvent>();
+    using var listening = CancellationTokenSource.CreateLinkedTokenSource(ct);
+    var events = client.Events("test-player", value => { heard.Add(value); listening.Cancel(); }, listening.Token);
+    await Task.Delay(500, ct);
+    using (var push = new HttpClient())
+        await push.PostAsync("http://127.0.0.1:45819/test/push", new StringContent("""{"type":"library_changed"}"""), ct);
+    try { await events; } catch (OperationCanceledException) { }
+    Check(heard.Single().Type == "library_changed", "Echtzeitmeldung über WebSocket");
+    var found = (await client.SearchCatalog("Lokal & Test", ct)).Single();
+    var streamed = await client.StreamedAudioAsync(await client.ResolveVideo(found, ct), found.Duration, ct);
+    Check(streamed.Bytes.Length > 44 && streamed.Type == "audio/wav", "Streaming ohne Download vom Testserver");
+    await client.ReportPlayback("test-player", new("playing", list[0], 3, 1), ct);
+    Check(true, "Aktivität an Testserver gemeldet");
     var fileName = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".wav");
     try
     {
@@ -108,12 +174,16 @@ sealed class Mock : HttpMessageHandler
 {
     public bool Revoked, Empty;
     public int Version = 1;
-    public string Body = "";
+    public string Body = "", Path = "", Query = "";
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
     {
         var path = req.RequestUri!.AbsolutePath;
+        Path = path;
+        Query = req.RequestUri.Query;
         Body = req.Content == null ? "" : await req.Content.ReadAsStringAsync(ct);
-        bool secure = path.StartsWith("/music/api/v1/");
+        bool secure = !path.EndsWith("/server/info") && !path.Contains("/auth/");
+        if (path == "/music/api/stream/file")
+            return new(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) { Headers = { ContentType = new("audio/mp4") } } };
         if (secure && (Revoked || req.Headers.Authorization?.ToString() != "Bearer test-key"))
             return new(HttpStatusCode.Unauthorized);
         if (!secure && req.Headers.Authorization != null) throw new Exception("Token before server verification");
@@ -127,6 +197,8 @@ sealed class Mock : HttpMessageHandler
                 new { id="t1", title="A", artist="X", album="Tag", duration=187.1, has_cover=true, local_path="fake" },
                 new { id="t2", title="B", artist="Y", album="Nacht", duration=11 } } },
             "/music/api/v1/sign" => new { urls = new[] {"/api/v1/tracks/t1/stream?sig=ok"} },
+            "/music/api/activity/playback" => new { ok = true },
+            "/music/api/songs/search" => new object[] { new { name = "Lied", song_id = "abcdefghijk", duration = 205 } },
             _ => throw new Exception(path)
         };
         return new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(data)) };

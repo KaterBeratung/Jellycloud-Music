@@ -1,4 +1,4 @@
-﻿using JellycloudMusic.Core;
+using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Media.Playback;
@@ -20,8 +20,6 @@ public sealed partial class MainWindow
         lyricRequest++;
         lines=[];
         reported=false;
-        repeatMode=0;
-        Repeat.Background=Ink(0,0,0,0);
         lyricsOpen=false;
     }
 
@@ -30,6 +28,37 @@ public sealed partial class MainWindow
         queue.Insert(t,next);
         if(queue.Current==null)StartTrack(queue.Pick(0));
         else Message(Notice,(next?"Als Nächstes · ":"Zur Warteschlange hinzugefügt · ")+t.Title);
+    }
+    private void AddQueue(Track[] tracks,bool next)
+    {
+        if(tracks.Length==0)return;
+        foreach(var t in next ? tracks.Reverse() : tracks) queue.Insert(t,next);
+        if(queue.Current==null)StartTrack(queue.Pick(0));
+        else
+        {
+            UpdatePlayer();
+            Message(Notice,(next?"Als Nächstes · ":"Zur Warteschlange hinzugefügt · ")+(tracks.Length==1?tracks[0].Title:tracks.Length+" Titel"));
+        }
+        if(page=="Player")DisplayPlayer();
+    }
+    private void QueueContext(UIElement sender,Microsoft.UI.Xaml.Input.ContextRequestedEventArgs e)
+    {
+        if(e.OriginalSource is not FrameworkElement source)return;
+        var container=source as ListViewItem ?? Ancestor<ListViewItem>(source);
+        if(container==null || QueueList.ItemFromContainer(container) is not Track t)return;
+        e.Handled=true;
+        var i=queue.Items.ToList().FindIndex(x=>ReferenceEquals(x,t));
+        var menu=new MenuFlyout();
+        void Item(string label,Action action,bool enabled=true)
+        {
+            var option=new MenuFlyoutItem{Text=label,IsEnabled=enabled};
+            option.Click+=(_,_)=>action();
+            menu.Items.Add(option);
+        }
+        Item("Aus der Warteschlange entfernen",()=>{if(queue.Remove(i))DisplayPlayer();},i!=queue.Index);
+        if(FindAlbum(t)!=null)Item("Zum Album",()=>OpenAlbum(t));
+        Item("Zum Künstler",()=>OpenArtist(t));
+        menu.ShowAt(container);
     }
     private void PickQueue(object sender,ItemClickEventArgs e)
     {
@@ -51,10 +80,10 @@ public sealed partial class MainWindow
     private void DisplayPlayer()
     {
         if(queue.Current is not { } t)return;
-        BigTitle.Text=t.Title;
-        BigArtist.Text=t.Artist;
+        BigTitle.Content=t.Title;
+        BigArtist.Content=t.Artist;
         ShowCover(LargeImage,t);ShowCover(Backdrop,t);Backdrop.Opacity=.32;
-        var canRead=server is {HasLyrics:true} && t.Podcast==null;
+        var canRead=server is {HasLyrics:true} && t.InLibrary;
         ShowLyrics.Visibility=V(canRead);
         lyricsOpen &= canRead;
         Selected(ShowLyrics,lyricsOpen);
@@ -117,9 +146,16 @@ public sealed partial class MainWindow
     private void RepeatClick(object sender,RoutedEventArgs e)
     {
         repeatMode=(repeatMode+1)%3;
+        ShowRepeat();
+        settings.Repeat=repeatMode;
+        SaveSettings();
+        Message(Notice,repeatMode switch {1=>"Warteschlange wiederholen",2=>"Titel wiederholen",_=>"Wiederholung aus"});
+    }
+
+    private void ShowRepeat()
+    {
         Repeat.Background=repeatMode==0?Ink(0,0,0,0):Ink(86,72,133);
         ((FontIcon)Repeat.Content).Glyph=repeatMode==2?"\uE8ED":"\uE8EE";
-        Message(Notice,repeatMode switch {1=>"Warteschlange wiederholen",2=>"Titel wiederholen",_=>"Wiederholung aus"});
     }
 
     private void BeginReport()
@@ -149,7 +185,7 @@ public sealed partial class MainWindow
             if(position>0 && ((wasPlaying && !playing) || Math.Abs(position-lastProgress)>=10))
                 ReportProgress(t,position,false);
         }
-        else if(duration>0 && !reported && heard>=Math.Min(240,duration/2))
+        else if(t.InLibrary && settings.ReportListens && duration>0 && !reported && heard>=Math.Min(240,duration/2))
         {
             reported=true;
             ReportListen(t,playId,started);

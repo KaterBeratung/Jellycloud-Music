@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace JellycloudMusic.Core;
@@ -9,7 +9,7 @@ public sealed record Shelf(string Name, string Subtitle, Track[] Tracks, Playlis
     public override string ToString() => Name + ", " + Subtitle;
 }
 
-public sealed record RemoteRow(string Label, string Byline, string State, CatalogEntry? Entry=null)
+public sealed record RemoteRow(string Label, string Byline, string State, CatalogEntry? Entry=null, bool CanSave=false, string? Cover=null)
 {
     public override string ToString() => $"{Label}, {Byline}, {State}";
 }

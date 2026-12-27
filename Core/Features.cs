@@ -28,6 +28,14 @@ public sealed record CatalogEntry(JsonElement Data)
     public string By => Data.TryGetProperty("artists", out var a) && a.ValueKind == JsonValueKind.Array
         ? string.Join(", ", a.EnumerateArray().Select(NameOf)) :
         Data.TryGetProperty("artist", out var one) ? one.ToString() : "";
+    public string Album => Field("album_name") ?? Field("album") ?? "";
+    public double Duration => Data.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number ? d.GetDouble() : 0;
+    public string? Cover => (Field("cover_url") ?? Field("cover")) is { } url && url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? url : null;
+    private string? Field(string name) => Data.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    // Als Titel für die Wiedergabe, ohne dass er in der Mediathek liegt.
+    public Track ToTrack() => new("stream-" + (Downtify.VideoIdOf(this) ?? Name + "|" + By), Name, By, Album, Duration, Codec: "Stream")
+    { Stream = this, CoverUrl = Cover };
 }
 
 public sealed partial class Downtify

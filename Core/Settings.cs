@@ -1,0 +1,50 @@
+using System.Text.Json;
+
+namespace JellycloudMusic.Core;
+
+public sealed record WindowPlacement(int X, int Y, int Width, int Height, bool Maximized);
+public sealed record LastQueue(string Account, string[] TrackIds, string? CurrentId);
+
+// Persönliche Einstellungen. Zugangsdaten gehören nicht hierher, die liegen verschlüsselt im SessionStore.
+public sealed class Settings
+{
+    public string Theme { get; set; } = "Midnight";
+    public string Accent { get; set; } = "Lavendel";
+    public bool CoverBackground { get; set; } = true;
+    public bool ResumeQueue { get; set; } = true;
+    public bool Autoplay { get; set; }
+    public bool ReportListens { get; set; } = true;
+    public bool LiveActivity { get; set; } = true;
+    // Kennung dieser Installation für Live-Aktivität und Fernsteuerung.
+    public string PlayerId { get; set; } = Guid.NewGuid().ToString();
+    public bool AutoUpdate { get; set; } = true;
+    public double Volume { get; set; } = 70;
+    public int Repeat { get; set; }
+    public Dictionary<string, SortChoice> Sorting { get; set; } = new();
+    public WindowPlacement? Window { get; set; }
+    public LastQueue? Last { get; set; }
+
+    public static Settings Load(string file)
+    {
+        Settings value;
+        try { value = JsonSerializer.Deserialize<Settings>(File.ReadAllBytes(file)) ?? new(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { value = new(); }
+        value.Volume = double.IsFinite(value.Volume) ? Math.Clamp(value.Volume, 0, 100) : 70;
+        value.Repeat = Math.Clamp(value.Repeat, 0, 2);
+        value.Sorting ??= new();
+        return value;
+    }
+
+    // Eine nicht speicherbare Einstellung darf die App nicht beenden.
+    public bool Save(string file)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file + ".tmp", JsonSerializer.SerializeToUtf8Bytes(this));
+            File.Move(file + ".tmp", file, true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+}
