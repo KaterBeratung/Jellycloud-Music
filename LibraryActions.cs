@@ -156,6 +156,7 @@ public sealed partial class MainWindow
             if(FindAlbum(t)!=null) Item("Zum Album","\uE93C",()=>OpenAlbum(t));
             Item("Zum Künstler","\uE77B",()=>OpenArtist(t,anchor));
         }
+        if(ShowInPlaylist(t) is {} shown) fly.Items.Add(shown);
         ExtendSongMenu(t,fly.Items);
         fly.ShowAt(anchor);
     }
@@ -180,7 +181,7 @@ public sealed partial class MainWindow
             }
         }
         catch(Exception ex){if(api==server)HandleError(ex);}
-        finally {saving.Remove(t.Id); MarkRows();}
+        finally {saving.Remove(t.Id); MarkRows(); ShowSideGroups();}
     }
 
     private async void ToggleLike(Track t)

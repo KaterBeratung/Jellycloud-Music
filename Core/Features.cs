@@ -8,6 +8,8 @@ public sealed record Playlist(string Name, string[] TrackIds, bool Manual, bool 
     public string? DisplayName { get; init; }
     // private, shared oder public
     public string Visibility { get; init; } = "private";
+    // Eigenes Bild auf dem Server (Pfad für /playlist-cover), sonst leer.
+    public string? Cover { get; init; }
     public bool Favorite { get; init; }
     public bool Followed { get; init; }
     public bool Writable => Manual && !Liked && (Mine || CanEditTracks);

@@ -79,6 +79,45 @@ public static class Motion
         visual.StartAnimation("Opacity", Value(visual.Compositor, 1, milliseconds, 0));
     }
 
+    // Wieder ganz sichtbar, etwa wenn ein Bild wiederverwendet wird, das noch auf sein Laden wartete.
+    public static void Settle(UIElement element)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.StopAnimation("Opacity");
+        visual.Opacity = 1;
+    }
+
+    // Bilder aus dem Netz sind erst nach dem Laden da. Bis dahin bleiben sie unsichtbar und blenden
+    // dann ein. Erst beim Fertigwerden anzufangen hieße: kurz sichtbar, weg, wieder da.
+    public static void Arrive(Image image)
+    {
+        if (!On) return;
+        var visual = ElementCompositionPreview.GetElementVisual(image);
+        visual.Opacity = 0;
+        var timer = image.DispatcherQueue.CreateTimer();
+        var waiting = true;
+        void Done()
+        {
+            if (!waiting) return;
+            waiting = false;
+            timer.Stop();
+            if (visual.Opacity > 0) return;
+            visual.Opacity = 1;
+            FadeIn(image);
+        }
+        RoutedEventHandler? opened = null;
+        ExceptionRoutedEventHandler? failed = null;
+        opened = (_, _) => { image.ImageOpened -= opened; image.ImageFailed -= failed; Done(); };
+        failed = (_, _) => { image.ImageOpened -= opened; image.ImageFailed -= failed; Done(); };
+        image.ImageOpened += opened;
+        image.ImageFailed += failed;
+        // Meldet Windows nichts, bleibt das Bild trotzdem nicht für immer unsichtbar.
+        timer.Interval = TimeSpan.FromSeconds(6);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) => Done();
+        timer.Start();
+    }
+
     // Für Dinge, die ein- und ausgeblendet werden: Meldungen, Zurück-Knopf, Leisten.
     public static void Appear(UIElement element, float fromY = 10)
     {
@@ -178,6 +217,7 @@ public sealed partial class MainWindow
         Hover.Card(HeroArt, HeroArt);
 
         ViewPane.ViewChanged += (_, _) => ShowPin();
+        SettingsPane.ViewChanged += (_, _) => ShowPin();
         var watching = false;
         Songs.SizeChanged += (_, _) =>
         {
@@ -192,7 +232,5 @@ public sealed partial class MainWindow
         Motion.Appear(LyricsTools, 14);
         Motion.Soft(ExpandHint);
         Motion.Scale(ExpandGlyph, .6f, 1);
-        foreach (var image in new[] { Artwork, LargeImage, FeatureImage })
-            image.ImageOpened += (_, _) => Motion.FadeIn(image);
     }
 }

@@ -26,6 +26,8 @@ public sealed class Settings
     public bool ShowAlbum { get; set; } = true;
     public bool ShowAdded { get; set; } = true;
     public bool ShowDownload { get; set; } = true;
+    // Ist in der Seitenleiste der Abschnitt „Mehr“ aufgeklappt?
+    public bool SidebarMore { get; set; }
     public double Volume { get; set; } = 70;
     public int Repeat { get; set; }
     public bool Shuffle { get; set; }

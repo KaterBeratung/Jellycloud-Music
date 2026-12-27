@@ -91,7 +91,8 @@ public sealed partial class MainWindow
         var button = new DropDownButton
         {
             Content = "ANZEIGE", Flyout = menu, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), Padding = new Thickness(8, 4, 8, 4),
+            Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), Padding = new Thickness(12, 5, 12, 5),
+            CornerRadius = new CornerRadius(14), Height = 28, Margin = new Thickness(0, 0, 0, 6),
             Foreground = (Brush)Application.Current.Resources["Muted"], HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center
         };

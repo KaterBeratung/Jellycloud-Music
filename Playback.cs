@@ -59,6 +59,7 @@ public sealed partial class MainWindow
         {
             if (closed || media == null) return;
             StopSource();
+            ShowVideo();
             Message(Notice, !HasSpeaker
                 ? NoSpeaker
                 : $"Wiedergabe fehlgeschlagen ({error.ExtendedErrorCode?.HResult:X8}). Prüfe Verbindung, Datei und Audiocodec.");
@@ -112,6 +113,7 @@ public sealed partial class MainWindow
         audioBuffer = null;
         clip?.Dispose();
         clip = null;
+        preparing = null;
         radio?.Dispose();
         radio = null;
     }
@@ -232,7 +234,17 @@ public sealed partial class MainWindow
             {
                 // Ohne Tongerät kann der Video-Player von Windows die App einfrieren, statt einen Fehler zu melden.
                 if (!HasSpeaker) { Message(Notice, NoSpeaker); ShowVideo(); return; }
-                if (show.File == null) Message(Notice, "Video wird vom Server vorbereitet · " + track.Title);
+                if (show.Path.StartsWith("api/music-video/preview", StringComparison.Ordinal))
+                {
+                    // Der Server holt eine Vorschau erst ganz. Erst danach bekommt der Player die Adresse, damit er nicht
+                    // in eine Zeitgrenze läuft und eine Absage des Servers im Klartext ankommt.
+                    preparing = System.Diagnostics.Stopwatch.StartNew();
+                    timer.Start();
+                    ShowVideo();
+                    await host.Prepare(show.Path, ct);
+                    ct.ThrowIfCancellationRequested();
+                    preparing = null;
+                }
                 clip = host.OpenMedia(show.Path);
                 media = MediaSource.CreateFromUri(clip.Address);
             }
@@ -331,7 +343,7 @@ public sealed partial class MainWindow
     {
         var session = player.PlaybackSession;
         var duration = media == null || radio != null ? 0 : session.NaturalDuration.TotalSeconds;
-        if (clip != null && media != null && duration > 0 && Notice.Text.StartsWith("Video wird vom Server", StringComparison.Ordinal)) Message(Notice);
+        if (VideoBox.Visibility == Visibility.Visible) UpdateVideoWait();
         var position = media == null ? 0 : session.Position.TotalSeconds;
         Observe(position,duration);
         if (queue.Current?.Id != heartId) UpdateHeart();

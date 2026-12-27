@@ -57,6 +57,7 @@ public sealed class Offline
         }
         finally { File.Delete(tmp); }
     }
+    public bool Any => Directory.Exists(folder) && Directory.EnumerateFiles(folder,"*.json").Any();
     public string Folder => folder;
     public long Size() => !Directory.Exists(folder) ? 0
         : new DirectoryInfo(folder).EnumerateFiles().Sum(f => f.Length);

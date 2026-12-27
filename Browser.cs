@@ -53,7 +53,10 @@ public sealed partial class MainWindow
         var bodyWidth=width-(compact?76:244);
         // Bei niedrigen Fenstern rücken die Einträge zusammen, damit Statistik und Verwaltung sichtbar bleiben.
         bool low = compact || Root.ActualHeight < 880;
-        foreach (var b in Tabs.Children.OfType<Button>())
+        MoreLabel.Visibility=V(!compact);
+        MoreNav.Margin=new Thickness(0,low ? 4 : 12,0,0);
+        MoreNav.HorizontalContentAlignment=compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        foreach (var b in Tabs.Children.OfType<Button>().Where(b => b.Tag is string))
         {
             var stack = (StackPanel)b.Content;
             stack.Children[1].Visibility = V(!compact);
@@ -62,7 +65,7 @@ public sealed partial class MainWindow
         }
         NavShell.Width=compact ? 68 : 236;
         Tabs.Margin=new Thickness(0,0,compact ? 6 : 8,0);
-        Tabs.Spacing=compact ? 0 : low ? 1 : 2;
+        Tabs.Spacing=2;
         SideRule.Margin=low ? new Thickness(12,4,12,4) : new Thickness(12,14,12,10);
         LibraryLabel.Margin=new Thickness(14,low ? 8 : 19,0,low ? 3 : 6);
         LibraryLabel.Visibility=PlaylistLinks.Visibility=AccountName.Visibility=V(!compact);
@@ -79,6 +82,7 @@ public sealed partial class MainWindow
             tab.FontSize=bodyWidth<520 ? 13 : 14;
         }
         ShowSimilar.Content=bodyWidth<520 ? "Ähnlich" : "Ähnliche Songs";
+        PlayerTabs.Spacing=bodyWidth<520 ? 4 : 8; PlayerTabs.InvalidateMeasure();
         SortLabel.Visibility=V(bodyWidth>760);
         HeroArt.Width = HeroArt.Height = Math.Clamp(bodyWidth*.26,110,230);
         HeroArt.Visibility = V(bodyWidth >= 545);
@@ -125,6 +129,7 @@ public sealed partial class MainWindow
         playlists=[]; likes.Clear(); index.Clear();
         Shelves.Children.Clear();
         Songs.Header=null;
+        Unpin();
         Tiles.ItemsSource=QueueList.ItemsSource=LyricsList.ItemsSource=null;
         ViewPane.Content=ExtraPane.Content=null;
         current=null; playerTab=0; playSource=null; similar.Clear();
@@ -269,8 +274,9 @@ public sealed partial class MainWindow
         BackBar.Visibility=V(trail.Count>0 && page is not ("Home" or "Player"));
         Adapt(Root.ActualWidth);
         AccountName.Text=SourceName.Text;
-        foreach (var b in Tabs.Children.OfType<Button>())
+        foreach (var b in Tabs.Children.OfType<Button>().Where(b => b.Tag is string))
             Selected(b,(string)b.Tag==page || page=="View" && current?.Nav==(string)b.Tag);
+        ShowSideGroups();
         SettingsButton.Background=page=="Settings" ? Ink(255,255,255,30) : Ink(0,0,0,0);
         HighlightSidebar();
         ShowModes();
@@ -309,7 +315,7 @@ public sealed partial class MainWindow
             visible=library;
             return;
         }
-        if(page=="Settings") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; ShowSettings(); return; }
+        if(page=="Settings") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; ShowSettings(); Pin("Einstellungen",SettingsTitle); return; }
         if(page=="View") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; return; }
         ShowCover(Backdrop,detail?.Art ?? library.FirstOrDefault());
         Backdrop.Opacity=page=="Detail"?.36:.16;
@@ -516,14 +522,17 @@ public sealed partial class MainWindow
         }
         Go("Detail",item,true);
     }
+    private static readonly BitmapImage?[] sleeves=new BitmapImage?[8];
+    // Dieselbe Instanz je Motiv: Ein neues Bild wäre erst einen Augenblick lang leer.
     private static BitmapImage Fallback(string id)
     {
         uint h=0;
         foreach(var c in id)h=unchecked(h*31+c);
-        return new BitmapImage(new Uri("ms-appx:///Assets/Sleeve"+(h%8)+".jpg"));
+        return sleeves[h%8]??=new BitmapImage(new Uri("ms-appx:///Assets/Sleeve"+(h%8)+".jpg"));
     }
     private void CoverShelf(Image image,Shelf s)
     {
+        if(s.List is {Cover.Length:>0} list && server!=null) { ShowListCover(image,s.Name,list.Cover!); return; }
         ShowCover(image,s.Art);
         if(s.Art==null)image.Source=Fallback(s.Name);
     }

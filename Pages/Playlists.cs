@@ -46,28 +46,6 @@ public sealed partial class MainWindow
         if (message != null) Message(Notice, message);
     }
 
-    private async Task RenameList(Playlist list)
-    {
-        var name = await Prompt("Playlist umbenennen", "Name", list.Title);
-        if (name == null || name == list.Title) return;
-        if (playlists.Any(p => p.Name != list.Name && p.Title.Equals(name, StringComparison.OrdinalIgnoreCase)))
-        { Message(Notice, "Es gibt schon eine Playlist mit diesem Namen."); return; }
-        if (server is not { } api)
-        {
-            playlists = playlists.Select(p => p.Name == list.Name ? p with { Name = name } : p).ToArray();
-            if (detail?.List?.Name == list.Name) detail = detail with { Name = name, List = list with { Name = name } };
-        }
-        else
-        {
-            // Importierte Playlists behalten ihren Namen und bekommen nur eine eigene Anzeige.
-            if (!list.Manual && !await EnsureWeb()) return;
-            var body = new Dictionary<string, object> { ["name"] = list.Name, ["new_name"] = name };
-            await api.Post(list.Manual ? "api/v1/playlists/rename" : "api/library/playlists/rename", body, lifetime.Token);
-            if (list.Manual && detail?.List?.Name == list.Name) detail = detail with { Name = name, List = list with { Name = name, DisplayName = null } };
-        }
-        await PlaylistsChanged("Umbenannt in „" + name + "“");
-    }
-
     private async Task DeleteList(Playlist list)
     {
         var text = list.Manual ? "Die Titel bleiben in deiner Mediathek."
@@ -82,49 +60,6 @@ public sealed partial class MainWindow
         }
         if (page == "Detail" && detail?.List?.Name == list.Name) Go("Lists");
         await PlaylistsChanged("Playlist gelöscht · " + list.Title);
-    }
-
-    private async Task ReorderList(Playlist list)
-    {
-        var items = new ObservableCollection<ListEntry>(list.TrackIds.Select(id => new ListEntry(id,
-            index.TryGetValue(id, out var t) ? t.ToString() : "Nicht verfügbarer Titel")));
-        if (items.Count < 2) { Message(Notice, "Hier gibt es nichts zu sortieren."); return; }
-        var view = new ListView
-        {
-            ItemsSource = items, CanReorderItems = true, CanDragItems = true, AllowDrop = true,
-            SelectionMode = ListViewSelectionMode.Single, Width = 460, Height = 420
-        };
-        var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(new TextBlock { Text = "Ziehe die Titel an die gewünschte Stelle." });
-        panel.Children.Add(view);
-        if (!await ShowDialog("Reihenfolge · " + list.Title, panel, "Speichern")) return;
-        var order = items.Select(i => i.Id).ToArray();
-        if (server is { } api)
-            await api.Put("api/v1/playlists/order", new Dictionary<string, object> { ["name"] = list.Name, ["track_ids"] = order }, lifetime.Token);
-        else playlists = playlists.Select(p => p.Name == list.Name ? p with { TrackIds = order } : p).ToArray();
-        await PlaylistsChanged("Reihenfolge gespeichert");
-    }
-
-    private async Task ChangeCover(Playlist list)
-    {
-        if (server is not { } api || !await EnsureWeb()) return;
-        var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.PicturesLibrary };
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-        foreach (var ext in new[] { ".jpg", ".jpeg", ".png", ".webp" }) picker.FileTypeFilter.Add(ext);
-        if (await picker.PickSingleFileAsync() is not { } file) return;
-        var bytes = await File.ReadAllBytesAsync(file.Path, lifetime.Token);
-        var type = file.FileType.ToLowerInvariant() switch { ".png" => "image/png", ".webp" => "image/webp", _ => "image/jpeg" };
-        await api.Upload(System.Net.Http.HttpMethod.Put, "api/library/playlists/cover?name=" + Downtify.Q(list.Name), bytes, type, lifetime.Token);
-        covers.Clear();
-        await PlaylistsChanged("Cover gespeichert");
-    }
-
-    private async Task RemoveCover(Playlist list)
-    {
-        if (server is not { } api || !await EnsureWeb()) return;
-        await api.Delete("api/library/playlists/cover?name=" + Downtify.Q(list.Name), lifetime.Token);
-        covers.Clear();
-        await PlaylistsChanged("Cover entfernt");
     }
 
     private async Task ShareList(Playlist list)
@@ -280,6 +215,7 @@ public sealed partial class MainWindow
             finally { saving.Remove(missing[i].Id); }
         }
         MarkRows();
+        ShowSideGroups();
         Message(Notice, "Offline verfügbar · " + item.Name);
     }
 }

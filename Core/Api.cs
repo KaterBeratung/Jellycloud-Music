@@ -68,6 +68,12 @@ public sealed partial class Downtify
     // Musikvideos samt Spulen, ebenfalls über die Weiterleitung auf diesem Rechner.
     public MediaRelay OpenMedia(string path) => new((range, ct) => Perform(HttpMethod.Get, path, null, ct, range: range));
 
+    // Lässt den Server eine Datei bereitlegen (eine Vorschau lädt er dafür erst herunter), ohne sie zu holen.
+    public async Task Prepare(string path, CancellationToken ct)
+    {
+        using var response = await Perform(HttpMethod.Get, path, null, ct, range: "bytes=0-0");
+    }
+
     public async Task<JsonElement> Call(HttpMethod method, string path, object? body, CancellationToken ct)
     {
         var radio = path.StartsWith("api/v1/radio", StringComparison.Ordinal);

@@ -35,8 +35,10 @@ public sealed partial class MainWindow
             var stack = new StackPanel { Spacing = 2 };
             if (kicker != null)
                 stack.Children.Add(new TextBlock { Text = kicker, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, CharacterSpacing = 115, Foreground = Muted });
-            stack.Children.Add(new TextBlock { Text = title, FontSize = 32, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            var head = new TextBlock { Text = title, FontSize = 32, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+            stack.Children.Add(head);
             if (subtitle.Length > 0) stack.Children.Add(new TextBlock { Text = subtitle, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
+            window.Pin(title, head);
             return Add(stack);
         }
 
@@ -49,9 +51,11 @@ public sealed partial class MainWindow
             grid.Children.Add(Cover(image, title, 156, round));
             var stack = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
             stack.Children.Add(new TextBlock { Text = kicker, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, CharacterSpacing = 115, Foreground = Muted });
-            stack.Children.Add(new TextBlock { Text = title, FontSize = 32, FontWeight = Microsoft.UI.Text.FontWeights.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
+            var head = new TextBlock { Text = title, FontSize = 32, FontWeight = Microsoft.UI.Text.FontWeights.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
+            stack.Children.Add(head);
             if (subtitle.Length > 0) stack.Children.Add(new TextBlock { Text = subtitle, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
             if (actions.Length > 0) stack.Children.Add(Wrap(new Thickness(0, 10, 0, 0), actions));
+            window.Pin(title, head);
             Grid.SetColumn(stack, 1);
             grid.Children.Add(stack);
             Add(grid);
@@ -163,9 +167,11 @@ public sealed partial class MainWindow
             var source = url;
             if (source != null && source.StartsWith("//", StringComparison.Ordinal)) source = "https:" + source;
             if (source != null && source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                Motion.Arrive(image);
                 image.Source = new BitmapImage(new Uri(source)) { DecodePixelWidth = (int)(size * 2) };
+            }
             else image.Source = Fallback(seed);
-            image.ImageOpened += (_, _) => Motion.FadeIn(image);
             return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(round ? size / 2 : size > 100 ? 18 : 10), Child = image, VerticalAlignment = VerticalAlignment.Center };
         }
 

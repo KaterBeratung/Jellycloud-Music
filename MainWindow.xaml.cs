@@ -367,9 +367,9 @@ public sealed partial class MainWindow : Window
         Refresh.Visibility = V(!offlineMode);
         Disconnect.Text = server == null ? "Schließen" : "Abmelden";
         PodcastLink.Visibility = V(server?.HasPodcasts == true);
-        DownloadsLink.Visibility = OfflineLink.Visibility = StatsLink.Visibility = ManageLink.Visibility = V(server != null);
+        DownloadsLink.Visibility = V(server != null);
         VideosLink.Visibility = V(server is { LibraryOnly: false });
-        DiscoverLink.Visibility = WatchLink.Visibility = V(server is { LibraryOnly: false });
+        DiscoverLink.Visibility = V(server is { LibraryOnly: false });
         Reindex();
         Go("Home");
         RestoreQueue();
@@ -378,14 +378,22 @@ public sealed partial class MainWindow : Window
 
     private void UnloadCover(object sender, RoutedEventArgs e)
     {
-        var image = (Image)sender;
+        // Beim Umhängen, etwa in einen Dialog, meldet Windows das Entfernen erst nach dem erneuten Laden.
+        if (!((Image)sender).IsLoaded) Drop((Image)sender);
+    }
+
+    private void Drop(Image image)
+    {
         if (image.Tag is CancellationTokenSource pending) pending.Cancel();
         image.Tag = null;
         image.Source = null;
+        Motion.Settle(image);
         if (image == Backdrop) backdropId = null;
     }
 
     private string? backdropId;
+    // Der Seitenhintergrund wird winzig geladen und dadurch weich. Schrift auf Covern stünde sonst riesig hinter den Überschriften.
+    private int Decode(Image image, int size) => image == Backdrop ? 48 : size;
 
     private void LoadCover(FrameworkElement sender, DataContextChangedEventArgs e) =>
         ShowCover((Image)sender, e.NewValue as Track);
@@ -394,39 +402,46 @@ public sealed partial class MainWindow : Window
     {
         // Neu laden würde den Hintergrund bei jedem Seitenwechsel aufblitzen lassen.
         if (image == Backdrop && track != null && image.Source != null && backdropId == track.Id) return;
-        UnloadCover(image, new RoutedEventArgs());
-        if (track == null) return;
+        // Große Bilder tauschen erst, wenn das neue da ist. Zeilen und Kacheln werden wiederverwendet
+        // und leeren sofort, sonst stünde kurz ein falsches Cover da.
+        var large = image == Backdrop || image == LargeImage || image == Artwork || image == FeatureImage;
+        if (track == null) { Drop(image); return; }
+        if (image.Tag is CancellationTokenSource pending) pending.Cancel();
+        image.Tag = null;
+        Motion.Settle(image);
         if (image == Backdrop) backdropId = track.Id;
-        image.Source = Fallback(track.Key + (track.Album.Length == 0 ? track.Title : ""));
+        var seed = track.Key + (track.Album.Length == 0 ? track.Title : "");
         // Katalogtitel bringen ihre Bildadresse selbst mit.
         if (track.CoverUrl is { } address)
         {
-            image.Source = new BitmapImage(new Uri(address)) { DecodePixelWidth = 300 };
+            var uri = new Uri(address);
+            if (image.Source is BitmapImage shown && shown.UriSource == uri) return;
+            Motion.Arrive(image);
+            image.Source = new BitmapImage(uri) { DecodePixelWidth = Decode(image, large ? 600 : 300) };
             return;
         }
-        if (!track.HasCover) return;
+        if (!track.HasCover) { image.Source = Fallback(seed); return; }
+        int size = image == FeatureImage || image == LargeImage || image == Backdrop ? 600 :
+            image.Parent is Canvas ? 600 : image == Artwork || image.Parent is Grid ? 150 : 300;
+        var key = Decode(image, size) + ":" + track.Id;
+        // Schon geladene Cover stehen sofort da. Ein Ersatzbild dazwischen würde flackern.
+        if (covers.TryGetValue(key, out var cached)) { image.Source = cached; return; }
+        if (!large) image.Source = null;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         image.Tag = request;
         var source = server;
-        int size = image == FeatureImage || image == LargeImage || image == Backdrop ? 600 :
-            image.Parent is Canvas ? 600 : image == Artwork || image.Parent is Grid ? 150 : 300;
-        var key = size + ":" + track.Id;
         try
         {
             await coverSlots.WaitAsync(request.Token);
             try
             {
-                if (covers.TryGetValue(key, out var cached))
-                {
-                    if (!request.IsCancellationRequested && source == server) image.Source = cached;
-                    return;
-                }
-                var bmp = new BitmapImage { DecodePixelWidth = size };
-                if (track.LocalPath is { } path)
+                var bmp = new BitmapImage { DecodePixelWidth = Decode(image, size) };
+                if (covers.TryGetValue(key, out var ready)) bmp = ready;
+                else if (track.LocalPath is { } path)
                 {
                     var file = await StorageFile.GetFileFromPathAsync(path);
                     using var thumbnail = await file.GetThumbnailAsync(ThumbnailMode.MusicView, (uint)size, ThumbnailOptions.None);
-                    if (thumbnail?.Type != ThumbnailType.Image) return;
+                    if (thumbnail?.Type != ThumbnailType.Image) { if (!request.IsCancellationRequested) Put(image, Fallback(seed)); return; }
                     await bmp.SetSourceAsync(thumbnail);
                 }
                 else if (source != null)
@@ -437,9 +452,8 @@ public sealed partial class MainWindow : Window
                 }
                 if (!request.IsCancellationRequested && source == server)
                 {
-                    if (covers.Count >= 128) covers.Remove(covers.Keys.First());
-                    covers[key] = bmp;
-                    image.Source = bmp;
+                    Keep(key, bmp);
+                    Put(image, bmp);
                 }
             }
             finally { coverSlots.Release(); }
@@ -448,7 +462,23 @@ public sealed partial class MainWindow : Window
         {
             if (source == server && !closed) HandleError(ex);
         }
-        catch { /* Keep the fallback glyph when artwork is missing. */ }
+        catch (OperationCanceledException) { }
+        // Fehlt das Bild, steht das Ersatzcover da.
+        catch { if (!request.IsCancellationRequested) Put(image, Fallback(seed)); }
         finally { if (image.Tag == request) image.Tag = null; }
+    }
+
+    // Nur ein bisher leeres Bild blendet ein; ein Wechsel von Bild zu Bild geschieht ohne Lücke.
+    private static void Put(Image image, Microsoft.UI.Xaml.Media.ImageSource source)
+    {
+        var empty = image.Source == null;
+        image.Source = source;
+        if (empty) Motion.FadeIn(image);
+    }
+
+    private void Keep(string key, BitmapImage picture)
+    {
+        if (covers.Count >= 300 && !covers.ContainsKey(key)) covers.Remove(covers.Keys.First());
+        covers[key] = picture;
     }
 }

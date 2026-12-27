@@ -57,6 +57,8 @@ public sealed partial class MainWindow
         Show(HeroPlayIcon, HeroPlayLabel, playing && features.Length > 0 && playSource?.Key == SourceKey(features[featureIndex % features.Length]), "Abspielen");
         if (headPlay?.Content is StackPanel { Children.Count: > 0 } content && content.Children[0] is FontIcon icon)
             Round(icon, headPlay, here && page == "Detail");
+        // In der mitlaufenden Kopfzeile zeigt der Knopf bei Alben und Playlists denselben Zustand.
+        Round(PinnedPlayIcon, PinnedPlay, here && page == "Detail");
         NowSource.Visibility = V(playSource != null && queue.Current != null);
         NowSource.Content = playSource is { } source ? "♪ " + source.Name : "";
         HighlightSidebar();

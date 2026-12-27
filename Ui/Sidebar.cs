@@ -51,6 +51,29 @@ public sealed partial class MainWindow
         HighlightSidebar();
     }
 
+    // Selten Gebrauchtes steckt unter „Mehr“, damit die Leiste ruhig bleibt. Steht man auf einer
+    // dieser Seiten, ist der Abschnitt ohnehin offen.
+    private void ShowSideGroups()
+    {
+        var inside = page == "View" && current?.Nav is "Watches" or "Stats" or "Manage";
+        var open = settings.SidebarMore || inside;
+        MoreNav.Visibility = V(server != null);
+        WatchLink.Visibility = V(open && server is { LibraryOnly: false });
+        StatsLink.Visibility = ManageLink.Visibility = V(open && server != null);
+        MoreGlyph.Glyph = open ? "\uE70E" : "\uE70D";
+        Label(MoreNav, open ? "Weniger anzeigen" : "Beobachten, Statistik und Verwaltung anzeigen");
+        OfflineLink.Visibility = V(server != null && (page == "Offline" || offline?.Any == true));
+    }
+
+    private void ToggleMoreNav(object sender, RoutedEventArgs e)
+    {
+        var shown = StatsLink.Visibility == Visibility.Visible;
+        // Von einer Seite aus dem Abschnitt heraus bleibt er offen.
+        settings.SidebarMore = !shown;
+        SaveSettings();
+        ShowSideGroups();
+    }
+
     private void HighlightSidebar()
     {
         foreach (var button in PlaylistLinks.Children.OfType<Button>())

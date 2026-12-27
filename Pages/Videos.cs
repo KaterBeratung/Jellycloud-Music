@@ -19,6 +19,8 @@ public sealed partial class MainWindow
     // Im großen Player läuft statt des Tons das Video, sofern der Titel eines hat.
     private bool videoMode;
     private MediaRelay? clip;
+    // Solange der Server eine Vorschau noch holt: seit wann gewartet wird.
+    private System.Diagnostics.Stopwatch? preparing;
 
     private MusicVideo? VideoOf(Track track) => track.Video
         ?? (track.File is { } file ? videos.FirstOrDefault(v => v.File != null && Slashed(v.File) == Slashed(file)) : null);
@@ -66,21 +68,22 @@ public sealed partial class MainWindow
         StartTrack(track);
     }
 
-    private void ToggleVideo(object sender, RoutedEventArgs e) => SwitchVideo(clip == null);
+    private void ToggleVideo(object sender, RoutedEventArgs e) => SwitchVideo(clip == null && preparing == null);
 
     // ---------- Anzeige im großen Player ----------
 
     private void ShowVideo()
     {
-        var shown = page == "Player" && clip != null;
-        VideoFrame.SetMediaPlayer(shown && FullVideo.Visibility != Visibility.Visible ? player : null);
+        var shown = page == "Player" && (clip != null || preparing != null);
+        VideoFrame.SetMediaPlayer(shown && clip != null && FullVideo.Visibility != Visibility.Visible ? player : null);
         VideoBox.Visibility = V(shown);
         BigFrame.Visibility = V(!shown);
         var current = queue.Current;
         var available = current != null && current.Video == null && VideoOf(current) != null;
         VideoButton.Visibility = V(available);
-        VideoLabel.Text = clip != null ? "Cover zeigen" : "Video ansehen";
+        VideoLabel.Text = clip != null || preparing != null ? "Cover zeigen" : "Video ansehen";
         FullButton.Visibility = V(clip != null);
+        UpdateVideoWait();
         // Ein Video braucht Breite: Es bekommt den größeren Teil, schmal steht es allein.
         var narrow = Root.ActualWidth - NavShell.ActualWidth < 720;
         Expanded.ColumnDefinitions[0].Width = new GridLength(shown ? 15 : 9, GridUnitType.Star);
@@ -90,6 +93,17 @@ public sealed partial class MainWindow
         Grid.SetColumnSpan(LargeArt, narrow && shown ? 2 : 1);
         Grid.SetColumn(DetailPanel, narrow ? 0 : 1);
         Grid.SetColumnSpan(DetailPanel, narrow ? 2 : 1);
+    }
+
+    // Bis das Bild wirklich läuft, steht in der schwarzen Fläche, worauf man wartet.
+    private void UpdateVideoWait()
+    {
+        var pending = preparing != null || clip != null && player.PlaybackSession.NaturalDuration.TotalSeconds <= 0;
+        VideoWait.Visibility = V(pending);
+        VideoWaitRing.IsActive = pending;
+        if (pending) VideoWaitText.Text = preparing is { } since
+            ? $"Dein Server lädt die Vorschau herunter … {since.Elapsed.TotalSeconds:0} s"
+            : "Video wird geladen …";
     }
 
     private void SizeVideo(object sender, SizeChangedEventArgs e)
@@ -132,8 +146,9 @@ public sealed partial class MainWindow
         for (var i = 0; i < shown.Length; i++)
         {
             var (video, at) = (shown[i], i);
-            var picture = new Image { Stretch = Stretch.UniformToFill, Source = Fallback(video.Title) };
-            if (video.Poster != null) ShowPoster(picture, kit.Api, video.Poster, kit.Ct);
+            var picture = new Image { Stretch = Stretch.UniformToFill };
+            if (video.Poster != null) ShowPoster(picture, video.Title, kit.Api, video.Poster, kit.Ct);
+            else picture.Source = Fallback(video.Title);
             wall.Children.Add(VideoCard(picture, video.Title, video.Artist, () => PlayVideos(shown, at), null));
         }
         kit.Add(wall);
@@ -149,7 +164,13 @@ public sealed partial class MainWindow
         var wall = new WrapPanel { Spacing = CardGap, Margin = new Thickness(-CardPadding, -8, -CardPadding, 0) };
         foreach (var hit in hits)
         {
-            var picture = new Image { Stretch = Stretch.UniformToFill, Source = hit.Thumbnail != null ? new BitmapImage(new Uri(hit.Thumbnail)) { DecodePixelWidth = 500 } : Fallback(hit.Title) };
+            var picture = new Image { Stretch = Stretch.UniformToFill };
+            if (hit.Thumbnail != null)
+            {
+                Motion.Arrive(picture);
+                picture.Source = new BitmapImage(new Uri(hit.Thumbnail)) { DecodePixelWidth = 500 };
+            }
+            else picture.Source = Fallback(hit.Title);
             FrameworkElement corner;
             if (hit.Saved) corner = ServerMark(26, onCover: true);
             else
@@ -173,7 +194,6 @@ public sealed partial class MainWindow
     {
         if (hit.Saved && videos.FirstOrDefault(v => v.File != null && hit.File != null && Slashed(v.File) == Slashed(hit.File)) is { } own)
         { PlayVideos([own], 0); return; }
-        Message(Notice, "Video wird vom Server vorbereitet · " + hit.Title);
         PlayVideos([new MusicVideo(hit.SongTitle, hit.Artist, hit.Duration, hit.PreviewPath)], 0);
     }
 
@@ -261,7 +281,7 @@ public sealed partial class MainWindow
     }
 
     // Die Standbilder gibt der Server nur mit Anmeldung heraus.
-    private async void ShowPoster(Image picture, Downtify api, string path, CancellationToken ct)
+    private async void ShowPoster(Image picture, string seed, Downtify api, string path, CancellationToken ct)
     {
         try
         {
@@ -279,9 +299,10 @@ public sealed partial class MainWindow
                 if (posters.Count > 300) posters.Clear();
                 posters[path] = image;
             }
-            picture.Source = image;
+            Put(picture, image);
         }
-        // Ohne Standbild bleibt das Ersatzbild stehen.
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or OperationCanceledException or System.Runtime.InteropServices.COMException) { }
+        // Ohne Standbild steht das Ersatzbild da.
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or OperationCanceledException or System.Runtime.InteropServices.COMException)
+        { Put(picture, Fallback(seed)); }
     }
 }

@@ -36,7 +36,8 @@ public sealed partial class MainWindow
         building.Cancel();
         building = CancellationTokenSource.CreateLinkedTokenSource(this.view.Token);
         var ct = building.Token;
-        var panel = new StackPanel { Spacing = 14, Margin = new Thickness(30, 10, 30, 90) };
+        // Padding statt Margin: Auch am Rand soll das Mausrad weich gleiten.
+        var panel = new StackPanel { Spacing = 14, Padding = new Thickness(30, 10, 30, 90) };
         var offset = ViewPane.VerticalOffset;
         var kit = new PageKit(this, panel, api, ct);
         var back = keep ? null : returnTo;

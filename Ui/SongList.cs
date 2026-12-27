@@ -148,9 +148,14 @@ public sealed partial class MainWindow
         grid.ColumnDefinitions[2].Width = new GridLength(3, GridUnitType.Star);
         void Cell(int column, string text, SortKey key, int span = 1, HorizontalAlignment side = HorizontalAlignment.Left)
         {
+            // Die Fläche beim Überfahren steht rundum über den Text hinaus; der negative Rand hält den Text
+            // trotzdem bündig mit seiner Spalte.
+            const double Air = 12;
             var button = new Button
             {
-                Tag = (key, text), Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), Padding = new Thickness(0, 6, 0, 6),
+                Tag = (key, text), Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0),
+                Padding = new Thickness(Air, 5, Air, 5), CornerRadius = new CornerRadius(14), Height = 28, MinWidth = 28,
+                Margin = new Thickness(side == HorizontalAlignment.Right ? 0 : -Air, 0, side == HorizontalAlignment.Left ? 0 : -Air, 6),
                 HorizontalAlignment = side, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                 Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Muted"]
             };

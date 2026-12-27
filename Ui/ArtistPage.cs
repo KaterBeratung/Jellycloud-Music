@@ -12,7 +12,7 @@ namespace JellycloudMusic;
 public sealed partial class MainWindow
 {
     private readonly Dictionary<string, string> portraits = new(StringComparer.OrdinalIgnoreCase);
-    private Action? pinned;
+    private (string Page, FrameworkElement Anchor, Action? Play)? pinned;
 
     private static Brush Muted => (Brush)Application.Current.Resources["Muted"];
 
@@ -65,9 +65,9 @@ public sealed partial class MainWindow
                 ("Künstler-Radio", () => ArtistRadio(title)),
                 ("Alles laden", () => DownloadReleases(title, releases.Select(a => a.Str("url")).Where(u => u.Length > 0).ToArray()))
             };
-            kit.Add(ActionRow(play, shuffle, watch, kit.Menu(extra.ToArray())));
+            var actionRow = kit.Add(ActionRow(play, shuffle, watch, kit.Menu(extra.ToArray())));
             if (FindArtist(title) is { Tracks.Length: > 0 } local) kit.Add(OnServerRow(kit, local));
-            Pin(title, () => Play(queue.Shuffle ? -1 : 0), top.Length > 0);
+            Pin(title, actionRow, top.Length > 0 ? () => Play(queue.Shuffle ? -1 : 0) : null);
 
             if (top.Length > 0)
             {
@@ -117,8 +117,8 @@ public sealed partial class MainWindow
         play.Click += (_, _) => PlayEntries(rows, queue.Shuffle ? -1 : 0, name, Again);
         var shuffle = BigIcon("\uE8B1", "Zufällig abspielen", () => { SetShuffle(true); PlayEntries(rows, -1, name, Again); });
         shuffle.IsEnabled = rows.Length > 1;
-        kit.Add(ActionRow(play, shuffle));
-        Pin(name + " · Alle Titel", () => PlayEntries(rows, queue.Shuffle ? -1 : 0, name, Again), rows.Length > 0);
+        var actionRow = kit.Add(ActionRow(play, shuffle));
+        Pin(name + " · Alle Titel", actionRow, rows.Length > 0 ? () => PlayEntries(rows, queue.Shuffle ? -1 : 0, name, Again) : null);
 
         var lines = kit.Add(new StackPanel());
         TrackLines(kit, lines, rows, 0, Step, name, Again);
@@ -139,7 +139,7 @@ public sealed partial class MainWindow
 
     private StackPanel ArtistHead(Shelf item)
     {
-        var panel = new StackPanel { Spacing = 18, Margin = new Thickness(12, 4, 12, 0) };
+        var panel = new StackPanel { Spacing = 18, Margin = new Thickness(12, 14, 12, 0) };
         var records = albums.Count(a => a.Tracks.Any(item.Tracks.Contains));
         var line = (item.Tracks.Length == 1 ? "1 Titel" : item.Tracks.Length + " Titel")
             + (records == 0 ? "" : records == 1 ? "  ·  1 Album" : $"  ·  {records} Alben") + " in deiner Mediathek";
@@ -167,7 +167,7 @@ public sealed partial class MainWindow
         row.Children.Add(actions);
         panel.Children.Add(row);
         panel.Children.Add(ListFilter());
-        Pin(item.Name, () => PlayVisible(this, new RoutedEventArgs()), item.Tracks.Length > 0);
+        Pin(item.Name, row, item.Tracks.Length > 0 ? () => PlayVisible(this, new RoutedEventArgs()) : null);
         MarkSource();
         return panel;
     }
@@ -188,8 +188,9 @@ public sealed partial class MainWindow
             portraits[name] = address;
         }
         if (!address.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return;
-        UnloadCover(picture, new RoutedEventArgs());
-        picture.Source = new BitmapImage(new Uri(address)) { DecodePixelWidth = 1000 };
+        Drop(picture);
+        Motion.Arrive(picture);
+        picture.Source = new BitmapImage(new Uri(address)) { DecodePixelWidth = 600 };
     }
 
     // ---------- Bausteine ----------
@@ -197,63 +198,50 @@ public sealed partial class MainWindow
     private static Image Remote(string url, string seed)
     {
         var image = new Image { Stretch = Stretch.UniformToFill };
-        image.Source = url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-            ? new BitmapImage(new Uri(url)) { DecodePixelWidth = 1000 } : Fallback(seed);
-        image.ImageOpened += (_, _) => Motion.FadeIn(image, 420);
+        if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            Motion.Arrive(image);
+            image.Source = new BitmapImage(new Uri(url)) { DecodePixelWidth = 600 };
+        }
+        else image.Source = Fallback(seed);
         return image;
     }
 
-    // Ein quadratisches Foto füllt eine breite Fläche. Ausgeschnitten wird etwas oberhalb der Mitte, dort sind meist die Gesichter.
-    private static Canvas Framed(Image picture)
+    // Kopf wie bei Alben und Playlists: das ganze Foto rund neben dem Namen. Ein quadratisches
+    // Foto auf eine breite Fläche gezogen schnitt die Gesichter ab.
+    private Grid Banner(string name, string line, Image picture)
     {
-        var canvas = new Canvas();
-        canvas.Children.Add(picture);
-        canvas.SizeChanged += (_, e) =>
-        {
-            var (width, height) = (e.NewSize.Width, e.NewSize.Height);
-            var side = Math.Max(width, height);
-            picture.Width = picture.Height = side;
-            Canvas.SetLeft(picture, (width - side) / 2);
-            Canvas.SetTop(picture, (height - side) * .3);
-            canvas.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, width, height) };
-        };
-        return canvas;
-    }
-
-    private static Border Shade(double from)
-    {
-        var brush = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(0, 1) };
-        brush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, 8, 8, 10), Offset = from });
-        brush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(225, 8, 8, 10), Offset = 1 });
-        return new Border { Background = brush };
-    }
-
-    private Border Banner(string name, string line, Image picture)
-    {
+        var muted = Muted;
         var title = new TextBlock
         {
-            Text = name, FontSize = 58, FontWeight = Microsoft.UI.Text.FontWeights.Bold, TextWrapping = TextWrapping.Wrap,
-            MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, LineHeight = 66
+            Text = name, FontSize = 36, FontWeight = Microsoft.UI.Text.FontWeights.Bold, TextWrapping = TextWrapping.Wrap,
+            MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis
         };
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(26, 0, 26, 22), Spacing = 4 };
-        text.Children.Add(title);
-        if (line.Length > 0) text.Children.Add(new TextBlock { Text = line, FontSize = 14, Foreground = Ink(228, 226, 234), TextWrapping = TextWrapping.Wrap });
-        var layers = new Grid();
-        layers.Children.Add(Framed(picture));
-        layers.Children.Add(Shade(.35));
-        layers.Children.Add(text);
-        var frame = new Border { Height = 320, CornerRadius = new CornerRadius(20), Background = Ink(30, 30, 38), Child = layers };
-        frame.SizeChanged += (_, e) =>
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 6 };
+        text.Children.Add(new TextBlock
         {
-            var narrow = e.NewSize.Width < 620;
-            title.FontSize = narrow ? 34 : 58;
-            title.LineHeight = narrow ? 40 : 66;
-            var height = narrow ? 230 : 320;
-            if (frame.Height != height) frame.Height = height;
+            Text = "KÜNSTLER", FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, CharacterSpacing = 115, Foreground = muted
+        });
+        text.Children.Add(title);
+        if (line.Length > 0) text.Children.Add(new TextBlock { Text = line, FontSize = 14, Foreground = muted, TextWrapping = TextWrapping.Wrap });
+        var frame = new Border { Width = 200, Height = 200, CornerRadius = new CornerRadius(100), Background = Ink(30, 30, 38), Child = picture };
+        var head = new Grid { ColumnSpacing = 26 };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.ColumnDefinitions.Add(new ColumnDefinition());
+        head.Children.Add(frame);
+        Grid.SetColumn(text, 1);
+        head.Children.Add(text);
+        head.SizeChanged += (_, e) =>
+        {
+            var width = e.NewSize.Width;
+            var side = Math.Round(Math.Clamp(width * .22, 96, 220));
+            title.FontSize = width < 640 ? 25 : 36;
+            if (frame.Width == side) return;
+            frame.Width = frame.Height = side;
+            frame.CornerRadius = new CornerRadius(side / 2);
         };
-        return frame;
+        return head;
     }
-
     private static PillButton RoundPlay()
     {
         // Die versteckte Beschriftung braucht die Markierung der laufenden Quelle.
@@ -470,18 +458,22 @@ public sealed partial class MainWindow
 
     private Grid AboutCard(string name, double fans, string bio, string cover)
     {
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(26, 0, 26, 24), Spacing = 6, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 8 };
         if (fans > 0) text.Children.Add(new TextBlock { Text = $"{fans:N0} Fans", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        text.Children.Add(new TextBlock { Text = bio, TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = bio, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis });
         text.Children.Add(new TextBlock { Text = "Mehr lesen", FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = (Brush)Application.Current.Resources["Accent"] });
-        var layers = new Grid();
-        layers.Children.Add(Framed(Remote(cover, name)));
-        layers.Children.Add(Shade(.1));
-        layers.Children.Add(text);
+        var frame = new Border { Width = 148, Height = 148, CornerRadius = new CornerRadius(16), Background = Ink(30, 30, 38), Child = Remote(cover, name) };
+        var content = new Grid { ColumnSpacing = 20 };
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        content.ColumnDefinitions.Add(new ColumnDefinition());
+        content.Children.Add(frame);
+        Grid.SetColumn(text, 1);
+        content.Children.Add(text);
+        content.SizeChanged += (_, e) => frame.Width = frame.Height = e.NewSize.Width < 520 ? 92 : 148;
         var card = new Button
         {
-            Content = new Border { Height = 340, CornerRadius = new CornerRadius(20), Background = Ink(30, 30, 38), Child = layers },
-            Padding = new Thickness(0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(20),
+            Content = content, Background = Ink(255, 255, 255, 18),
+            Padding = new Thickness(16), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(20),
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, "Über " + name);
@@ -496,11 +488,16 @@ public sealed partial class MainWindow
 
     // ---------- Kopfzeile, die beim Scrollen mitläuft ----------
 
-    private void Pin(string name, Action play, bool playable)
+    // „anchor“ ist das Stück im Kopf der Seite, das der Leiste entspricht: Erst wenn es oben
+    // hinausgescrollt ist, erscheint sie.
+    private void Pin(string name, FrameworkElement anchor, Action? play = null)
     {
+        pinned = (page, anchor, play);
         PinnedName.Text = name;
-        PinnedPlay.IsEnabled = playable;
-        pinned = play;
+        PinnedPlay.Visibility = V(play != null);
+        // Beim Zurückgehen steht die Seite schon weiter unten, bevor der Kopf im Fenster hängt.
+        anchor.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, ShowPin);
+        MarkSource();
         ShowPin();
     }
 
@@ -510,8 +507,21 @@ public sealed partial class MainWindow
         ShowPin();
     }
 
-    private void ShowPin() => Pinned.Visibility = V(pinned != null && BackBar.Visibility == Visibility.Visible
-        && CurrentScroller() is { VerticalOffset: > 330 });
+    private void ShowPin()
+    {
+        var show = pinned is { } pin && pin.Page == page && pin.Anchor.IsLoaded && CurrentScroller() is { VerticalOffset: > 0 } scroller
+            && pin.Anchor.TransformToVisual(scroller).TransformPoint(new Windows.Foundation.Point(0, pin.Anchor.ActualHeight)).Y < 8;
+        if (show)
+        {
+            var back = BackBar.Visibility == Visibility.Visible;
+            Grid.SetRow(Pinned, back ? 0 : 1);
+            Pinned.Padding = new Thickness(back ? 78 : 30, 12, 30, 8);
+            Pinned.HorizontalAlignment = back ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+            Pinned.BorderThickness = new Thickness(0, 0, 0, back ? 0 : 1);
+            Pinned.Background = back ? null : (Brush)Application.Current.Resources["PageBrush"];
+        }
+        Pinned.Visibility = V(show);
+    }
 
-    private void PinnedClick(object sender, RoutedEventArgs e) => pinned?.Invoke();
+    private void PinnedClick(object sender, RoutedEventArgs e) => pinned?.Play?.Invoke();
 }

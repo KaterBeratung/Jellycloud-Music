@@ -134,6 +134,7 @@ public sealed partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { Message(Notice, "Nicht alle Dateien konnten entfernt werden. Läuft gerade eine davon?"); }
         ShowStorage();
+        ShowSideGroups();
     }
 
     // ---------- Zustand merken ----------

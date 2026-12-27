@@ -37,26 +37,13 @@ public sealed partial class MainWindow
             items.Add(new MenuFlyoutSeparator());
             if (list.Writable) items.Add(MenuItem("Titel hinzufügen", () => AddSongs(list), "\uE710"));
             var own = list is { Mine: true, Liked: false };
-            if (own) items.Add(MenuItem("Umbenennen", () => RenameList(list), "\uE70F"));
+            if (own) items.Add(MenuItem("Bearbeiten …", () => EditList(list), "\uE70F"));
             if (own && list.Manual && server != null) items.Add(MenuItem("Teilen …", () => ShareList(list), "\uE72D"));
             if (server != null && !list.Mine && !list.Liked)
                 items.Add(MenuItem(list.Followed ? "Nicht mehr folgen" : "Folgen", () => FollowList(list), list.Followed ? "\uE73E" : "\uE8FA"));
             if (Zippable(item)) items.Add(MenuItem("Als ZIP herunterladen", () => SaveArchive(item), "\uE896"));
-
-            // Seltener Gebrauchtes steckt eine Ebene tiefer, damit das Menü kurz bleibt.
-            var edit = new MenuFlyoutSubItem { Text = "Bearbeiten", Icon = new FontIcon { Glyph = "\uE713" } };
-            if (own && list.Manual)
-            {
-                edit.Items.Add(MenuItem("Reihenfolge ändern", () => ReorderList(list), "\uE8CB"));
-                if (server != null)
-                {
-                    edit.Items.Add(MenuItem("Cover hochladen", () => ChangeCover(list), "\uE898"));
-                    edit.Items.Add(MenuItem("Cover entfernen", () => RemoveCover(list), "\uE894"));
-                }
-            }
-            else if (own && server != null) edit.Items.Add(MenuItem("In eigene Playlist umwandeln", () => DetachList(list), "\uE71B"));
-            if (server != null && !list.Liked) edit.Items.Add(MenuItem("Kopie erstellen", () => CopyList(list), "\uE8C8"));
-            if (edit.Items.Count > 0) items.Add(edit);
+            if (own && !list.Manual && server != null) items.Add(MenuItem("In eigene Playlist umwandeln", () => DetachList(list), "\uE71B"));
+            if (server != null && !list.Liked) items.Add(MenuItem("Kopie erstellen", () => CopyList(list), "\uE8C8"));
         }
         else if (item.Podcast is { } show)
             items.Add(MenuItem("Podcast verwalten", () => { Open(PodcastView(show.Id)); return Task.CompletedTask; }, "\uE713"));
@@ -83,6 +70,35 @@ public sealed partial class MainWindow
             items.Add(new MenuFlyoutSeparator());
             items.Add(DangerItem("Playlist löschen", () => DeleteList(list)));
         }
+    }
+
+    // „In Playlist anzeigen“: die Playlists, in denen der Titel steckt. Die gerade offene zählt nicht.
+    private MenuFlyoutItemBase? ShowInPlaylist(Track track)
+    {
+        var open = page == "Detail" ? detail?.List?.Name : null;
+        var found = lists.Where(l => l.List!.Name != open && l.List.TrackIds.Contains(track.Id)).ToArray();
+        if (found.Length == 0) return null;
+        var sub = new MenuFlyoutSubItem { Text = "In Playlist anzeigen", Icon = new FontIcon { Glyph = "\uE90B" } };
+        foreach (var item in found) sub.Items.Add(Entry(item.Name, null, () => Reveal(item, track.Id)));
+        return sub;
+    }
+
+    // Öffnet die Playlist, rollt zum Titel und hebt ihn kurz hervor.
+    private void Reveal(Shelf list, string trackId)
+    {
+        Go("Detail", list, true);
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, async () =>
+        {
+            if (visible.FirstOrDefault(t => t.Id == trackId) is not { } target) return;
+            Songs.UpdateLayout();
+            Songs.ScrollIntoView(target, ScrollIntoViewAlignment.Leading);
+            await Task.Delay(120);
+            if (detail?.List?.Name != list.List!.Name || Songs.ContainerFromItem(target) is not ListViewItem row) return;
+            var idle = row.Background;
+            row.Background = Ink(255, 255, 255, 46);
+            await Task.Delay(1800);
+            row.Background = idle;
+        });
     }
 
     // Titel aus der Mediathek auswählen, die noch nicht in der Playlist sind.

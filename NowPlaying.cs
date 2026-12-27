@@ -60,6 +60,7 @@ public sealed partial class MainWindow
         if(t.Stream is {} entry && server is {LibraryOnly:false}) Item("Auf den Server laden",()=>Run(()=>Download([entry],entry.Name)));
         if(FindAlbum(t)!=null)Item("Zum Album",()=>OpenAlbum(t));
         Item("Zum Künstler",()=>OpenArtist(t));
+        if(ShowInPlaylist(t) is {} shown)menu.Items.Add(shown);
         menu.ShowAt(container);
     }
     private void PickQueue(object sender,ItemClickEventArgs e)

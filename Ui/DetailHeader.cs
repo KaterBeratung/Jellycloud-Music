@@ -94,7 +94,11 @@ public sealed partial class MainWindow
         }
 
         panel.Children.Add(ListFilter());
-        MarkSource();
+        Pin(item.Name, line, item.Tracks.Length == 0 ? null : () =>
+        {
+            if (IsSource(SourceKey(item))) Toggle(this, new RoutedEventArgs());
+            else PlayVisible(this, new RoutedEventArgs());
+        });
         return panel;
     }
 
@@ -135,6 +139,7 @@ public sealed partial class MainWindow
         if (item.List is { } list)
         {
             if (list.Writable) yield return Action("\uE710", "Hinzufügen", button => Run(() => AddSongs(list), button));
+            if (list is { Mine: true, Liked: false }) yield return Action("\uE70F", "Bearbeiten", button => Run(() => EditList(list), button));
             if (server != null && list is { Mine: true, Liked: false, Manual: true })
                 yield return Action("\uE72D", "Teilen", button => Run(() => ShareList(list), button));
             else if (server != null && !list.Mine && !list.Liked)
@@ -162,7 +167,7 @@ public sealed partial class MainWindow
     {
         var round = item.Portrait ? size / 2 : 18;
         var frame = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(round), VerticalAlignment = VerticalAlignment.Center };
-        frame.Child = item.List != null ? Mosaic(item, size) : Picture(item.Art, item.Name);
+        frame.Child = item.List != null ? (FrameworkElement)ListArt(item, size) : Picture(item.Art, item.Name);
         return frame;
     }
 

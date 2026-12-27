@@ -1,4 +1,5 @@
 #if DEBUG
+using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics.Imaging;
@@ -78,9 +79,21 @@ public sealed partial class MainWindow
                 File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
                 return;
             }
+            if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_POLISH")=="1")
+            {
+                await CapturePolish(Shot);
+                File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
+                return;
+            }
             if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_VIDEO")=="1")
             {
                 await CaptureVideo(Shot);
+                File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
+                return;
+            }
+            if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_HOVER")=="all")
+            {
+                await CaptureHoverAll(Shot);
                 File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
                 return;
             }
@@ -325,6 +338,33 @@ public sealed partial class MainWindow
         Go("Tracks"); PlayFrom(visible[0]); await Task.Delay(1500);
         QueueView(this,new RoutedEventArgs()); SimilarView(this,new RoutedEventArgs()); await Hovered("hover-similar",3500);
     }
+    // Alle Knöpfe zugleich im Zustand „Zeiger darüber“: So fallen zu enge oder abgeschnittene Flächen auf.
+    private async Task CaptureHoverAll(Func<string,Task> shot)
+    {
+        void Show(DependencyObject at)
+        {
+            if(at is FrameworkElement { Visibility: Visibility.Collapsed })return;
+            if(at is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase or Microsoft.UI.Xaml.Controls.ComboBox)
+                VisualStateManager.GoToState((Microsoft.UI.Xaml.Controls.Control)at,"PointerOver",false);
+            for(var i=0;i<Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(at);i++)
+                Show(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(at,i));
+        }
+        async Task All(string name,int wait=2500){await Task.Delay(wait);Show(Root);await shot(name);}
+        Go("Home"); await All("all-home",9000);
+        Go("Tracks"); await All("all-tracks");
+        if(lists.FirstOrDefault(l=>l.Tracks.Length>0) is { } list){Go("Detail",list,true); await All("all-playlist");}
+        if(FindArtist("Kevin MacLeod") is { } artist){Go("Detail",artist,true); await All("all-artist",6000);}
+        Open(ArtistView(null,"Kevin MacLeod")); await All("all-artistonline",9000);
+        ViewPane.ChangeView(null,ViewPane.ScrollableHeight,null,true); await All("all-artistabout",4000);
+        Go("Settings"); await All("all-settings");
+        Open(DownloadsView()); await All("all-downloads");
+        Go("Tracks"); PlayFrom(visible[0]); await Task.Delay(1500);
+        QueueView(this,new RoutedEventArgs()); await All("all-player",3000);
+        var scale=Root.XamlRoot.RasterizationScale;
+        AppWindow.Resize(new((int)(560*scale),(int)(760*scale)));
+        Go("Tracks"); await All("all-narrow");
+        if(lists.FirstOrDefault(l=>l.Tracks.Length>0) is { } small){Go("Detail",small,true); await All("all-narrowplaylist");}
+    }
     // Drückt den ersten Knopf der Seite, dessen Name passt.
     private void Press(Func<string,bool> wanted)
     {
@@ -386,6 +426,81 @@ public sealed partial class MainWindow
         var before=queue.Items.Count; var last=queue.Index; Skip(1); await Task.Delay(1500);
         File.AppendAllText("obj/pages.log",$"Ende der Liste: Titel {before}→{queue.Items.Count}, Stelle {last}→{queue.Index}, läuft {queue.Current?.Title}"+Environment.NewLine);
     }
+    // Kopfzeile beim Scrollen, Spaltenköpfe, „Playlist bearbeiten“, Seitenleiste und Abstände.
+    private async Task CapturePolish(Func<string,Task> shot)
+    {
+        var api=server!;
+        void Log(string line)=>File.AppendAllText("obj/pages.log",line+Environment.NewLine);
+        if(!api.SignedIn) await api.SignInWeb("admin","downtify",default);
+        const string First="Prüfliste", Renamed="Prüfliste neu";
+        async Task Clean()
+        {
+            foreach(var old in (await api.Playlists(default)).Where(p=>p.Name is First or Renamed))
+                await api.Delete("api/v1/playlists?name="+Core.Downtify.Q(old.Name),default);
+        }
+        await Clean();
+        await api.Post("api/v1/playlists",new{name=First},default);
+        await api.Post("api/v1/playlists/tracks",new{name=First,add=library.Take(14).Select(t=>t.Id).ToArray()},default);
+        await PlaylistsChanged();
+        Shelf Find(string title)=>lists.First(x=>x.List!.Title==title);
+        void Pinned_(string where)=>Log($"{where}: Kopfzeile={Pinned.Visibility} „{PinnedName.Text}“ Zeile={Microsoft.UI.Xaml.Controls.Grid.GetRow(Pinned)}");
+        Go("Detail",Find(First),true); await shot("playlist");
+        var header=columnHead!.Children.OfType<Microsoft.UI.Xaml.Controls.Button>().First(b=>b.Tag is (Core.SortKey.Title,string));
+        VisualStateManager.GoToState(header,"PointerOver",false); await shot("columnhover");
+        VisualStateManager.GoToState(header,"Normal",false);
+        Descendant<Microsoft.UI.Xaml.Controls.ScrollViewer>(Songs)!.ChangeView(null,600,null,true);
+        await shot("pinned"); Pinned_("Playlist gescrollt");
+
+        var editing=EditList(Find(First).List!); await Task.Delay(1800);
+        var dialog=Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot)
+            .Select(p=>p.Child).OfType<Microsoft.UI.Xaml.Controls.ContentDialog>().First();
+        static T? Named<T>(DependencyObject at,Func<T,bool> wanted) where T:DependencyObject
+        {
+            if(at is T hit && wanted(hit))return hit;
+            for(var i=0;i<Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(at);i++)
+                if(Named(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(at,i),wanted) is {} found)return found;
+            return null;
+        }
+        await Capture("editor",dialog);
+        var before=editRows!.Count;
+        editRows.RemoveAt(0); editRows.Move(0,2);
+        var expected=editRows.Select(r=>r.Id).ToArray();
+        Named<Microsoft.UI.Xaml.Controls.TextBox>(dialog,_=>true)!.Text=Renamed;
+        var ok=Named<Microsoft.UI.Xaml.Controls.Button>(dialog,b=>b.Name=="PrimaryButton")!;
+        ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer
+            .CreatePeerForElement(ok).GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Invoke)).Invoke();
+        await editing; await Task.Delay(1500);
+        var saved=(await api.Playlists(default)).FirstOrDefault(p=>p.Name==Renamed);
+        Log($"Bearbeiten: {before}→{saved?.TrackIds.Length} Titel, Reihenfolge stimmt={saved?.TrackIds.SequenceEqual(expected)}, offen={page} {detail?.Name} · {Notice.Text}");
+
+        await api.Upload(System.Net.Http.HttpMethod.Put,"api/library/playlists/cover?name="+Core.Downtify.Q(Renamed),
+            File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"Assets","Jellycloud.png")),"image/png",default);
+        covers.Clear(); await PlaylistsChanged(); await Task.Delay(1500);
+        Log($"Eigenes Bild: {Find(Renamed).List!.Cover}");
+        await shot("cover");
+
+        var target=Find(Renamed).List!.TrackIds[^1];
+        Go("Tracks"); var song=library.First(t=>t.Id==target);
+        Log($"In Playlist anzeigen angeboten: {ShowInPlaylist(song) is not null}");
+        Reveal(Find(Renamed),target); await Task.Delay(100); await shot("reveal"); Log($"Gezeigt: {page} {detail?.Name}");
+        if(FindArtist("Kevin MacLeod") is {} artist){Go("Detail",artist,true); await Task.Delay(6000); await shot("artist");}
+        Open(ArtistView(null,"Kevin MacLeod")); await Task.Delay(9000); await shot("artistonline");
+        ViewPane.ChangeView(null,ViewPane.ScrollableHeight,null,true); await Task.Delay(4000); await shot("artistabout"); Pinned_("Künstler gescrollt");
+
+        Go("Settings"); await Task.Delay(1500); SettingsPane.ChangeView(null,520,null,true);
+        await shot("settingsscrolled"); Pinned_("Einstellungen gescrollt");
+        trail.Clear(); Open(StatsView()); await Task.Delay(3000); ViewPane.ChangeView(null,400,null,true);
+        await shot("viewscrolled"); Pinned_("Statistik gescrollt");
+        Go("Home"); await Task.Delay(1500); await shot("sidebar"); ToggleMoreNav(this,new RoutedEventArgs()); await shot("sidebarmore");
+        ToggleMoreNav(this,new RoutedEventArgs());
+        Go("Tracks"); PlayFrom(visible[0]); await Task.Delay(1500); QueueView(this,new RoutedEventArgs()); LyricsView(this,new RoutedEventArgs());
+        await shot("tabs");
+        var scale=Root.XamlRoot.RasterizationScale;
+        AppWindow.Resize(new((int)(560*scale),(int)(760*scale))); await Task.Delay(1500); await shot("tabsnarrow");
+        Go("Detail",Find(Renamed),true); await Task.Delay(1000); await shot("playlistnarrow");
+        Descendant<Microsoft.UI.Xaml.Controls.ScrollViewer>(Songs)!.ChangeView(null,600,null,true); await shot("pinnednarrow");
+        await Clean();
+    }
     // Musikvideos: suchen, Vorschau, zum Titel speichern, abspielen, spulen, Vollbild und zurück zum Ton.
     private async Task CaptureVideo(Func<string,Task> shot)
     {
@@ -414,6 +529,14 @@ public sealed partial class MainWindow
         Log($"Treffer: {hits.Length}, zur Mediathek gehörig: {hits.Count(h=>h.File!=null)}");
         foreach(var h in hits.Take(6))Log("  "+h.Title+" / "+h.Artist+" / "+h.Duration+" / "+h.File);
         var hit=hits.FirstOrDefault(h=>h.File!=null && h.Duration is >20 and <600) ?? hits.First(h=>h.Duration is >20 and <400);
+        var fresh=hits.LastOrDefault(h=>h.Duration is >20 and <400)??hit;
+        foreach(var round in new[]{"erstes Mal","noch einmal"})
+        {
+            var took=System.Diagnostics.Stopwatch.StartNew(); await api.Prepare(fresh.PreviewPath,default);
+            Log($"Vorschau bereit ({round}) nach {took.Elapsed.TotalSeconds:0.0} s");
+        }
+        // Die Warteanzeige selbst, ohne Tongerät sonst nicht zu sehen.
+        QueueView(this,new RoutedEventArgs()); preparing=System.Diagnostics.Stopwatch.StartNew(); ShowVideo(); await shot("videowait"); preparing=null; ShowVideo();
         Watch(hit); await Playing("Vorschau"); await shot("videopreview");
         try{await SaveVideo(hit);}catch(Exception ex){Log("Speichern: "+ex.Message);}
         await Task.Delay(2000); await LoadVideos(api,default);

@@ -143,7 +143,6 @@ public sealed partial class MainWindow
         var picture = new Image { Stretch = Stretch.UniformToFill };
         picture.Unloaded += UnloadCover;
         picture.Loaded += (_, _) => CoverShelf(picture, item);
-        picture.ImageOpened += (_, _) => Motion.FadeIn(picture);
         var card = CardShell(new Border { Width = CardCover, Height = CardCover, Child = picture }, item.Portrait, item.ToString(),
             () => Enter(item), item.Podcast == null && item.Tracks.Length > 0 ? () => PlayShelf(item, false) : null, item.Name);
         var name = new LinkButton
@@ -273,7 +272,6 @@ public sealed partial class MainWindow
         if (tile.FindName("TileCover") is Border cover) Motion.Scale(cover, over ? 1.02f : 1, 240);
         if (tile.FindName("TilePlayButton") is Button play) Motion.Reveal(play, over);
     }
-    private void CoverOpened(object sender, RoutedEventArgs e) => Motion.FadeIn((UIElement)sender);
     private void TilePlayFocus(object sender, RoutedEventArgs e) => ((UIElement)sender).Opacity = 1;
     private void TilePlayBlur(object sender, RoutedEventArgs e) => ((UIElement)sender).Opacity = 0;
     private void TilePlay(object sender, RoutedEventArgs e)
