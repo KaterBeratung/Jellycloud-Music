@@ -69,7 +69,7 @@
        <PasswordBox x:Name="Password" PlaceholderText="Passwort" AutomationProperties.Name="Passwort" Height="48" CornerRadius="24" Padding="20,13,8,0" PasswordChanged="PasswordTyped"/>
       </StackPanel>
       <StackPanel x:Name="CodeMode" Spacing="8" Visibility="Collapsed">
-       <TextBox x:Name="Code" PlaceholderText="Kopplungscode (XXXX-XXXX)" AutomationProperties.Name="Kopplungscode" Height="48" CornerRadius="24" Padding="20,13,8,0" TextChanged="LoginTyped"/>
+       <local:CodeInput x:Name="Code" TextChanged="LoginTyped"/>
        <TextBlock x:Name="CodeHint" FontSize="13" Text="Den Code findest du in Downtify unter Einstellungen › Apps." TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Muted}"/>
       </StackPanel>
       <TextBlock x:Name="Insecure" FontSize="13" Text="HTTP überträgt Zugangsdaten unverschlüsselt. Verwende nach Möglichkeit HTTPS." Foreground="#FFD499" TextWrapping="Wrap" TextAlignment="Center" Visibility="Collapsed"/>

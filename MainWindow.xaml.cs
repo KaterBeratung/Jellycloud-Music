@@ -155,6 +155,8 @@ public sealed partial class MainWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SwitchMode, SwitchLabel.Text);
         Password.Password = Code.Text = "";
         Message(LoginError);
+        // Erst nach dem Einblenden nimmt das Feld den Fokus an.
+        if (pairing) DispatcherQueue.TryEnqueue(() => Code.Box.Focus(FocusState.Programmatic));
     }
 
     private CancellationTokenSource? connecting;
@@ -225,8 +227,8 @@ public sealed partial class MainWindow : Window
         if (busy) { connecting?.Cancel(); return; }
         if (string.IsNullOrWhiteSpace(Address.Text))
         { Missing(Address, "Bitte gib die Adresse deines Downtify-Servers ein."); return; }
-        if (pairing && string.IsNullOrWhiteSpace(Code.Text))
-        { Missing(Code, "Bitte gib deinen Kopplungscode ein."); return; }
+        if (pairing && Code.Text.Length < CodeInput.Length)
+        { Missing(Code.Box, "Bitte gib die acht Zeichen deines Kopplungscodes ein."); return; }
         if (!pairing && (string.IsNullOrWhiteSpace(User.Text) || Password.Password.Length == 0))
         { Missing(string.IsNullOrWhiteSpace(User.Text) ? User : Password, "Bitte gib Benutzername und Passwort ein."); return; }
         await LoginAsync(null);
@@ -321,6 +323,8 @@ public sealed partial class MainWindow : Window
             {
                 Message(LoginError, Describe(ex));
                 if (server == null) ShowForm();
+                // Ein abgelehnter Code färbt die Kacheln, bis man wieder tippt.
+                Code.Invalid = pairing;
                 Shake();
             }
         }

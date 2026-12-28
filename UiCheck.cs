@@ -71,7 +71,12 @@ public sealed partial class MainWindow
             }
             Connect_Click(this,new RoutedEventArgs()); await Task.Delay(200); await Capture("login-missing"+tag);
             Address.Text="http://musik.beispiel.de"; User.Text="alex"; Password.Password="geheim"; await Capture("login-filled"+tag);
-            ToggleMode(this,new RoutedEventArgs()); await Capture("login-code"+tag);
+            ToggleMode(this,new RoutedEventArgs()); await Task.Delay(300); await Capture("login-code"+tag);
+            // Eingefügt mit Kleinbuchstaben und Strich; die ähnlichen Zeichen werden ersetzt.
+            Code.Text="k7q-oi"; await Task.Delay(300); await Capture("login-code-half"+tag);
+            File.WriteAllText("obj/code.log",Code.Text);
+            Code.Text="k7qm-3xpa9"; await Task.Delay(300); File.AppendAllText("obj/code.log"," "+Code.Text);
+            Code.Invalid=true; await Capture("login-code-wrong"+tag);
             ToggleMode(this,new RoutedEventArgs()); Address.Text="";
             ShowStart(); await Capture("login-start"+tag);
             ShowForm(); await Capture("login-back"+tag);
