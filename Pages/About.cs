@@ -87,7 +87,7 @@ public sealed partial class MainWindow
         page.Note("Schriften und Symbole stammen aus Windows und werden nicht mitgeliefert. Logo und Ersatzcover gehören zur App.");
 
         page.Heading("Marken");
-        page.Add(Prose("Microsoft und Windows sind Marken der Microsoft-Unternehmensgruppe. Spotify, YouTube, Deezer und andere Namen gehören ihren jeweiligen Inhabern."));
+        page.Add(Prose("Microsoft und Windows sind Marken der Microsoft-Unternehmensgruppe. Spotify, YouTube, Deezer, Discord und andere Namen gehören ihren jeweiligen Inhabern."));
         return Task.CompletedTask;
     }, NeedsServer: false);
 

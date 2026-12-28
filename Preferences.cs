@@ -54,6 +54,8 @@ public sealed partial class MainWindow
         AutoplaySwitch.IsOn = settings.KeepPlaying;
         ReportSwitch.IsOn = settings.ReportListens;
         LiveSwitch.IsOn = settings.LiveActivity;
+        DiscordSwitch.IsOn = settings.ShowOnDiscord;
+        DiscordRow.Visibility = V(Core.DiscordPresence.ApplicationId.Length > 0);
         AutoUpdateSwitch.IsOn = settings.AutoUpdate;
         filling = false;
     }
@@ -95,10 +97,12 @@ public sealed partial class MainWindow
         settings.KeepPlaying = AutoplaySwitch.IsOn;
         settings.ReportListens = ReportSwitch.IsOn;
         settings.LiveActivity = LiveSwitch.IsOn;
+        settings.ShowOnDiscord = DiscordSwitch.IsOn;
         settings.AutoUpdate = AutoUpdateSwitch.IsOn;
         if (!settings.ResumeQueue) settings.Last = null;
         ApplyAppearance();
         SaveSettings();
+        ShowDiscord();
     }
 
     private void SleepChanged(object sender, SelectionChangedEventArgs e)

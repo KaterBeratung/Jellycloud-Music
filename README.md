@@ -57,6 +57,10 @@ Die Einstellungen bieten vier Farbwelten aus dem Jellycloud Player, sechs Akzent
 | Strg + Komma | Einstellungen |
 | Esc, Alt + Pfeil links, Zurück-Taste der Maus | zurück |
 
+## Discord-Status
+
+„Auf Discord anzeigen“ in den Einstellungen (voreingestellt aus) zeigt im Discord-Profil „Hört zu“ mit Titel, Interpret, Album und Laufzeit, direkt über die Pipe des Discord-Programms und ohne zusätzliche Pakete (`Core/DiscordPresence.cs`). Die Application ID steht dort als `ApplicationId`; ist sie leer, erscheint der Schalter nicht. Das App-Symbol liegt im Developer Portal unter Rich Presence, Art Assets; sein Schlüssel steht in `Logo`. Ein echtes Cover gibt es nur, wenn der Titel eine Adresse auf einem der dort genannten öffentlichen Bildserver mitbringt.
+
 ## Info, Datenschutz und Lizenzen
 
 Ganz unten in den Einstellungen führt „Info“ zu Version, Datenschutz, Lizenzen und Impressum. Der Text zum Datenschutz steht in `Assets/Datenschutz.md`; die Seite unter `https://jellycloud.de/datenschutz/music/` soll dasselbe sagen. Wer ändert, was die App speichert oder wohin sie sich verbindet, passt ihn mit an. Nach einem Wechsel von Paketen oder SDK einmal bauen und `Tools/Licenses.ps1` ausführen: Das holt die Lizenztexte aus den Paketen nach `Assets/Licenses`.

@@ -1,7 +1,7 @@
 Gilt für die App „Jellycloud Music“ auf Windows  
 Stand: 28. Dezember 2026
 
-Es gibt keine Analyse, keine Werbung und kein Tracking. Die App verbindet sich mit dem Downtify-Server, den du selbst einträgst. Der Entwickler betreibt für die App keinen Server und speichert keine Daten über dich. Daneben sucht die App bei GitHub nach Updates und holt Bilder und manche Suchtreffer bei anderen Anbietern. Was das im Einzelnen heißt, steht unten.
+Es gibt keine Analyse, keine Werbung und kein Tracking. Die App verbindet sich mit dem Downtify-Server, den du selbst einträgst. Der Entwickler betreibt für die App keinen Server und speichert keine Daten über dich. Daneben sucht die App bei GitHub nach Updates und holt Bilder und manche Suchtreffer bei anderen Anbietern. Nur wenn du es einschaltest, zeigt sie in Discord, was du hörst. Was das im Einzelnen heißt, steht unten.
 
 ## Verantwortlicher
 
@@ -41,6 +41,14 @@ Beginnt die Adresse deines Servers mit http://, werden die Daten unverschlüssel
 Die installierte oder portable App sucht kurz nach dem Start und danach alle sechs Stunden in den Veröffentlichungen auf GitHub nach einer neuen Version, auch ohne Anmeldung. Dazu verbindet sie sich mit api.github.com, github.com und den Download-Servern unter githubusercontent.com (GitHub, Inc., USA). Geladen und installiert wird ein Update erst, wenn du zustimmst. GitHub sieht dabei deine IP-Adresse, den Zeitpunkt, welches Projekt abgefragt wird und dass Velopack mit seiner Versionsnummer anfragt. Angaben zu dir, deinem Server oder deiner Mediathek gehen nicht mit.
 
 Die automatische Suche ist voreingestellt an. Du schaltest sie unter „Einstellungen“, „App und Konto“, „Automatisch nach Updates suchen“ ab. Die Suche von Hand („Nach Updates suchen“) fragt nur, wenn du sie anklickst.
+
+## Discord-Status
+
+Der Schalter „Auf Discord anzeigen“ unter „Einstellungen“, „Wiedergabe“ ist voreingestellt aus. Schaltest du ihn ein und läuft Discord auf deinem Computer, gibt die App während der Wiedergabe an das Discord-Programm weiter: Titel, Interpret, Album, Beginn und Ende des laufenden Titels, ein Bild, die Kennung der App bei Discord und die Prozessnummer der App. Bei Podcasts sind das Angaben zur Folge und zur Sendung. Bei Dateien ohne Angaben kann der Titel der Dateiname sein. Discord, ein Anbieter aus den USA, zeigt diese Angaben in deinem Profil auch anderen, je nach deinen Einstellungen in Discord.
+
+Als Bild geht entweder das bei Discord hinterlegte App-Symbol mit oder, bei gestreamten Titeln aus dem Katalog, die öffentliche Adresse des Covers bei Spotify, YouTube, Deezer oder Apple. Von dort wird das Bild für Discord abgerufen. Adressen deines Servers, Zugangsschlüssel und private Links gehen nicht an Discord.
+
+Pause, Stopp, Abmelden und Beenden entfernen den Status. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 Buchst. a DSGVO). Du widerrufst sie, indem du den Schalter ausschaltest. Was Discord speichert, richtet sich nach der Datenschutzerklärung von Discord: https://discord.com/privacy.
 
 ## Andere Anbieter
 

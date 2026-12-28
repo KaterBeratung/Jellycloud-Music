@@ -18,6 +18,8 @@ public sealed class Settings
     public bool LiveActivity { get; set; } = true;
     // Kennung dieser Installation für Live-Aktivität und Fernsteuerung.
     public string PlayerId { get; set; } = Guid.NewGuid().ToString();
+    // Titel im Discord-Status zeigen. Nur, wer es selbst einschaltet.
+    public bool ShowOnDiscord { get; set; }
     public bool AutoUpdate { get; set; } = true;
     // Was in den Titellisten zu sehen ist.
     public bool ShowFormat { get; set; } = true;

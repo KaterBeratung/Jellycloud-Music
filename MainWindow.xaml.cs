@@ -67,6 +67,7 @@ public sealed partial class MainWindow : Window
             StopLive();
             sleep.Stop();
             closed = true;
+            StopDiscord();
             taskbar?.Dispose();
             lifetime.Cancel();
             server?.Dispose();

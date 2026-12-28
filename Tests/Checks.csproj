@@ -22,5 +22,6 @@
   <Compile Include="../Core/Deezer.cs" />
     <Compile Include="../Core/Sharing.cs" />
     <Compile Include="../Core/LibraryCache.cs" />
+    <Compile Include="../Core/DiscordPresence.cs" />
  </ItemGroup>
 </Project>

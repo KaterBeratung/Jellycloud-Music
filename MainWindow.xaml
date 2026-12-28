@@ -383,6 +383,10 @@
          <StackPanel VerticalAlignment="Center"><TextBlock Text="Einschlaf-Timer"/><TextBlock Text="Hält die Wiedergabe nach der gewählten Zeit an" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
          <ComboBox x:Name="SleepBox" Grid.Column="1" Width="190" VerticalAlignment="Center" SelectionChanged="SleepChanged" AutomationProperties.Name="Einschlaf-Timer"/>
         </Grid>
+        <Grid x:Name="DiscordRow" ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="Auf Discord anzeigen"/><TextBlock Text="Dein Discord-Profil zeigt, was gerade läuft" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+         <ToggleSwitch x:Name="DiscordSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Auf Discord anzeigen"/>
+        </Grid>
        </StackPanel>
       </Border>
 

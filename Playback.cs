@@ -363,6 +363,7 @@ public sealed partial class MainWindow
         if (shown != PlayIcon.Glyph) Motion.Pop(PlayIcon);
         TrackState();
         ShowTaskbar();
+        ShowDiscord();
     }
 
     private void Seek(object sender, RangeBaseValueChangedEventArgs e)

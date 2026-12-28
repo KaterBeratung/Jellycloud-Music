@@ -1,4 +1,5 @@
 using JellycloudMusic.Core;
+using System.IO.Pipes;
 using System.Net;
 using System.Text.Json;
 
@@ -129,7 +130,7 @@ Check(!line.Remove(1) && line.Remove(0) && line.Index==0 && line.Current==mixed[
 var prefs=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
 try
 {
-    Check(Settings.Load(prefs) is {Theme:"Midnight",Volume:70,LiveActivity:true},"Voreinstellungen ohne Datei");
+    Check(Settings.Load(prefs) is {Theme:"Midnight",Volume:70,LiveActivity:true,ShowOnDiscord:false},"Voreinstellungen ohne Datei");
     var mine=new Settings{Theme="AMOLED",Volume=300,Repeat=2,Last=new("k",["a"],"a")};
     mine.Sorting["Tracks"]=new(SortKey.Album,true);
     Check(mine.Save(prefs) && Settings.Load(prefs) is {Theme:"AMOLED",Volume:100,Repeat:2} back && back.Sorting["Tracks"]==new SortChoice(SortKey.Album,true)
@@ -286,6 +287,105 @@ using (var listed = JsonDocument.Parse(File.ReadAllText(Path.Combine(licenses, "
     Check(packages.All(p => parts.Any(x => x.Str("package") == (string?)p.Attribute("Include") && x.Str("version") == (string?)p.Attribute("Version"))),
         "Lizenzliste nennt die eingebundenen Pakete mit Version");
     Check(parts.SelectMany(x => x.Items("texts")).All(t => File.Exists(Path.Combine(licenses, t.Str("file")))), "Jeder genannte Lizenztext liegt bei");
+}
+
+// Discord-Status, gegen eine Attrappe mit eigenem Pipe-Namen: Ein laufendes Discord bleibt unberührt.
+var noon = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+var known = new Track("t1", "Lied", "Wer", "Platte", 200, true) { File = "Musik/lied.mp3" };
+var spotify = "https://i.scdn.co/image/ab67616d0000b273";
+Check(new[] { spotify, "https://i.ytimg.com/vi/abc/hqdefault.jpg", "https://lh3.googleusercontent.com/x=w544", "https://cdn-images.dzcdn.net/c.jpg" }
+    .All(u => DiscordPresence.PublicCover(u) == u), "Discord: öffentliche Cover");
+Check(new[] { null, "", "https://demo.invalid/music/api/v1/tracks/t1/cover", "http://i.scdn.co/a", "https://i.scdn.co:8443/a", "https://me:key@i.scdn.co/a",
+    "https://boese-scdn.co/a", "https://i.scdn.co.example.org/a", "https://4.3.2.1.bc.googleusercontent.com/a", "https://feeds.example.org/c.jpg?token=x",
+    "https://i.scdn.co/" + new string('a', 260) }.All(u => DiscordPresence.PublicCover(u) == null), "Discord: keine Server-, privaten oder überlangen Bildadressen");
+var shownStatus = DiscordPresence.Status(known, 30, 200, false, noon);
+Check(shownStatus is { Title: "Lied", Artist: "Wer", Album: "Platte", Image: DiscordPresence.Logo }
+    && shownStatus.Start == noon.ToUnixTimeMilliseconds() - 30_000 && shownStatus.End == shownStatus.Start + 200_000, "Discord: Mediathek-Titel mit Logo und Fortschritt");
+Check(DiscordPresence.Status(known with { CoverUrl = spotify }, 0, 0, false, noon) is { End: null } online && online.Image == spotify
+    && DiscordPresence.Status(known, 5, 200, true, noon).End == null, "Discord: Cover vom Bildserver, ohne Dauer und beim Radio kein Ende");
+var longTitle = DiscordPresence.Status(known with { Title = new string('x', 126) + "\U0001F3B5yz", Artist = "A", Album = "  " }, 0, 1, false, noon);
+Check(longTitle.Title.Length == 127 && longTitle.Title.EndsWith('…') && !longTitle.Title.Any(char.IsSurrogate)
+    && longTitle.Artist == "A\u200B" && longTitle.Album == "", "Discord: zwei bis 128 Zeichen, keine halben Zeichen");
+
+var pipeName = "jc-test-" + Guid.NewGuid().ToString("N") + "-";
+NamedPipeServerStream Fake() => new(pipeName + "0", PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+async Task<(int Op, string Json)> Receive(Stream from)
+{
+    using var limit = new CancellationTokenSource(5000);
+    var head = new byte[8];
+    await from.ReadExactlyAsync(head, limit.Token);
+    var data = new byte[System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(head.AsSpan(4))];
+    await from.ReadExactlyAsync(data, limit.Token);
+    return (System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(head), System.Text.Encoding.UTF8.GetString(data));
+}
+async Task Answer(Stream to, int op, string json)
+{
+    var data = System.Text.Encoding.UTF8.GetBytes(json);
+    var frame = new byte[8 + data.Length];
+    System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(frame, op);
+    System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(4), data.Length);
+    data.CopyTo(frame, 8);
+    await to.WriteAsync(frame);
+}
+async Task<(int Op, string Json)> Greet(NamedPipeServerStream server)
+{
+    using var limit = new CancellationTokenSource(5000);
+    await server.WaitForConnectionAsync(limit.Token);
+    var hello = await Receive(server);
+    await Answer(server, 1, """{"cmd":"DISPATCH","evt":"READY","data":{}}""");
+    return hello;
+}
+JsonElement Activity((int Op, string Json) frame)
+{
+    var args = JsonDocument.Parse(frame.Json).RootElement.GetProperty("args");
+    return args.TryGetProperty("activity", out var value) ? value : default;
+}
+TimeSpan quick = TimeSpan.FromMilliseconds(30), pause = TimeSpan.FromMilliseconds(100);
+var fake = Fake();
+var presence = new DiscordPresence("123", pipeName, quick, pause, pause);
+presence.Show(shownStatus);
+var greeting = await Greet(fake);
+Check(greeting is (0, """{"v":1,"client_id":"123"}"""), "Discord: Handschlag");
+var first = await Receive(fake);
+var sent = Activity(first);
+Check(first.Op == 1 && JsonDocument.Parse(first.Json).RootElement.Str("cmd") == "SET_ACTIVITY" && sent.Int("type") == 2 && sent.Int("status_display_type") == 1
+    && sent.Str("details") == "Lied" && sent.Str("state") == "Wer" && sent.Obj("assets").Str("large_image") == DiscordPresence.Logo && sent.Obj("assets").Str("large_text") == "Platte"
+    && sent.Obj("timestamps").Num("end") - sent.Obj("timestamps").Num("start") == 200_000, "Discord: „Hört zu“ mit Titel, Interpret, Album und Laufzeit");
+Check(!first.Json.Contains("http") && !first.Json.Contains("demo.invalid") && !first.Json.Contains("lied.mp3") && !first.Json.Contains("test-key"),
+    "Discord: keine Adressen, Pfade oder Schlüssel");
+await Answer(fake, 3, """{"n":1}""");
+Check(await Receive(fake) is (4, """{"n":1}"""), "Discord: Ping beantwortet");
+presence.Show(shownStatus with { Start = shownStatus.Start + 900, End = shownStatus.End + 900 });
+presence.Show(null);
+var cleared = await Receive(fake);
+Check(cleared.Op == 1 && Activity(cleared).ValueKind == JsonValueKind.Undefined, "Discord: kleine Zeitschwankung still, Pause entfernt den Status");
+var withCover = shownStatus with { Image = spotify };
+presence.Show(withCover);
+Check(Activity(await Receive(fake)).Obj("assets").Str("large_image") == spotify, "Discord: weiter nach der Pause");
+await Answer(fake, 1, """{"cmd":"SET_ACTIVITY","evt":"ERROR","data":{"code":4000}}""");
+var plainly = Activity(await Receive(fake));
+Check(plainly.Obj("assets").Str("large_image") == DiscordPresence.Logo && !plainly.TryGetProperty("status_display_type", out _), "Discord: nach Ablehnung schlicht mit Logo");
+// Discord wird beendet und neu gestartet.
+fake.Dispose();
+fake = Fake();
+await Greet(fake);
+Check(Activity(await Receive(fake)).Str("details") == "Lied", "Discord: nach Neustart wieder verbunden");
+// Wie Discord liest die Attrappe schon, während die App beendet wird.
+var reading = Receive(fake);
+presence.Dispose();
+var last = await reading;
+using (var limit = new CancellationTokenSource(5000))
+    Check(Activity(last).ValueKind == JsonValueKind.Undefined && await fake.ReadAsync(new byte[1], limit.Token) == 0, "Discord: beim Beenden entfernen und trennen");
+fake.Dispose();
+
+using (var alone = new DiscordPresence("123", pipeName, quick, pause, pause))
+{
+    var watchStart = System.Diagnostics.Stopwatch.StartNew();
+    alone.Show(shownStatus);
+    await Task.Delay(300);
+    alone.Show(null);
+    alone.Dispose();
+    Check(watchStart.ElapsedMilliseconds < 900, "Discord nicht gestartet: nichts passiert, nichts hängt");
 }
 
 if (args.Contains("--fixture"))
