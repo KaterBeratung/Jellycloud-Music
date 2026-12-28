@@ -46,14 +46,16 @@ Die automatische Suche ist voreingestellt an. Du schaltest sie unter „Einstell
 
 Der Schalter „Auf Discord anzeigen“ unter „Einstellungen“, „Wiedergabe“ ist voreingestellt aus. Schaltest du ihn ein und läuft Discord auf deinem Computer, gibt die App während der Wiedergabe an das Discord-Programm weiter: Titel, Interpret, Album, Beginn und Ende des laufenden Titels, ein Bild, die Kennung der App bei Discord und die Prozessnummer der App. Bei Podcasts sind das Angaben zur Folge und zur Sendung. Bei Dateien ohne Angaben kann der Titel der Dateiname sein. Discord, ein Anbieter aus den USA, zeigt diese Angaben in deinem Profil auch anderen, je nach deinen Einstellungen in Discord.
 
-Als Bild geht entweder das bei Discord hinterlegte App-Symbol mit oder, bei gestreamten Titeln aus dem Katalog, die öffentliche Adresse des Covers bei Spotify, YouTube, Deezer oder Apple. Von dort wird das Bild für Discord abgerufen. Adressen deines Servers, Zugangsschlüssel und private Links gehen nicht an Discord.
+Als Bild geht die öffentliche Adresse des Covers bei Spotify, YouTube, Deezer oder Apple mit, sonst die Adresse des App-Symbols bei Discord. Von dort wird das Bild für Discord abgerufen. Adressen deines Servers, Zugangsschlüssel und private Links gehen nicht an Discord.
+
+Hat ein Titel keine öffentliche Cover-Adresse, fragt die App Deezer (api.deezer.com) danach; dorthin gehen Künstler und Titel, ohne Konto und ohne Angaben zu deinem Server. Das geschieht nur bei eingeschaltetem Schalter und nicht für Radio, Podcasts und Videos.
 
 Pause, Stopp, Abmelden und Beenden entfernen den Status. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 Buchst. a DSGVO). Du widerrufst sie, indem du den Schalter ausschaltest. Was Discord speichert, richtet sich nach der Datenschutzerklärung von Discord: https://discord.com/privacy.
 
 ## Andere Anbieter
 
 - Bilder: Für Suche, Entdecken, Künstlerseiten, Podcasts und Musikvideos nennt dein Server Adressen von Bildern, die bei Musik-, Video- und Podcast-Anbietern liegen, etwa bei Spotify, YouTube oder Deezer. Die App lädt sie direkt dort. Der Anbieter sieht dabei deine IP-Adresse.
-- Deezer: Suchst du außerhalb deiner Mediathek, fragt die App Deezer (api.deezer.com) mit deinem Suchbegriff nach Playlists. Teilst du einen Titel oder kopierst du eine Playlist als Textliste mit Links, fragt sie Deezer nach Künstler und Titel. Dorthin geht nur das, ohne Konto und ohne Angaben zu deinem Server.
+- Deezer: Suchst du außerhalb deiner Mediathek, fragt die App Deezer (api.deezer.com) mit deinem Suchbegriff nach Playlists. Teilst du einen Titel oder kopierst du eine Playlist als Textliste mit Links, fragt sie Deezer nach Künstler und Titel, ebenso für ein fehlendes Cover im Discord-Status. Dorthin geht nur das, ohne Konto und ohne Angaben zu deinem Server.
 - song.link: Geteilte Links führen zu song.link. Die App selbst ruft diesen Dienst nicht auf.
 - Links: Klickst du auf einen Link, etwa zu einem Kaufangebot oder zu dieser Erklärung im Netz, öffnet ihn dein Browser. Dann gilt die Erklärung der jeweiligen Seite.
 

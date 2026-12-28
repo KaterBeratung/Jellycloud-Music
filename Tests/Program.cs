@@ -351,8 +351,9 @@ var sent = Activity(first);
 Check(first.Op == 1 && JsonDocument.Parse(first.Json).RootElement.Str("cmd") == "SET_ACTIVITY" && sent.Int("type") == 2 && sent.Int("status_display_type") == 1
     && sent.Str("details") == "Lied" && sent.Str("state") == "Wer" && sent.Obj("assets").Str("large_image") == DiscordPresence.Logo && sent.Obj("assets").Str("large_text") == "Platte"
     && sent.Obj("timestamps").Num("end") - sent.Obj("timestamps").Num("start") == 200_000, "Discord: „Hört zu“ mit Titel, Interpret, Album und Laufzeit");
-Check(!first.Json.Contains("http") && !first.Json.Contains("demo.invalid") && !first.Json.Contains("lied.mp3") && !first.Json.Contains("test-key"),
-    "Discord: keine Adressen, Pfade oder Schlüssel");
+var withoutLogo = first.Json.Replace(DiscordPresence.Logo, "");
+Check(!withoutLogo.Contains("http") && !first.Json.Contains("demo.invalid") && !first.Json.Contains("lied.mp3") && !first.Json.Contains("test-key"),
+    "Discord: keine Adressen außer dem App-Symbol, keine Pfade oder Schlüssel");
 await Answer(fake, 3, """{"n":1}""");
 Check(await Receive(fake) is (4, """{"n":1}"""), "Discord: Ping beantwortet");
 presence.Show(shownStatus with { Start = shownStatus.Start + 900, End = shownStatus.End + 900 });
@@ -387,6 +388,52 @@ using (var alone = new DiscordPresence("123", pipeName, quick, pause, pause))
     alone.Dispose();
     Check(watchStart.ElapsedMilliseconds < 900, "Discord nicht gestartet: nichts passiert, nichts hängt");
 }
+
+// Cover von Deezer für Titel ohne öffentliche Adresse, gegen eine Attrappe.
+var releases = """{"data":[{"title":"Lied","artist":{"name":"Andere"},"duration":200,"album":{"title":"Platte","cover_big":"https://cdn-images.dzcdn.net/fremd.jpg"}},{"title":"Lied (Live)","artist":{"name":"Wer"},"duration":200,"album":{"title":"Platte","cover_big":"https://cdn-images.dzcdn.net/live.jpg"}},{"title":"Lied","artist":{"name":"Wer"},"duration":200,"album":{"title":"Sampler","cover_big":"https://cdn-images.dzcdn.net/sampler.jpg"}},{"title":"Lied","artist":{"name":"Wer"},"duration":260,"album":{"title":"Platte","cover_big":"https://cdn-images.dzcdn.net/platte.jpg"}}]}""";
+var platte = "https://cdn-images.dzcdn.net/platte.jpg";
+using (var list = JsonDocument.Parse(releases))
+    Check(ShareLinks.Cover(list.RootElement, "Lied", ["Wer, Gast"], "Platte", 200) == platte
+        && ShareLinks.Cover(list.RootElement, "Lied", ["Wer"], "Anderes", 200) == "https://cdn-images.dzcdn.net/sampler.jpg"
+        && ShareLinks.Cover(list.RootElement, "Lied", ["Niemand"], "Platte", 200) == null
+        && ShareLinks.Cover(list.RootElement, "Anders", ["Wer"], "Platte", 200) == null, "Discord: Cover nur vom selben Titel und Interpreten, am liebsten vom selben Album");
+async Task<string?> Later(DiscordCovers covers, Track track)
+{
+    for (var i = 0; i < 20; i++)
+    {
+        if (covers.Of(track) is { } found) return found;
+        await Task.Delay(10);
+    }
+    return null;
+}
+var deezerMock = new DeezerMock(releases);
+var lookup = new DiscordCovers(deezerMock, TimeSpan.FromSeconds(1));
+var mine2 = known with { Artist = "Wer, Gast" };
+Check(await Later(lookup, mine2) == platte && await Later(lookup, mine2 with { Id = "t9" }) == platte
+    && deezerMock.Asked is ["https://api.deezer.com/search?limit=25&q=Wer%20lied"], "Discord: Deezer bekommt Künstler und Titel, einmal je Titel");
+Check(DiscordPresence.Status(mine2, 0, 200, false, noon, platte).Image == platte
+    && DiscordPresence.Status(mine2 with { CoverUrl = spotify }, 0, 200, false, noon, platte).Image == spotify
+    && DiscordPresence.Status(mine2, 0, 200, false, noon, "https://demo.invalid/c.jpg").Image == DiscordPresence.Logo, "Discord: eigenes Cover vor Deezer, sonst App-Symbol");
+deezerMock.Asked.Clear();
+Check(new[] { known with { CoverUrl = spotify }, known with { Id = "radio:live" }, known with { Podcast = new Episode(1, "Folge", null, null, null, false) },
+        known with { Video = new MusicVideo("Lied", "Wer", 9, "v") }, known with { Artist = "" } }.All(t => lookup.Of(t) == null)
+    && deezerMock.Asked.Count == 0, "Discord: nicht für Radio, Podcasts, Videos, Titel ohne Künstler oder mit eigenem Cover");
+var unknown = known with { Title = "Nirgends" };
+await Later(lookup, unknown);
+await Task.Delay(1100);
+Check(lookup.Of(unknown) == null && deezerMock.Asked.Count == 1, "Discord: auch „kein Treffer“ gemerkt");
+deezerMock.Asked.Clear();
+var offlineSong = known with { Album = "Sampler" };
+deezerMock.Answer = null;
+var miss = await Later(lookup, offlineSong);
+var tries = deezerMock.Asked.Count;
+deezerMock.Answer = """{"error":{"code":700}}""";
+await Task.Delay(1100);
+miss ??= await Later(lookup, offlineSong);
+deezerMock.Answer = releases;
+await Task.Delay(1100);
+Check(miss == null && tries == 1 && await Later(lookup, offlineSong) == "https://cdn-images.dzcdn.net/sampler.jpg" && deezerMock.Asked.Count == 3,
+    "Discord: nach Netzfehler oder Fehlermeldung später erneut");
 
 if (args.Contains("--fixture"))
 {
@@ -453,6 +500,19 @@ if (args.Contains("--fixture"))
         Check(source.Duration?.TotalSeconds == 24, "Windows öffnet die lokale WAV-Datei");
     }
     finally { File.Delete(fileName); }
+}
+
+sealed class DeezerMock(string answer) : HttpMessageHandler
+{
+    // null stellt einen Netzfehler nach.
+    public string? Answer = answer;
+    public List<string> Asked = [];
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+    {
+        Asked.Add(req.RequestUri!.AbsoluteUri);
+        return Answer == null ? Task.FromException<HttpResponseMessage>(new HttpRequestException("Kein Netz"))
+            : Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Answer) });
+    }
 }
 
 sealed class Mock : HttpMessageHandler

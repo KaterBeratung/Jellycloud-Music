@@ -13,8 +13,8 @@ public sealed class DiscordPresence : IDisposable
 {
     // Die Application ID aus discord.com/developers/applications („Jellycloud Music“). Leer blendet den Schalter aus.
     public const string ApplicationId = "1587113726497263677";
-    // Im Developer Portal unter Rich Presence > Art Assets hochgeladenes App-Symbol.
-    public const string Logo = "jellycloudmusic_assets_xcassets_appicon_appiconset_appicon";
+    // Das App-Symbol, im Developer Portal unter Rich Presence > Art Assets hochgeladen, als Adresse bei Discord.
+    public const string Logo = "https://cdn.discordapp.com/app-assets/" + ApplicationId + "/1587114733335609475.png";
 
     // Nur diese öffentlichen Bildserver. So geht weder die Adresse des eigenen Servers noch ein privater Link
     // (etwa aus einem Podcast-Feed) an Discord.
@@ -51,10 +51,12 @@ public sealed class DiscordPresence : IDisposable
         && (CoverHosts.Contains(url.Host) || CoverDomains.Any(d => url.Host == d || url.Host.EndsWith("." + d, StringComparison.Ordinal)))
             ? address : null;
 
-    public static DiscordStatus Status(Track track, double position, double duration, bool live, DateTimeOffset now)
+    // cover ist das bei Deezer gefundene Bild für Titel ohne eigene öffentliche Adresse.
+    public static DiscordStatus Status(Track track, double position, double duration, bool live, DateTimeOffset now,
+        string? cover = null)
     {
         var start = now.ToUnixTimeMilliseconds() - (long)(Math.Max(0, position) * 1000);
-        return new(Fit(track.Title), Fit(track.Artist), Fit(track.Album), PublicCover(track.CoverUrl) ?? Logo,
+        return new(Fit(track.Title), Fit(track.Artist), Fit(track.Album), PublicCover(track.CoverUrl) ?? PublicCover(cover) ?? Logo,
             start, !live && double.IsFinite(duration) && duration > 0 ? start + (long)(duration * 1000) : null);
     }
 

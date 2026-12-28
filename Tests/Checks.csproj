@@ -23,5 +23,6 @@
     <Compile Include="../Core/Sharing.cs" />
     <Compile Include="../Core/LibraryCache.cs" />
     <Compile Include="../Core/DiscordPresence.cs" />
+    <Compile Include="../Core/DiscordCovers.cs" />
  </ItemGroup>
 </Project>

@@ -7,6 +7,7 @@ namespace JellycloudMusic;
 public sealed partial class MainWindow
 {
     private DiscordPresence? discord;
+    private readonly DiscordCovers discordCovers = new();
 
     // Aus UpdatePlayer aufgerufen, das jede Änderung der Wiedergabe sieht.
     private void ShowDiscord()
@@ -21,8 +22,9 @@ public sealed partial class MainWindow
             && session.PlaybackState is MediaPlaybackState.Playing or MediaPlaybackState.Buffering)
         {
             var length = radio != null ? 0 : session.NaturalDuration.TotalSeconds;
+            // Ein später gefundenes Cover kommt mit einem der nächsten Aufrufe an.
             status = DiscordPresence.Status(track, session.Position.TotalSeconds,
-                length > 0 ? length : track.Duration, radio != null, DateTimeOffset.UtcNow);
+                length > 0 ? length : track.Duration, radio != null, DateTimeOffset.UtcNow, discordCovers.Of(track));
         }
         if (status != null) discord ??= new DiscordPresence();
         discord?.Show(status);

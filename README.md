@@ -59,7 +59,7 @@ Die Einstellungen bieten vier Farbwelten aus dem Jellycloud Player, sechs Akzent
 
 ## Discord-Status
 
-„Auf Discord anzeigen“ in den Einstellungen (voreingestellt aus) zeigt im Discord-Profil „Hört zu“ mit Titel, Interpret, Album und Laufzeit, direkt über die Pipe des Discord-Programms und ohne zusätzliche Pakete (`Core/DiscordPresence.cs`). Die Application ID steht dort als `ApplicationId`; ist sie leer, erscheint der Schalter nicht. Das App-Symbol liegt im Developer Portal unter Rich Presence, Art Assets; sein Schlüssel steht in `Logo`. Ein echtes Cover gibt es nur, wenn der Titel eine Adresse auf einem der dort genannten öffentlichen Bildserver mitbringt.
+„Auf Discord anzeigen“ in den Einstellungen (voreingestellt aus) zeigt im Discord-Profil „Hört zu“ mit Titel, Interpret, Album und Laufzeit, direkt über die Pipe des Discord-Programms und ohne zusätzliche Pakete (`Core/DiscordPresence.cs`). Die Application ID steht dort als `ApplicationId`; ist sie leer, erscheint der Schalter nicht. Als Cover geht nur eine Adresse auf einem der dort genannten öffentlichen Bildserver mit. Bringt ein Titel keine mit, sucht `Core/DiscordCovers.cs` das Cover bei Deezer (nicht für Radio, Podcasts und Videos). Sonst erscheint das App-Symbol aus dem Developer Portal; seine Adresse steht in `Logo`.
 
 ## Info, Datenschutz und Lizenzen
 
