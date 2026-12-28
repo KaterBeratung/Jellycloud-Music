@@ -156,6 +156,14 @@ using(var deezer=System.Text.Json.JsonDocument.Parse("""{"data":[{"title":"Mix",
 }
 
 CatalogEntry Entry(string json)=>new(JsonDocument.Parse(json).RootElement.Clone());
+Check(ShareLinks.Page("https://open.spotify.com/intl-de/track/4uLU6hMCjMI75M1A2tKUQC?si=x")=="https://song.link/s/4uLU6hMCjMI75M1A2tKUQC"
+    && ShareLinks.Page("https://www.deezer.com/track/3135553")=="https://song.link/d/3135553"
+    && ShareLinks.Of(Entry("""{"url":"https://music.youtube.com/watch?v=abcdefghijk&list=x"}"""))=="https://song.link/y/abcdefghijk","Titeladressen als Teilen-Link");
+Check(ShareLinks.Page("http://www.deezer.com/track/1")==null && ShareLinks.Page("https://open.spotify.com/search/Lied")==null
+    && ShareLinks.Page("https://example.org/track/1")==null && ShareLinks.Of(Entry("""{"url":"downtify-search:x"}"""))==null,"Fremde Adressen nicht teilen");
+using(var found=JsonDocument.Parse("""{"data":[{"title":"Lied (Live)","artist":{"name":"Wer"},"duration":200,"link":"https://www.deezer.com/track/1"},{"title":"Lied","artist":{"name":"Andere"},"duration":200,"link":"https://www.deezer.com/track/2"},{"title":"Lied","artist":{"name":"Wer"},"duration":260,"link":"https://www.deezer.com/track/3"},{"title":"Lied (Remastered 2011)","artist":{"name":"Wer"},"duration":203,"link":"https://www.deezer.com/track/4"}]}"""))
+    Check(ShareLinks.Match(found.RootElement,"Lied",["Wer, Gast"],200)=="https://song.link/d/4" && ShareLinks.Match(found.RootElement,"Lied",["Niemand"],200)==null
+        && ShareLinks.Match(found.RootElement,"Anders",["Wer"],0)==null,"Passenden Titel bei Deezer finden");
 var song=Entry("""{"name":"Lied","artists":["Wer"],"song_id":"abcdefghijk","duration":200,"album_name":"Platte","cover_url":"https://bild.invalid/c.jpg"}""");
 Check(Downtify.VideoIdOf(song)=="abcdefghijk" && Downtify.VideoIdOf(Entry("""{"name":"x","song_id":"4uLU6hMCjMI75M1A2tKUQC"}"""))==null,"Videokennung erkennen");
 Check(song.ToTrack() is {InLibrary:false,Album:"Platte",Duration:200,CoverUrl:"https://bild.invalid/c.jpg"} && Entry("""{"name":"x","cover_url":"file:///c:/x"}""").Cover==null,"Katalogtitel als Wiedergabetitel");

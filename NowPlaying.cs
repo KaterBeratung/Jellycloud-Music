@@ -58,6 +58,7 @@ public sealed partial class MainWindow
         }
         Item("Aus der Warteschlange entfernen",()=>{if(queue.Remove(i))DisplayPlayer();},i!=queue.Index);
         if(t.Stream is {} entry && server is {LibraryOnly:false}) Item("Auf den Server laden",()=>Run(()=>Download([entry],entry.Name)));
+        if(t.Podcast==null && t.Artist.Length>0) Item("Link zum Teilen kopieren",()=>Run(()=>ShareTrack(t)));
         if(FindAlbum(t)!=null)Item("Zum Album",()=>OpenAlbum(t));
         Item("Zum Künstler",()=>OpenArtist(t));
         if(ShowInPlaylist(t) is {} shown)menu.Items.Add(shown);

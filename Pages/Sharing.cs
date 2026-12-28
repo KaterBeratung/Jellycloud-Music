@@ -1,0 +1,102 @@
+using System.Text;
+using JellycloudMusic.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Windows.ApplicationModel.DataTransfer;
+
+namespace JellycloudMusic;
+
+// Teilen: ein öffentlicher Link zum Titel, zur Playlist ihr Originallink oder eine Textliste.
+public sealed partial class MainWindow
+{
+    // In den Prüfläufen ersetzt, damit sie die Zwischenablage nicht überschreiben.
+    private Action<string> toClipboard = text =>
+    {
+        var data = new DataPackage();
+        data.SetText(text);
+        Clipboard.SetContent(data);
+        Clipboard.Flush();
+    };
+    private bool collecting;
+
+    private void Copy(string text, string done)
+    {
+        try { toClipboard(text); }
+        // Belegt gerade ein anderes Programm die Zwischenablage, hilft nur ein zweiter Versuch.
+        catch (System.Runtime.InteropServices.COMException) { done = "Die Zwischenablage ist gerade belegt. Versuch es noch einmal."; }
+        Message(Notice, done);
+    }
+
+    private async Task<string?> LinkFor(Track track) => track.Stream is { } entry
+        ? ShareLinks.Of(entry) ?? await ShareLinks.Find(track.Title, entry.Artists, track.Duration, lifetime.Token)
+        : await ShareLinks.Find(track.Title, [track.Artist], track.Duration, lifetime.Token);
+
+    private async Task ShareTrack(Track track)
+    {
+        Message(Notice, "Link wird gesucht …");
+        string? link;
+        try { link = await LinkFor(track); }
+        catch (HttpRequestException) { link = null; }
+        if (link != null) Copy(link, "Link kopiert · " + track.Title);
+        else Copy(track.Artist + " – " + track.Title, "Kein Link gefunden · Künstler und Titel kopiert");
+    }
+
+    private IEnumerable<MenuFlyoutItemBase> ShareEntries(Shelf item)
+    {
+        if (item.List is not { } list) yield break;
+        if (Linked(list)) yield return MenuItem("Originallink kopieren", () => ShareSource(list), "\uE71B");
+        if (item.Tracks.Length > 0) yield return MenuItem("Als Textliste mit Links kopieren", () => ShareText(item), "\uE8C8");
+        if (server != null && list is { Mine: true, Liked: false, Manual: true })
+            yield return MenuItem("Für Benutzer freigeben …", () => ShareList(list), "\uE716");
+    }
+
+    private void ShareMenu(Shelf item, FrameworkElement anchor)
+    {
+        var menu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
+        foreach (var entry in ShareEntries(item)) menu.Items.Add(entry);
+        menu.ShowAt(anchor);
+    }
+
+    // Die Adresse, von der eine importierte Playlist stammt, sofern Downtify sie noch kennt.
+    private async Task ShareSource(Playlist list)
+    {
+        if (server is not { } api) return;
+        var key = ListKey(list.Name);
+        var batch = await Batch(api, key);
+        var url = batch.Str("playlist_url");
+        if (url.Length == 0 && batch.Str("spotify_playlist_id") is { Length: > 0 } id) url = "https://open.spotify.com/playlist/" + id;
+        if (url.Length == 0) url = (await Watched(api, key)).Str("url");
+        if (api != server) return;
+        if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) Copy(url, "Originallink kopiert · " + list.Title);
+        else Message(Notice, "Kein Originallink gespeichert. Teile die Playlist als Textliste.");
+    }
+
+    // Titel für Titel mit Link. Ist Deezer nicht erreichbar, kommt der Rest ohne.
+    private async Task ShareText(Shelf item)
+    {
+        if (collecting || item.List is not { } list) return;
+        collecting = true;
+        try
+        {
+            var tracks = item.Tracks;
+            var text = new StringBuilder(list.Title).Append(" · ").AppendLine(tracks.Length == 1 ? "1 Titel" : tracks.Length + " Titel");
+            var found = 0;
+            var reachable = true;
+            for (var i = 0; i < tracks.Length; i++)
+            {
+                var track = tracks[i];
+                Message(Notice, $"Links werden gesucht … {i + 1} von {tracks.Length}");
+                string? link = null;
+                if (reachable)
+                    try { link = await LinkFor(track); }
+                    catch (HttpRequestException) { reachable = false; }
+                text.AppendLine().Append(i + 1).Append(". ").Append(track.Artist).Append(" – ").AppendLine(track.Title);
+                if (link == null) continue;
+                text.AppendLine(link);
+                found++;
+            }
+            Copy(text.ToString(), $"Textliste kopiert · {found} von {tracks.Length} mit Link");
+        }
+        finally { collecting = false; }
+    }
+}

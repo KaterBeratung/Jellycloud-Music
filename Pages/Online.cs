@@ -102,6 +102,7 @@ public sealed partial class MainWindow
     [
         ("Als Nächstes spielen", () => { AddQueue(StreamTrack(entry), true); return Task.CompletedTask; }),
         ("In die Warteschlange", () => { AddQueue(StreamTrack(entry), false); return Task.CompletedTask; }),
+        ("Link zum Teilen kopieren", () => ShareTrack(entry.ToTrack())),
         ("Zum Künstler", () => { Open(ArtistView(null, entry.By.Split(',')[0].Trim())); return Task.CompletedTask; }),
         ("Ähnliche Titel", () => { Open(SimilarPage(entry.By.Split(',')[0].Trim(), entry.Name)); return Task.CompletedTask; }),
         ("Kaufen", () => BuyLinks(entry.By, entry.Name, entry.Album))

@@ -39,7 +39,12 @@ public sealed partial class MainWindow
             if (list.Writable) items.Add(MenuItem("Titel hinzufügen", () => AddSongs(list), "\uE710"));
             var own = list is { Mine: true, Liked: false };
             if (own) items.Add(MenuItem("Bearbeiten …", () => EditList(list), "\uE70F"));
-            if (own && list.Manual && server != null) items.Add(MenuItem("Teilen …", () => ShareList(list), "\uE72D"));
+            if (ShareEntries(item).Any())
+            {
+                var share = new MenuFlyoutSubItem { Text = "Teilen", Icon = new FontIcon { Glyph = "\uE72D" } };
+                foreach (var entry in ShareEntries(item)) share.Items.Add(entry);
+                items.Add(share);
+            }
             if (server != null && !list.Mine && !list.Liked)
                 items.Add(MenuItem(list.Followed ? "Nicht mehr folgen" : "Folgen", () => FollowList(list), list.Followed ? "\uE73E" : "\uE8FA"));
             if (Zippable(item)) items.Add(MenuItem("Als ZIP herunterladen", () => SaveArchive(item), "\uE896"));

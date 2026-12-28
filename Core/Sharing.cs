@@ -1,0 +1,64 @@
+using System.Text.Json;
+
+namespace JellycloudMusic.Core;
+
+// Links zum Weitergeben. Downtify hat keine öffentlichen Seiten, deshalb führen sie zu song.link: Dort wählt
+// der Empfänger seinen Dienst. Zum Finden gehen nur Künstler und Titel an die offene Suche von Deezer.
+public static class ShareLinks
+{
+    private static readonly HttpClient Web = new() { Timeout = TimeSpan.FromSeconds(8) };
+
+    // Titel aus dem Netz bringen ihre Herkunft mit.
+    public static string? Of(CatalogEntry entry) => Page(entry.Data.Str("url")) ?? Page(entry.Data.Str("spotify_url"));
+
+    // Die Adresse eines Titels bei Spotify, Deezer oder YouTube als Seite bei song.link, sonst nichts.
+    public static string? Page(string address)
+    {
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return null;
+        var parts = uri.AbsolutePath.Trim('/').Split('/');
+        var (service, id) = uri.Host switch
+        {
+            "open.spotify.com" when parts is [.., "track", var track] => ("s", track),
+            "www.deezer.com" or "deezer.com" when parts is [.., "track", var track] => ("d", track),
+            "music.youtube.com" or "www.youtube.com" when parts is ["watch"] =>
+                ("y", uri.Query.TrimStart('?').Split('&').FirstOrDefault(p => p.StartsWith("v=", StringComparison.Ordinal))?[2..] ?? ""),
+            _ => ("", "")
+        };
+        return id.Length > 0 && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? $"https://song.link/{service}/{id}" : null;
+    }
+
+    // Nur derselbe Titel desselben Künstlers zählt; unter mehreren Fassungen die mit der passendsten Länge.
+    public static string? Match(JsonElement root, string title, IReadOnlyList<string> artists, double duration)
+    {
+        var wanted = SongIndex.Fold(title);
+        var names = artists.Concat(artists.SelectMany(a => a.Split([",", ";", " & "], StringSplitOptions.RemoveEmptyEntries)))
+            .Select(SongIndex.Fold).Where(x => x.Length > 0).ToHashSet();
+        return root.Items("data")
+            .Where(d => SongIndex.Fold(d.Str("title")) == wanted && names.Contains(SongIndex.Fold(d.Obj("artist").Str("name"))))
+            .OrderBy(d => duration > 0 ? Math.Abs(d.Num("duration") - duration) : 0)
+            .Select(d => Page(d.Str("link"))).FirstOrDefault(page => page != null);
+    }
+
+    // Ohne passenden Titel kommt nichts zurück; ist Deezer nicht erreichbar, eine HttpRequestException.
+    public static async Task<string?> Find(string title, IReadOnlyList<string> artists, double duration, CancellationToken ct)
+    {
+        var lead = artists.Count == 0 ? "" : artists[0].Split(',', ';')[0].Trim();
+        if (lead.Length == 0 || title.Length == 0) return null;
+        var query = "https://api.deezer.com/search?limit=25&q=" + Uri.EscapeDataString(lead + " " + SongIndex.Fold(title));
+        for (var again = true; ; again = false)
+        {
+            string text;
+            try { text = await Web.GetStringAsync(query, ct); }
+            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested) { throw new HttpRequestException("Deezer antwortet nicht.", ex); }
+            try
+            {
+                using var document = JsonDocument.Parse(text);
+                // Bei zu vielen Anfragen bremst Deezer: kurz warten und noch einmal.
+                if (!again || document.RootElement.Obj("error").Int("code") != 4)
+                    return Match(document.RootElement, title, artists, duration);
+            }
+            catch (JsonException) { return null; }
+            await Task.Delay(5000, ct);
+        }
+    }
+}

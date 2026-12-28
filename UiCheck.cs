@@ -97,6 +97,12 @@ public sealed partial class MainWindow
                 File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
                 return;
             }
+            if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_SHARE")=="1")
+            {
+                await CaptureShare(Shot);
+                File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
+                return;
+            }
             if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_VIDEO")=="1")
             {
                 await CaptureVideo(Shot);
@@ -457,6 +463,38 @@ public sealed partial class MainWindow
         Log($"Playlist sortiert: {headSortLabel?.Text}, erster Titel {visible.FirstOrDefault()?.Title}");
         Go("Detail",albums.OrderByDescending(x=>x.Tracks.Length).First(),true); await shot("album");
         if(FindArtist("Kevin MacLeod") is {} artist){Go("Detail",artist,true); await Task.Delay(5000); await shot("artist");}
+    }
+
+    // Teilen: Titellink, Originallink und Textliste. Die Zwischenablage bleibt dabei unberührt.
+    private async Task CaptureShare(Func<string,Task> shot)
+    {
+        var api=server!;
+        void Log(string line)=>File.AppendAllText("obj/pages.log",line+Environment.NewLine);
+        if(!api.SignedIn) await api.SignInWeb("admin","downtify",default);
+        await PlaylistsChanged();
+        // Nur eine leere Zwischenablage wird für die echte Probe benutzt und danach wieder geleert.
+        if(Windows.ApplicationModel.DataTransfer.Clipboard.GetContent().AvailableFormats.Count==0)
+        {
+            Copy("Jellycloud-Probe","Probe");
+            Log($"Echte Zwischenablage: {await Windows.ApplicationModel.DataTransfer.Clipboard.GetContent().GetTextAsync()} · {Notice.Text}");
+            Windows.ApplicationModel.DataTransfer.Clipboard.Clear();
+        }
+        var copied=""; toClipboard=text=>copied=text;
+        foreach(var track in library.OrderBy(t=>t.Artist=="Kevin MacLeod"?0:1).Take(2))
+        {
+            await ShareTrack(track); Log($"Titel „{track.Title}“: {copied} · {Notice.Text}");
+        }
+        foreach(var item in lists)
+        {
+            var list=item.List!;
+            Log($"Playlist {list.Title}: {string.Join(" | ",ShareEntries(item).OfType<Microsoft.UI.Xaml.Controls.MenuFlyoutItem>().Select(e=>e.Text))}");
+            if(Linked(list)){copied=""; await ShareSource(list); Log($"  Originallink: {copied} · {Notice.Text}");}
+        }
+        var mixed=lists.OrderByDescending(x=>x.Tracks.Any(t=>t.Artist=="Kevin MacLeod")).ThenByDescending(x=>x.Tracks.Length).First();
+        await ShareText(mixed); Log(copied); Log(Notice.Text);
+        Go("Detail",mixed,true); await shot("sharehead");
+        ShareMenu(mixed,Songs); await Popup("sharemenu");
+        ShowSongMenu(mixed.Tracks[0],Songs); await Popup("sharesong");
     }
 
     private async Task CaptureSync(Func<string,Task> shot)

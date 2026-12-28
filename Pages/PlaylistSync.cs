@@ -22,15 +22,13 @@ public sealed partial class MainWindow
         if (server is not { } api) return;
         var key = ListKey(list.Name);
         Message(Notice, "Die Quelle wird geprüft …");
-        var batch = (await api.Get("api/playlists/batches", lifetime.Token)).Items("playlists")
-            .FirstOrDefault(b => ListKey(b.Str("playlist_name")) == key);
+        var batch = await Batch(api, key);
         if (batch.ValueKind == JsonValueKind.Object)
         {
             await CompareSpotify(api, list, batch.Str("spotify_playlist_id"), batch.Str("playlist_url"));
             return;
         }
-        var watch = (await api.Get("api/monitor/playlists", lifetime.Token)).Items()
-            .FirstOrDefault(w => w.Str("kind") == "playlist" && ListKey(w.Str("name")) == key);
+        var watch = await Watched(api, key);
         if (watch.ValueKind == JsonValueKind.Object)
         {
             await CheckWatch(api, list, watch);
@@ -41,6 +39,15 @@ public sealed partial class MainWindow
         var url = await Prompt("Woher stammt die Playlist?", "Link bei Spotify, Deezer oder YouTube Music", action: "Weiter", placeholder: "https://…");
         if (url != null && api == server) await AddWatch(url.Trim(), "playlist", list.Title);
     }
+
+    // Was Downtify über die Herkunft weiß: ein Spotify-Import oder eine Beobachtung.
+    private async Task<JsonElement> Batch(Downtify api, string key) =>
+        (await api.Get("api/playlists/batches", lifetime.Token)).Items("playlists")
+            .FirstOrDefault(b => ListKey(b.Str("playlist_name")) == key);
+
+    private async Task<JsonElement> Watched(Downtify api, string key) =>
+        (await api.Get("api/monitor/playlists", lifetime.Token)).Items()
+            .FirstOrDefault(w => w.Str("kind") == "playlist" && ListKey(w.Str("name")) == key);
 
     // Spotify lässt sich Titel für Titel vergleichen; geladen wird erst nach Rückfrage.
     private async Task CompareSpotify(Downtify api, Playlist list, string id, string url)

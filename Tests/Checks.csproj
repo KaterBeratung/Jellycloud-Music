@@ -20,5 +20,6 @@
   <Compile Include="../Core/Videos.cs" />
   <Compile Include="../Core/SongIndex.cs" />
   <Compile Include="../Core/Deezer.cs" />
+    <Compile Include="../Core/Sharing.cs" />
  </ItemGroup>
 </Project>

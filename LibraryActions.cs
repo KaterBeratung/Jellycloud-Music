@@ -123,6 +123,7 @@ public sealed partial class MainWindow
             Item("Als Nächstes spielen","\uE893",()=>AddQueue(t,true));
             Item("Zur Warteschlange hinzufügen","\uE8FD",()=>AddQueue(t,false));
         }
+        if(t.Podcast==null && t.Artist.Length>0) Item("Link zum Teilen kopieren","\uE72D",()=>Run(()=>ShareTrack(t)));
         if(t.Stream is {} entry && server!=null)
         {
             Item("Auf den Server laden","\uE896",()=>Run(()=>Download([entry],entry.Name)));
