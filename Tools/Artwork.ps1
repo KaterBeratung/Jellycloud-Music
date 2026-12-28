@@ -1,61 +1,83 @@
-# Generate the record illustration and package the existing Jellycloud brand mark for Windows.
+# Draw the glowing note of the sign-in page and package the existing Jellycloud brand mark for Windows.
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
-public class Vinyl {
-    static double bell(double x) {return Math.Exp(-x*x);}
-    static int c(double v) { return (int)Math.Max(0, Math.Min(255,v)); }
-    static double sq(double x) {return x*x;}
-    public static void Render(string path) {
-        const int n=1600;
-        var pixels=new int[n*n]; var rnd=new Random(3);
-        for(int j=0;j<n;j++)for(int i=0;i<n;i++){
-            double x=(i-n*.5)/n,y=(j-n*.5)/n, r=Math.Sqrt(x*x+y*y), a=Math.Atan2(y,x);
-            double u=x+y*.32, v=y-x*.32;
-            double ind=bell((r-.32)*5.3),blue=bell((v-.19)*4)*ind,pink=bell((u+.22)*3)*ind;
-            double R=14+ind*43+pink*68,G=14+ind*26+blue*35,B=20+ind*106+blue*92;
-            double noise=5*(rnd.NextDouble()-.5);
-            for (int k=0;k<2;k++){
-              double h=v-.1*Math.Sin(8*u+k*2.7)+.032;
-              double width=.035+.17*sq(Math.Sin(u*6+k));
-              double t=h/width;
-              if(Math.Abs(t)<1){
-                double l=Math.Pow(Math.Max(0,Math.Cos(92*t)),8)*Math.Pow(1-t*t,1.3);
-                R+=l*78;G+=l*56;B+=l*84;
-              }
-            }
-            if(r<.338) {
-                double d=r/.338;
-                double f=Math.Abs(Math.Sin(a+.92));
-                double light=bell(f*3)*.65+bell(f*8)*.35+bell(Math.Cos(a+.75)*6)*.18;
-                double ring=4*Math.Cos(1260*d)+2*Math.Cos(731*d)+2*Math.Sin(320*d);
-                if (d>.969||d<.385||Math.Abs(Math.Sin(18*d))<.055)ring=-4;
-                double rim=bell((d-.994)*270)+.3*bell((d-.973)*370)+.2*bell((d-.367)*410);
-                double l=(light*70+ring*(1+light*2)+rim*105);
-                R=13+l*.89+pink*14;G=12+l*.87+blue*4;B=20+l*1.14+ind*11+blue*18;
-                if(d<.322){
-                    double gl=bell((v+Math.Sin(23*u)*.017)*24),hot=bell((u+.055)*10)*bell((v+.04)*15);
-                    R=105+120*hot+58*gl+530*v;G=63+59*gl+58*hot;B=247-90*hot;
-                    if(d<.023){R=14;G=12;B=20;}
-                    if(Math.Abs(d-.025)<.002||Math.Abs(d-.30)<.0015){R+=65;G+=65;B+=65;}
-                }
-            }
-            double mix=Math.Min(1,Math.Max(0,(.5-r)*5.9));mix=mix*mix*(3-2*mix);
-            pixels[j*n+i]=Color.FromArgb(c(14+(R-14+noise)*mix),c(14+(G-14+noise)*mix),c(20+(B-20+noise)*mix)).ToArgb();
+public class Mark {
+    // Dieselbe Doppelnote wie im Logo (Koordinaten des 1024er-Symbols).
+    static GraphicsPath Note() {
+        var p=new GraphicsPath(FillMode.Winding);
+        p.AddBezier(425,362,425,350,430,347,439,345);
+        p.AddLine(439,345,742,286);
+        p.AddBezier(742,286,754,284,760,290,760,302);
+        p.AddLine(760,302,760,598);
+        p.AddBezier(760,598,760,650,705,690,648,690);
+        p.AddBezier(648,690,600,690,567,662,567,624);
+        p.AddBezier(567,624,567,575,620,532,678,532);
+        p.AddBezier(678,532,693,532,706,534,715,538);
+        p.AddLine(715,538,715,402);
+        p.AddLine(715,402,469,449);
+        p.AddLine(469,449,469,652);
+        p.AddBezier(469,652,469,705,415,744,358,744);
+        p.AddBezier(358,744,310,744,277,716,277,679);
+        p.AddBezier(277,679,277,628,330,587,388,587);
+        p.AddBezier(388,587,402,587,414,589,425,593);
+        p.CloseFigure();
+        return p;
+    }
+    // Dreimal gemittelt ergibt einen weichen Schein (nahe an Gauss).
+    static float[] Blur(float[] source,int n,int r) {
+        float[] t=(float[])source.Clone(), o=new float[n*n];
+        for(int pass=0;pass<3;pass++){
+            for(int y=0;y<n;y++){float s=0;for(int x=-r;x<n+r;x++){if(x+r<n)s+=t[y*n+x+r];if(x-r-1>=0)s-=t[y*n+x-r-1];if(x>=0&&x<n)o[y*n+x]=s/(2*r+1);}}
+            for(int x=0;x<n;x++){float s=0;for(int y=-r;y<n+r;y++){if(y+r<n)s+=o[(y+r)*n+x];if(y-r-1>=0)s-=o[(y-r-1)*n+x];if(y>=0&&y<n)t[y*n+x]=s/(2*r+1);}}
         }
-        using(var b=new Bitmap(n,n)){
+        return t;
+    }
+    static void Over(ref double r,ref double g,ref double b,ref double a,double share,double lr,double lg,double lb) {
+        // Die laufende Summe der Unschaerfe kann um Haaresbreite unter null rutschen.
+        share=Math.Max(0,share);
+        r=lr*share+r*(1-share); g=lg*share+g*(1-share); b=lb*share+b*(1-share); a=share+a*(1-share);
+    }
+    public static void Render(string path) {
+        const int n=528;
+        var shape=new float[n*n];
+        using(var b=new Bitmap(n,n,PixelFormat.Format32bppArgb))
+        using(var g=Graphics.FromImage(b)){
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            // Die Note fuellt gut 70 % der Breite, rundum bleibt Platz fuer den Schein.
+            float k=n*.72f/483f;
+            g.TranslateTransform(n/2f-518.5f*k,n/2f-514f*k); g.ScaleTransform(k,k);
+            g.FillPath(Brushes.White,Note());
+            var data=b.LockBits(new Rectangle(0,0,n,n),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
+            var px=new int[n*n]; Marshal.Copy(data.Scan0,px,0,n*n); b.UnlockBits(data);
+            for(int i=0;i<n*n;i++)shape[i]=((uint)px[i]>>24)/255f;
+        }
+        float[] near=Blur(shape,n,3), mid=Blur(shape,n,10), far=Blur(shape,n,26);
+        var result=new int[n*n];
+        for(int i=0;i<n*n;i++){
+            // Von aussen nach innen uebereinander: weiter Schein, naher Schein, weisse Kante, Note.
+            double r=0,g=0,b=0,a=0;
+            Over(ref r,ref g,ref b,ref a,Math.Min(1,far[i]*1.5)*.55,112,92,230);
+            Over(ref r,ref g,ref b,ref a,Math.Min(1,mid[i]*1.4)*.75,148,122,255);
+            Over(ref r,ref g,ref b,ref a,Math.Min(1,near[i]*1.2)*.6,255,255,255);
+            Over(ref r,ref g,ref b,ref a,shape[i],255,255,255);
+            if(a>0){r/=a;g/=a;b/=a;}
+            result[i]=Color.FromArgb((int)Math.Round(a*255),(int)Math.Min(255,r),(int)Math.Min(255,g),(int)Math.Min(255,b)).ToArgb();
+        }
+        using(var b=new Bitmap(n,n,PixelFormat.Format32bppArgb)){
             var data=b.LockBits(new Rectangle(0,0,n,n),ImageLockMode.WriteOnly,PixelFormat.Format32bppArgb);
-            Marshal.Copy(pixels,0,data.Scan0,n*n);b.UnlockBits(data);
+            Marshal.Copy(result,0,data.Scan0,n*n);b.UnlockBits(data);
             b.Save(path,ImageFormat.Png);
         }
     }
 }
 '@
-$dir=Join-Path $PSScriptRoot '..\Assets'
-[Vinyl]::Render("$dir\Vinyl.png")
+$dir=Join-Path (Split-Path $PSScriptRoot -Parent) 'Assets'
+[Mark]::Render("$dir\Note.png")
 $source=[Drawing.Image]::FromFile("$dir\Jellycloud.png")
 $ico=[IO.BinaryWriter]::new([IO.File]::Create("$dir\Jellycloud.ico"))
 $sizes=@(16,24,32,48,64,128,256)

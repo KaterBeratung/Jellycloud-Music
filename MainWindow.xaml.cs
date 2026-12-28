@@ -2,6 +2,7 @@ using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
 using System.Net;
 using Windows.Storage;
@@ -16,6 +17,7 @@ public sealed partial class MainWindow : Window
 {
     private Downtify? server;
     private readonly CancellationTokenSource lifetime = new();
+    private NightSky? sky;
     private Track[] library = [], visible = [];
     private bool pairing, busy, closed;
     // Meldungen verschwinden nach einer Weile von selbst.
@@ -65,6 +67,7 @@ public sealed partial class MainWindow : Window
             ShutdownPlayer();
         };
         Root.Loaded += Restore;
+        Root.Loaded += (_, _) => Breathe(Welcome.Visibility == Visibility.Visible);
         Root.Loaded += StartUpdates;
 #if DEBUG
         if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_FIXTURE")=="1") Root.Loaded+=ShowFixture;
@@ -82,15 +85,27 @@ public sealed partial class MainWindow : Window
 
     private void OnResize(object sender, SizeChangedEventArgs e)
     {
-        var narrow = e.NewSize.Width < 960;
-        Visual.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
-        Grid.SetColumn(SignInPane, narrow ? 0 : 1);
-        Grid.SetColumnSpan(SignInPane, narrow ? 2 : 1);
+        sky ??= new NightSky(Sky);
+        sky.Resize(e.NewSize.Width, e.NewSize.Height);
+        sky.Show(Library.Visibility != Visibility.Visible);
+        // Niedrige Fenster: die Marke gibt Platz ab, damit die Felder ohne Scrollen passen.
+        WelcomeMark.Width = WelcomeMark.Height = e.NewSize.Height < 720 ? 96 : 132;
         Adapt(e.NewSize.Width);
+    }
+
+    // Wer weitertippt, braucht die alte Meldung nicht mehr. Von der App gesetzte Werte räumen nichts weg.
+    private void LoginTyped(object sender, TextChangedEventArgs e) => ClearLoginError(sender);
+
+    private void PasswordTyped(object sender, RoutedEventArgs e) => ClearLoginError(sender);
+
+    private void ClearLoginError(object sender)
+    {
+        if (((Control)sender).FocusState != FocusState.Unfocused) Message(LoginError);
     }
 
     private void AddressChanged(object sender, TextChangedEventArgs e)
     {
+        ClearLoginError(sender);
         if (Insecure != null) Insecure.Visibility = Address.Text.TrimStart().StartsWith("http://",
             StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -111,8 +126,7 @@ public sealed partial class MainWindow : Window
         Address.IsEnabled = User.IsEnabled = Password.IsEnabled = Code.IsEnabled = Remember.IsEnabled = SwitchMode.IsEnabled = Local.IsEnabled = Refresh.IsEnabled = Disconnect.IsEnabled = !value;
         Busy.IsActive = value;
         Busy.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-        ConnectArrow.Visibility = V(!value);
-        ConnectLabel.Text = value ? "Abbrechen" : "Verbinden";
+        ConnectLabel.Text = value ? "Abbrechen" : "Anmelden";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ConnectButton, ConnectLabel.Text);
     }
 
@@ -135,8 +149,10 @@ public sealed partial class MainWindow : Window
     {
         pairing = !pairing;
         PasswordMode.Visibility = pairing ? Visibility.Collapsed : Visibility.Visible;
-        CodeMode.Visibility = pairing ? Visibility.Visible : Visibility.Collapsed;
-        SwitchMode.Content = pairing ? "Passwort verwenden" : "Code verwenden";
+        CodeMode.Visibility = V(pairing);
+        SwitchLabel.Text = pairing ? "Mit Passwort anmelden" : "Mit Code anmelden";
+        SwitchIcon.Glyph = pairing ? "\uE8D7" : "\uE8EA";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SwitchMode, SwitchLabel.Text);
         Password.Password = Code.Text = "";
         Message(LoginError);
     }
@@ -168,6 +184,7 @@ public sealed partial class MainWindow : Window
     {
         Welcome.Visibility = Visibility.Collapsed;
         Starting.Visibility = Visibility.Visible;
+        TitleBrand.Visibility = Visibility.Collapsed;
         StartRing.IsActive = problem == null;
         StartRing.Visibility = V(problem == null);
         StartText.Text = problem ?? "Verbinde mit deinem Server …";
@@ -180,6 +197,9 @@ public sealed partial class MainWindow : Window
         Starting.Visibility = Visibility.Collapsed;
         StartRing.IsActive = false;
         Welcome.Visibility = Visibility.Visible;
+        TitleBrand.Visibility = Visibility.Collapsed;
+        sky?.Show(true);
+        Breathe(true);
     }
 
     private async void RetryStart(object sender, RoutedEventArgs e)
@@ -204,11 +224,55 @@ public sealed partial class MainWindow : Window
     {
         if (busy) { connecting?.Cancel(); return; }
         if (string.IsNullOrWhiteSpace(Address.Text))
-        { Message(LoginError, "Bitte gib die Adresse deines Downtify-Servers ein."); return; }
-        if (pairing ? string.IsNullOrWhiteSpace(Code.Text) :
-            string.IsNullOrWhiteSpace(User.Text) || Password.Password.Length == 0)
-        { Message(LoginError, pairing ? "Bitte gib deinen Kopplungscode ein." : "Bitte gib Benutzername und Passwort ein."); return; }
+        { Missing(Address, "Bitte gib die Adresse deines Downtify-Servers ein."); return; }
+        if (pairing && string.IsNullOrWhiteSpace(Code.Text))
+        { Missing(Code, "Bitte gib deinen Kopplungscode ein."); return; }
+        if (!pairing && (string.IsNullOrWhiteSpace(User.Text) || Password.Password.Length == 0))
+        { Missing(string.IsNullOrWhiteSpace(User.Text) ? User : Password, "Bitte gib Benutzername und Passwort ein."); return; }
         await LoginAsync(null);
+    }
+
+    // Zeigt die Meldung und springt in das Feld, in dem noch etwas fehlt.
+    private void Missing(Control input, string message)
+    {
+        input.Focus(FocusState.Programmatic);
+        Message(LoginError, message);
+        Shake();
+    }
+
+    // Kurzes Kopfschütteln wie im Player, wenn die Anmeldung so nicht geht.
+    private void Shake()
+    {
+        if (!new Windows.UI.ViewManagement.UISettings().AnimationsEnabled) return;
+        var moves = new DoubleAnimationUsingKeyFrames();
+        foreach (var (at, x) in new[] { (0, 0), (90, -9), (180, 8), (270, -5), (360, 3), (450, 0) })
+            moves.KeyFrames.Add(new LinearDoubleKeyFrame { KeyTime = TimeSpan.FromMilliseconds(at), Value = x });
+        Storyboard.SetTarget(moves, SignInShift);
+        Storyboard.SetTargetProperty(moves, "X");
+        new Storyboard { Children = { moves } }.Begin();
+    }
+
+    // Die Marke atmet leise, solange die Anmeldung zu sehen ist.
+    private Storyboard? breathing;
+    private void Breathe(bool on)
+    {
+        breathing?.Stop();
+        breathing = null;
+        if (!on || !new Windows.UI.ViewManagement.UISettings().AnimationsEnabled) return;
+        breathing = new Storyboard();
+        foreach (var axis in new[] { "ScaleX", "ScaleY" })
+        {
+            var grow = new DoubleAnimation
+            {
+                To = 1.035, Duration = TimeSpan.FromSeconds(3.2), AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+            };
+            Storyboard.SetTarget(grow, MarkScale);
+            Storyboard.SetTargetProperty(grow, axis);
+            breathing.Children.Add(grow);
+        }
+        breathing.Begin();
     }
 
     private async Task LoginAsync(Session? saved)
@@ -257,6 +321,7 @@ public sealed partial class MainWindow : Window
             {
                 Message(LoginError, Describe(ex));
                 if (server == null) ShowForm();
+                Shake();
             }
         }
         finally
@@ -359,6 +424,9 @@ public sealed partial class MainWindow : Window
         Search.Text = "";
         Welcome.Visibility = Starting.Visibility = Visibility.Collapsed;
         StartRing.IsActive = false;
+        TitleBrand.Visibility = Visibility.Visible;
+        sky?.Show(false);
+        Breathe(false);
         Library.Visibility = BackdropLayer.Visibility = Visibility.Visible;
         // Verschwindet die Anmeldung, landet der Fokus sonst sichtbar auf „Start“ und sieht wie eine zweite Auswahl aus.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => NavHome.Focus(FocusState.Pointer));

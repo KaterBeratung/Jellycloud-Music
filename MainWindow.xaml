@@ -22,9 +22,11 @@
   <Rectangle><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop x:Name="ShadeTop" Color="#7608080A"/><GradientStop x:Name="ShadeMiddle" Color="#D008080A" Offset=".53"/><GradientStop x:Name="ShadeBottom" Color="#08080A" Offset=".82"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
   <Rectangle><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop x:Name="ShadeLeft" Color="#AC08080A"/><GradientStop x:Name="ShadeRight" Color="#1708080A" Offset=".9"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
  </Grid>
+  <!-- Schein und Sterne hinter Anmeldung und Wartebildschirm (NightSky.cs). -->
+  <Canvas x:Name="Sky" Grid.RowSpan="2" IsHitTestVisible="False"/>
   <Grid ColumnDefinitions="*,Auto,146">
    <Grid x:Name="TitleArea" Background="Transparent">
-    <StackPanel Orientation="Horizontal" Spacing="10" Margin="18,0" VerticalAlignment="Center">
+    <StackPanel x:Name="TitleBrand" Visibility="Collapsed" Orientation="Horizontal" Spacing="10" Margin="18,0" VerticalAlignment="Center">
      <Image Source="Assets/Jellycloud.png" Height="28" Width="28"/>
      <TextBlock Text="Jellycloud Music" FontWeight="SemiBold" VerticalAlignment="Center"/>
     </StackPanel>
@@ -33,58 +35,74 @@
     <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE896;" FontSize="13"/><TextBlock x:Name="UpdateLabel" FontSize="12" FontWeight="SemiBold"/></StackPanel>
    </local:PillButton>
   </Grid>
-  <Grid x:Name="Welcome" Grid.Row="1" ColumnDefinitions="*,*">
-   <Grid x:Name="Visual" Margin="4,0,0,32">
-    <Image Source="Assets/Vinyl.png" Stretch="Uniform" MaxWidth="800" MaxHeight="800" AutomationProperties.AccessibilityView="Raw"/>
-   </Grid>
-   <ScrollViewer Grid.Column="1" x:Name="SignInPane" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel MaxWidth="390" Margin="28,22,56,40" HorizontalAlignment="Center" Width="380" VerticalAlignment="Center" Spacing="18">
-     <StackPanel Spacing="7">
-      <TextBlock Text="Server verbinden" FontSize="34" FontWeight="SemiBold" TextWrapping="Wrap"/>
-      <TextBlock Text="Melde dich bei deinem Downtify-Server an." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="15"/>
+  <!-- Anmeldung wie im Jellycloud Player: Marke, Kapselfelder und Knöpfe in einer Spalte vor Schein und Sternen. -->
+  <Grid x:Name="Welcome" Grid.Row="1" RowDefinitions="*,Auto">
+   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel x:Name="SignIn" MaxWidth="400" Margin="24,8" VerticalAlignment="Center" Spacing="16">
+     <StackPanel.RenderTransform><TranslateTransform x:Name="SignInShift"/></StackPanel.RenderTransform>
+     <StackPanel.ChildrenTransitions><TransitionCollection><EntranceThemeTransition IsStaggeringEnabled="True" FromVerticalOffset="14"/></TransitionCollection></StackPanel.ChildrenTransitions>
+     <StackPanel Spacing="8" Margin="0,0,0,8">
+      <Image x:Name="WelcomeMark" Source="Assets/Note.png" Width="132" Height="132" HorizontalAlignment="Center" RenderTransformOrigin=".5,.5" AutomationProperties.AccessibilityView="Raw">
+       <Image.RenderTransform><ScaleTransform x:Name="MarkScale"/></Image.RenderTransform>
+      </Image>
+      <TextBlock Text="JELLYCLOUD MUSIC" FontSize="20" FontWeight="Bold" CharacterSpacing="350" Padding="7,0,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+      <TextBlock Text="Mit deinem Downtify-Server verbinden" Foreground="{StaticResource Muted}" FontSize="15" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
      </StackPanel>
      <StackPanel Spacing="12" x:Name="Credentials" KeyDown="SubmitKey">
-      <TextBox Header="Serveradresse" x:Name="Address" PlaceholderText="https://musik.beispiel.de" Height="72" CornerRadius="16" Padding="14,11" InputScope="Url" TextChanged="AddressChanged"/>
-      <TextBlock x:Name="Insecure" FontSize="13" Text="HTTP überträgt Zugangsdaten unverschlüsselt. Verwende nach Möglichkeit HTTPS." Foreground="#FFD499" TextWrapping="Wrap" Visibility="Collapsed"/>
+      <StackPanel.Resources>
+       <!-- Gläserne Kapseln: 48 hoch wie die Knöpfe. -->
+       <SolidColorBrush x:Key="TextControlBackground" Color="#14FFFFFF"/>
+       <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#1EFFFFFF"/>
+       <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1AFFFFFF"/>
+       <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#0CFFFFFF"/>
+       <SolidColorBrush x:Key="TextControlBorderBrush" Color="#2AFFFFFF"/>
+       <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#48FFFFFF"/>
+       <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#8CFFFFFF"/>
+       <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#A6FFFFFF"/>
+       <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#70FFFFFF"/>
+      </StackPanel.Resources>
+      <TextBox x:Name="Address" PlaceholderText="Server (z. B. https://musik.beispiel.de)" AutomationProperties.Name="Serveradresse" Height="48" CornerRadius="24" Padding="20,13,8,0" InputScope="Url" TextChanged="AddressChanged"/>
       <StackPanel x:Name="PasswordMode" Spacing="12">
-       <TextBox Header="Benutzername" x:Name="User" PlaceholderText="Benutzername" Height="72" Padding="14,11" CornerRadius="16"/>
-       <PasswordBox x:Name="Password" Header="Passwort" PlaceholderText="Passwort" Height="72" Padding="14,11" CornerRadius="16"/>
+       <TextBox x:Name="User" PlaceholderText="Benutzername" AutomationProperties.Name="Benutzername" Height="48" CornerRadius="24" Padding="20,13,8,0" TextChanged="LoginTyped"/>
+       <PasswordBox x:Name="Password" PlaceholderText="Passwort" AutomationProperties.Name="Passwort" Height="48" CornerRadius="24" Padding="20,13,8,0" PasswordChanged="PasswordTyped"/>
       </StackPanel>
       <StackPanel x:Name="CodeMode" Spacing="8" Visibility="Collapsed">
-       <TextBox Header="Kopplungscode" x:Name="Code" PlaceholderText="XXXX-XXXX" Height="72" Padding="14,11" CornerRadius="16"/>
-       <TextBlock Text="Den Code findest du in Downtify unter Einstellungen › Apps." TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
+       <TextBox x:Name="Code" PlaceholderText="Kopplungscode (XXXX-XXXX)" AutomationProperties.Name="Kopplungscode" Height="48" CornerRadius="24" Padding="20,13,8,0" TextChanged="LoginTyped"/>
+       <TextBlock x:Name="CodeHint" FontSize="13" Text="Den Code findest du in Downtify unter Einstellungen › Apps." TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Muted}"/>
       </StackPanel>
-      <Grid ColumnDefinitions="*,Auto">
-       <CheckBox x:Name="Remember" IsChecked="True" Content="Angemeldet bleiben" MinWidth="0" FontSize="13" />
-       <Button x:Name="SwitchMode" Grid.Column="1" Content="Code verwenden" Foreground="{StaticResource Accent}" Style="{StaticResource TextBlockButtonStyle}" Click="ToggleMode"/>
-      </Grid>
+      <TextBlock x:Name="Insecure" FontSize="13" Text="HTTP überträgt Zugangsdaten unverschlüsselt. Verwende nach Möglichkeit HTTPS." Foreground="#FFD499" TextWrapping="Wrap" TextAlignment="Center" Visibility="Collapsed"/>
+      <CheckBox x:Name="Remember" IsChecked="True" Content="Angemeldet bleiben" MinWidth="0" FontSize="13" HorizontalAlignment="Center"/>
      </StackPanel>
-     <TextBlock x:Name="LoginError" Foreground="#FFA1AE" TextWrapping="Wrap" Visibility="Collapsed"/>
-     <local:PillButton x:Name="ConnectButton" AutomationProperties.Name="Verbinden" Style="{StaticResource Pill}" Background="{StaticResource Accent}" Foreground="#151127" Click="Connect_Click" Height="48">
-      <StackPanel Orientation="Horizontal" Spacing="10">
-       <ProgressRing Width="18" Height="18" x:Name="Busy" IsActive="False" Visibility="Collapsed" Foreground="#151127"/>
-       <TextBlock Text="Verbinden" x:Name="ConnectLabel" VerticalAlignment="Center" FontWeight="SemiBold"/>
-       <FontIcon x:Name="ConnectArrow" Glyph="&#xE72A;" FontSize="16"/>
-      </StackPanel>
-     </local:PillButton>
-     <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="16">
-      <Rectangle Height="1" Fill="#22FFFFFF"/><TextBlock Grid.Column="1" Text="oder" FontSize="13" Foreground="{StaticResource Muted}"/><Rectangle Grid.Column="2" Height="1" Fill="#22FFFFFF"/>
-     </Grid>
-     <local:PillButton x:Name="Local" AutomationProperties.Name="Lokale Musik öffnen" Style="{StaticResource Pill}" Click="OpenFiles">
-      <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon Glyph="&#xE8B7;" FontSize="17"/><TextBlock Text="Lokale Musik öffnen"/></StackPanel>
-     </local:PillButton>
-     <local:PillButton x:Name="OpenOffline" Style="{StaticResource Pill}" Click="UseOffline" Visibility="Collapsed" Content="Gespeicherte Musik offline öffnen"/>
-     <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
-      <TextBlock x:Name="WelcomeVersion" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
-      <Button x:Name="WelcomeCheck" Visibility="Collapsed" Content="Nach Updates suchen" FontSize="12" Foreground="{StaticResource Accent}" Style="{StaticResource TextBlockButtonStyle}" Click="CheckUpdateClick"/>
+     <TextBlock x:Name="LoginError" FontSize="13" FontWeight="SemiBold" Foreground="#FF6B86" TextWrapping="Wrap" TextAlignment="Center" Visibility="Collapsed"/>
+     <StackPanel Spacing="12">
+      <local:PillButton x:Name="ConnectButton" AutomationProperties.Name="Anmelden" Style="{StaticResource Pill}" Background="{StaticResource Accent}" Foreground="#151127" Click="Connect_Click" Height="48">
+       <StackPanel Orientation="Horizontal" Spacing="10">
+        <ProgressRing Width="18" Height="18" x:Name="Busy" IsActive="False" Visibility="Collapsed" Foreground="#151127"/>
+        <TextBlock Text="Anmelden" x:Name="ConnectLabel" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold"/>
+       </StackPanel>
+      </local:PillButton>
+      <local:PillButton x:Name="SwitchMode" AutomationProperties.Name="Mit Code anmelden" Style="{StaticResource Pill}" Background="#1AFFFFFF" BorderBrush="#2AFFFFFF" Height="48" Click="ToggleMode">
+       <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon x:Name="SwitchIcon" Glyph="&#xE8EA;" FontSize="16"/><TextBlock x:Name="SwitchLabel" Text="Mit Code anmelden" VerticalAlignment="Center"/></StackPanel>
+      </local:PillButton>
+     </StackPanel>
+     <!-- Die Wege ohne Server stehen leise darunter. -->
+     <StackPanel Spacing="4" HorizontalAlignment="Center">
+      <Button x:Name="Local" HorizontalAlignment="Center" Padding="12,6" FontSize="13" AutomationProperties.Name="Lokale Musik öffnen" Foreground="{StaticResource Muted}" Style="{StaticResource TextBlockButtonStyle}" Click="OpenFiles">
+       <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8B7;" FontSize="14"/><TextBlock Text="Lokale Musik öffnen"/></StackPanel>
+      </Button>
+      <Button x:Name="OpenOffline" HorizontalAlignment="Center" Padding="12,6" FontSize="13" Content="Gespeicherte Musik offline öffnen" Foreground="{StaticResource Muted}" Style="{StaticResource TextBlockButtonStyle}" Click="UseOffline" Visibility="Collapsed"/>
      </StackPanel>
     </StackPanel>
    </ScrollViewer>
+   <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" Margin="0,4,0,12">
+    <TextBlock x:Name="WelcomeVersion" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+    <Button x:Name="WelcomeCheck" Visibility="Collapsed" Content="Nach Updates suchen" FontSize="12" Foreground="{StaticResource Accent}" Style="{StaticResource TextBlockButtonStyle}" Click="CheckUpdateClick"/>
+   </StackPanel>
   </Grid>
   <!-- Mit gespeicherter Anmeldung erscheint beim Start das hier statt des Formulars. -->
   <Grid x:Name="Starting" Grid.Row="1" Visibility="Collapsed">
    <StackPanel Width="320" Spacing="18" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,40">
-    <Image Source="Assets/Jellycloud.png" Width="76" Height="76" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw"/>
+    <Image Source="Assets/Note.png" Width="132" Height="132" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw"/>
     <ProgressRing x:Name="StartRing" Width="30" Height="30" IsActive="False" HorizontalAlignment="Center" Foreground="{StaticResource Accent}"/>
     <TextBlock x:Name="StartText" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Muted}" FontSize="15"/>
     <local:PillButton x:Name="StartRetry" Style="{StaticResource Pill}" Background="{StaticResource Accent}" Foreground="#151127" Click="RetryStart" Content="Erneut versuchen" Visibility="Collapsed"/>

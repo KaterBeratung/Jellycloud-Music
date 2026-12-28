@@ -1,6 +1,6 @@
 # Jellycloud Music für Windows
 
-Nativer Musikplayer für Windows mit C#, WinUI 3, .NET 10 und Windows MediaPlayer. Er spielt die Mediathek eines [Downtify](https://github.com/henriquesebastiao/downtify)-Servers oder lokale Dateien ab. Das Logo ist eine Musiknote im Stil des Jellycloud Player. Die Schallplatte auf der Anmeldeseite entsteht mit `Tools/Artwork.ps1`, die abstrakten Ersatzcover mit `Tools/Sleeves.ps1`.
+Nativer Musikplayer für Windows mit C#, WinUI 3, .NET 10 und Windows MediaPlayer. Er spielt die Mediathek eines [Downtify](https://github.com/henriquesebastiao/downtify)-Servers oder lokale Dateien ab. Das Logo ist eine Musiknote im Stil des Jellycloud Player. Die Anmeldeseite sieht aus wie die des Players; ihre leuchtende Note entsteht mit `Tools/Artwork.ps1`, die abstrakten Ersatzcover mit `Tools/Sleeves.ps1`.
 
 ## Installation
 
@@ -15,7 +15,7 @@ Die installierte App sucht nach dem Start und danach alle sechs Stunden in den R
 
 ## Start
 
-- **Downtify** – Serveradresse einschließlich Protokoll und ggf. Unterpfad eintragen. HTTPS verwenden. Benutzername und Passwort eingeben oder den Code in Downtify unter Einstellungen › Apps erzeugen und „Code verwenden“ wählen. [API-Dokumentation](https://downtify.henriquesebastiao.com/mobile-client-contract/)
+- **Downtify** – Serveradresse einschließlich Protokoll und ggf. Unterpfad eintragen. HTTPS verwenden. Benutzername und Passwort eingeben oder den Code in Downtify unter Einstellungen › Apps erzeugen und „Mit Code anmelden“ wählen. [API-Dokumentation](https://downtify.henriquesebastiao.com/mobile-client-contract/)
 - **Lokal** – „Lokale Musik öffnen“ wählen. Weitere Dateien lassen sich unten links über „…“ und „Dateien hinzufügen“ ergänzen. Die Auswahl gilt für die aktuelle Sitzung. Die App verändert keine Musikdateien.
 - **Wiedergabe** – Titel anklicken oder die gefilterte Liste mit „Alle abspielen“ starten. Einmal gestartete Listen bleiben beim Suchen erhalten. Das Sortiermenü bietet je nach Ansicht Titel, Künstler, Album, Dauer, Neuzugang oder Titelanzahl, auch umgekehrt. Die Wahl wird je Ansicht gemerkt.
 - **Konto** – Bei „Angemeldet bleiben“ liegt die Sitzung mit Windows-Datenschutz (DPAPI für den aktuellen Nutzer) unter `%LOCALAPPDATA%\JellycloudMusic\session.dat`. Das Passwort wird nicht gespeichert. Beim nächsten Start verbindet die App von selbst; antwortet der Server nicht, bietet sie einen neuen Versuch, die Offline-Musik und „Anmeldung ändern“ an. Abmelden entfernt den lokalen Zugang. Ein Gerät lässt sich serverseitig in Downtify widerrufen.

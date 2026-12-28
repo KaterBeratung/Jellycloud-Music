@@ -10,6 +10,7 @@ public sealed partial class MainWindow
     private async void ShowFixture(object sender,RoutedEventArgs e)
     {
         Root.Loaded-=ShowFixture;
+        if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_LOGIN")=="1"){await CaptureLogin();return;}
         if(server!=null || busy || File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"JellycloudMusic","session.dat")))return;
         if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_SERVER") is { Length: >0 } address){await CaptureServer(address);return;}
         try
@@ -45,6 +46,26 @@ public sealed partial class MainWindow
             File.WriteAllText("obj/fixture-done.txt",DateTime.Now.ToString("o"));
         }
         catch(Exception ex){File.WriteAllText("obj/fixture-error.log",ex.ToString());}
+    }
+    // Fotografiert die Anmeldeseite in ihren Zuständen; JELLYCLOUD_DATA zeigt dabei auf einen leeren Ordner.
+    private async Task CaptureLogin()
+    {
+        try
+        {
+            var width=int.TryParse(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_WIDTH"),out var w)?w:0;
+            var height=int.TryParse(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_HEIGHT"),out var h)?h:0;
+            if(width>0){var s=Root.XamlRoot.RasterizationScale;AppWindow.Resize(new((int)(width*s),(int)(height*s)));}
+            var tag=width>0?"-"+width:"";
+            await Task.Delay(1500); await Capture("login"+tag);
+            Connect_Click(this,new RoutedEventArgs()); await Task.Delay(200); await Capture("login-missing"+tag);
+            Address.Text="http://musik.beispiel.de"; User.Text="alex"; Password.Password="geheim"; await Capture("login-filled"+tag);
+            ToggleMode(this,new RoutedEventArgs()); await Capture("login-code"+tag);
+            ToggleMode(this,new RoutedEventArgs()); Address.Text="";
+            ShowStart(); await Capture("login-start"+tag);
+            ShowForm(); await Capture("login-back"+tag);
+            File.WriteAllText("obj/login-done.txt",DateTime.Now.ToString("o"));
+        }
+        catch(Exception ex){File.WriteAllText("obj/login-error.log",ex.ToString());}
     }
     // Fotografiert alle Seiten gegen einen echten lokalen Downtify-Server.
     private async Task CaptureServer(string address)
