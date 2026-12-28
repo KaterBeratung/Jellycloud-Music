@@ -43,9 +43,15 @@ Die Seitenleiste enthält oben Start, Suche, Entdecken und Downloads, darunter d
 
 Solange die App verbunden ist, meldet sie an Downtify, was läuft oder pausiert ist. Downtify zeigt das in der Live-Aktivität und kann Wiedergabe, Pause, Titelwechsel, Position und Lautstärke steuern. Änderungen an Mediathek, Playlists und Favoriten erscheinen von selbst. Beides lässt sich in den Einstellungen abschalten, ebenso das Melden gehörter Titel.
 
+## Geräte
+
+„Geräte“ in der Player-Leiste zeigt, was mit deinem Konto anderswo läuft, ohne Verwaltung und ohne Passwort. Bei jedem Gerät stehen Name, Titel und Position; du kannst dort anhalten, fortsetzen, vor- und zurückspringen, spulen und, wenn das Gerät eine meldet, die Lautstärke regeln. „Meinen Titel dort abspielen“ gibt Titel und Warteschlange hinüber und pausiert hier, „Hier weiterhören“ holt sie her. Diese App lässt sich genauso fernsteuern, auch pausiert (bis 30 Minuten nach dem Anhalten), solange „Live-Aktivität und Fernsteuerung“ eingeschaltet ist.
+
+Die App meldet sich als „Windows · Rechnername“ an; oben in der Liste lässt sich der Name ändern (bis 40 Zeichen). Sofort auf den Server übertragen wird er nur nach einer Anmeldung mit Passwort, sonst gilt er ab der nächsten Anmeldung.
+
 ## Verwaltung
 
-„Verwaltung“ bündelt, was in Downtify sonst im Browser liegt: Konto und Anzeige, gekoppelte Geräte und Subsonic-Zugänge, Wiedergabe auf anderen Geräten und ListenBrainz. Administratoren erhalten zusätzlich Papierkorb, Wartung und Doktor, Werkzeuge für Cover, Qualität und Sichtbarkeit, Sicherungen, die Server-Einstellungen, Benutzer mit Speichergrenzen, Aktivität, yt-dlp und Cookies, Benachrichtigungen und Radio. Wie im Browser braucht das eine Anmeldung mit Passwort; eine per Code gekoppelte App fragt beim ersten Zugriff danach. Das Passwort wird nicht gespeichert. Die Anmeldung frischt die App bei jedem Start auf; sie läuft erst ab, wenn die App 30 Tage nicht gestartet wurde.
+„Verwaltung“ bündelt, was in Downtify sonst im Browser liegt: Konto und Anzeige, gekoppelte Geräte und Subsonic-Zugänge und ListenBrainz. Administratoren erhalten zusätzlich Papierkorb, Wartung und Doktor, Werkzeuge für Cover, Qualität und Sichtbarkeit, Sicherungen, die Server-Einstellungen, Benutzer mit Speichergrenzen, Aktivität, yt-dlp und Cookies, Benachrichtigungen und Radio. Wie im Browser braucht das eine Anmeldung mit Passwort; eine per Code gekoppelte App fragt beim ersten Zugriff danach. Das Passwort wird nicht gespeichert. Die Anmeldung frischt die App bei jedem Start auf; sie läuft erst ab, wenn die App 30 Tage nicht gestartet wurde.
 
 ## Einstellungen und Tastenkürzel
 

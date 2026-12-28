@@ -132,12 +132,6 @@ public sealed partial class Downtify
         foreach (var batch in ids.Chunk(200)) await Post("api/v1/library/trash/restore", new { ids = batch }, ct);
     }
 
-    // Wiedergaben auf anderen Geräten. Mit Web-Sitzung erkennt der Server den Anfragenden nicht und setzt "current" nicht,
-    // deshalb fällt auch weg, was auf die eigene Kennung endet.
-    public async Task<JsonElement[]> OtherSessions(string player, CancellationToken ct) =>
-        (await Get("api/playback/sessions?player=" + Q(player), ct)).Items()
-            .Where(s => !s.Bool("current") && !s.Str("id").EndsWith(":" + player, StringComparison.Ordinal)).ToArray();
-
     private async Task Ensure(HttpResponseMessage response, bool session, CancellationToken ct)
     {
         if (response.IsSuccessStatusCode) return;

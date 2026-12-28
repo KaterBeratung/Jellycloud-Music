@@ -13,7 +13,12 @@ let likes=["t2","t1"];
 const lists=[{name:"Abendstimmung",track_ids:["t2","t3","t2"]},{name:"Unterwegs",track_ids:["t5","t4","t6"]}];
 const jobs=[];
 const episode={id:1,title:"Im Studio",filename:"Podcasts/Studio/Test.wav",duration_seconds:24,position_seconds:5};
-const sockets=new Set(), activity=[];
+const sockets=new Set(), activity=[], commands=[];
+// Zwei andere Geräte: ein iPhone mit Lautstärke und ein Browser ohne.
+const players=[
+ {id:"dev2:phone",player:"phone",client:"iPhone · Testhandy",track:{track_id:"t2",title:"Wellen",artist:"Studio Nord",duration:24},paused:false,position:7,volume:0.6,queue:{items:[{track_id:"t1"},{track_id:"t2"},{track_id:"t3"}],index:1},current:false},
+ {id:":tab",player:"tab",client:"Firefox on Windows",track:{track_id:"t5",title:"Panorama",artist:"Mira",duration:24},paused:true,position:12,queue:null,current:false}
+];
 const server=http.createServer(async(req,res)=>{
  const url=new URL(req.url,"http://127.0.0.1");
  const path=url.pathname;
@@ -27,6 +32,7 @@ const server=http.createServer(async(req,res)=>{
    return send({sockets:sockets.size});
  }
  if(path==="/test/activity")return send(activity);
+ if(path==="/test/commands")return send(commands);
  if(path==="/api/server/info")return send({product:"Downtify",server_id:"test",api_version:1,capabilities:{password_sign_in:true,signed_urls:true,playlist_editing:true,lyrics:true,podcasts:true}});
  if(path==="/api/auth/pair"||path==="/api/auth/token")return send({token:"local-test",user:{username:"Testkonto"}});
  if((path.endsWith("/stream") || path.startsWith("/downloads/")) && (url.searchParams.get("sig")==="local" || req.headers.authorization==="Bearer local-test")){
@@ -73,6 +79,9 @@ const server=http.createServer(async(req,res)=>{
    return send(q.includes("Lokal")?[row(q,"aaaaaaaaaaa")]:[row(q,"aaaaaaaaaaa"),row(q+" live","bbbbbbbbbbb"),row("Polarlicht","ccccccccccc")]);
  }
  if(path==="/api/activity/playback"){activity.push(body);return send({ok:true})}
+ if(path==="/api/auth/status")return send({signed_in:true,via:"device",device:{id:"dev1",name:"Windows · Testgerät"}});
+ if(path==="/api/playback/sessions")return send(players);
+ if(path==="/api/playback/command"||path==="/api/playback/transfer"){commands.push({path,...body});return send({ok:true})}
  if(path==="/api/stream/file"){res.setHeader("Content-Type","audio/wav");res.setHeader("Content-Length",wav.length);return res.end(wav)}
  if(path==="/api/download/batch"){
   jobs.push({song:body.songs[0],status:"done",progress:100});return send({count:1});

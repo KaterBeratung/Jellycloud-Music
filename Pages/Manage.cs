@@ -26,7 +26,6 @@ public sealed partial class MainWindow
         var mine = Section("Mein Konto");
         Link(mine, "\uE77B", "Konto und Anzeige", "Name, Passwort, Vorlieben, Speicherplatz", AccountView);
         Link(mine, "\uE8EA", "Geräte und Apps", "Gekoppelte Geräte, neuer Kopplungscode, Subsonic-Zugang", DevicesView);
-        Link(mine, "\uEC15", "Auf anderen Geräten", "Sehen, was anderswo läuft, steuern und hier weiterhören", SessionsView);
         Link(mine, "\uE93E", "ListenBrainz", "Gehörtes übertragen und Empfehlungen beziehen", ListenBrainzView);
 
         if (!kit.Api.SignedIn)
@@ -153,49 +152,6 @@ public sealed partial class MainWindow
                 })));
         }
     });
-
-    private View SessionsView() => new("Manage", async kit =>
-    {
-        kit.Title("Auf anderen Geräten", "Was gerade anderswo mit deinem Konto läuft");
-        var sessions = await kit.Api.OtherSessions(settings.PlayerId, kit.Ct);
-        if (sessions.Length == 0) kit.Note("Gerade läuft nirgendwo sonst etwas.");
-        var card = sessions.Length > 0 ? kit.Card() : null;
-        foreach (var session in sessions)
-        {
-            var id = session.Str("id");
-            var track = session.Obj("track");
-            var paused = session.Bool("paused");
-            async Task Send(string action)
-            {
-                await kit.Api.Post("api/playback/command", new { id, action }, kit.Ct);
-                await Task.Delay(700, kit.Ct);
-                await kit.Reload();
-            }
-            var local = index.GetValueOrDefault(track.Str("track_id"));
-            kit.LinkedRow(card!, track.Str("title", "Unbekannter Titel"),
-                Under(Names(track.Str("artist")), $"{session.Str("client", session.Str("player"))}  ·  {(paused ? "pausiert" : "läuft")} bei {Track.Clock(session.Num("position"))}", library: true),
-                kit.Cover(local, track.Str("title"), 48), null,
-                kit.Icon("\uE892", "Zurück", () => Send("previous")),
-                kit.Icon(paused ? "\uF5B0" : "\uF8AE", paused ? "Fortsetzen" : "Anhalten", () => Send(paused ? "play" : "pause")),
-                kit.Icon("\uE893", "Weiter", () => Send("next")),
-                kit.Button("Hier weiterhören", async () => await TakeOver(kit.Api, session)));
-        }
-        kit.Every(8);
-    });
-
-    private async Task TakeOver(Downtify api, JsonElement session)
-    {
-        var current = session.Obj("track");
-        var ids = session.Obj("queue").Items("items").Select(i => i.Str("track_id")).Where(i => i.Length > 0).ToArray();
-        var tracks = Music.Resolve(ids.Length > 0 ? ids : [current.Str("track_id")], index);
-        if (tracks.Length == 0) { Message(Notice, "Die Titel liegen nicht in dieser Mediathek."); return; }
-        var first = tracks.FirstOrDefault(t => t.Id == current.Str("track_id")) ?? tracks[0];
-        queue.Set(tracks, first, keepOrder: true);
-        playSource = null;
-        seekAfterOpen = session.Num("position");
-        StartTrack(queue.Current!);
-        await api.Post("api/playback/transfer", new Dictionary<string, object> { ["id"] = session.Str("id"), ["device_name"] = "Jellycloud Music" }, lifetime.Token);
-    }
 
     private View ListenBrainzView() => new("Manage", async kit =>
     {

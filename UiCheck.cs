@@ -190,7 +190,6 @@ public sealed partial class MainWindow
             await Page("manage",ManageView());
             await Page("account",AccountView());
             await Page("devices",DevicesView());
-            await Page("sessions",SessionsView());
             await Page("listenbrainz",ListenBrainzView());
             await Page("users",UsersView());
             await Page("activity",ActivityView());

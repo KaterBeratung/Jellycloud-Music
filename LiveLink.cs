@@ -22,6 +22,8 @@ public sealed partial class MainWindow
         live = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         activity.Start();
         Listen(api, live.Token);
+        knownName = null;
+        _ = SyncDeviceName(api);
     }
 
     // Meldet "gestoppt", solange die Verbindung noch besteht.
@@ -46,8 +48,9 @@ public sealed partial class MainWindow
     {
         var state = media == null || queue.Current == null ? "stopped"
             : this.player.PlaybackSession.PlaybackState is MediaPlaybackState.Playing or MediaPlaybackState.Buffering ? "playing" : "paused";
+        var (items, at) = SharedQueue();
         return new(state, queue.Current, media == null ? 0 : this.player.PlaybackSession.Position.TotalSeconds,
-            this.player.IsMuted ? 0 : this.player.Volume);
+            this.player.IsMuted ? 0 : this.player.Volume) { Queue = items, Index = at };
     }
 
     private async void ReportActivity()
@@ -63,7 +66,8 @@ public sealed partial class MainWindow
         var now = CurrentState();
         if (!pace.Due(now, DateTime.UtcNow)) return;
         // Eine verpasste Meldung wird nicht nachgeholt, die nächste ersetzt sie.
-        try { await api.ReportPlayback(settings.PlayerId, now, lifetime.Token); }
+        var withQueue = pace.WithQueue;
+        try { await api.ReportPlayback(settings.PlayerId, now, lifetime.Token, withQueue); }
         catch (Exception) { }
     }
 
@@ -102,6 +106,8 @@ public sealed partial class MainWindow
         switch (value.Type)
         {
             case "library_changed": Changed(library: true); break;
+            // Ein Gerät hat sich gemeldet: die offene Geräteliste holt den Stand gleich.
+            case "playback_state": devicesChanged = true; break;
             case "playlists_changed":
             case "likes":
             case "podcasts": Changed(lists: true); break;

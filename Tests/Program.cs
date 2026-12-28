@@ -49,7 +49,47 @@ var (trashInfo, trashed) = await api.Trash(default);
 Check(trashed.Length == 250 && trashed[^1].Str("id") == "x249" && trashInfo.Int("total") == 250 && handler.Cookie != null, "Papierkorb mit allen Einträgen über mehrere Seiten");
 await api.RestoreTrash(trashed.Select(i => i.Str("id")).ToArray(), default);
 Check(handler.Restored.SequenceEqual([200, 50]), "Alle wiederherstellen in Paketen zu 200");
-Check((await api.OtherSessions("me", default)).Select(s => s.Str("id")).SequenceEqual(["dev2:other"]), "Eigene Wiedergabe nicht unter anderen Geräten, auch mit Web-Sitzung");
+var players = await api.Players("me", default);
+Check(players is [{ Id: "dev2:other", Name: "Max iPhone", TrackId: "t2", Paused: true, Position: 12.5, Volume: 0.4, Queue: ["t1", "t2"] }]
+    && handler.Cookie == null && handler.Bearer == "Bearer test-key", "Andere Geräte mit dem Geräteschlüssel lesen, ohne die eigene Wiedergabe");
+
+var signedIn = JsonDocument.Parse(handler.Device).RootElement;
+Check(signedIn.Str("device_name") == Device.DefaultName(Environment.MachineName) && signedIn.Str("device_name").StartsWith("Windows · ") && signedIn.Str("platform") == "windows", "Anmeldung nennt den Rechner");
+JsonElement Command() => JsonDocument.Parse(handler.Body).RootElement;
+await api.Command("dev2:other", "seek", default, position: 30.4);
+Check(Command() is var seeked && seeked.Str("action") == "seek" && seeked.Num("position") == 30 && !seeked.Has("level") && handler.Cookie == null && handler.Path.EndsWith("/api/playback/command"), "Spulen auf einem anderen Gerät, ohne Passwort");
+await api.Command("dev2:other", "volume", default, level: 1.7);
+Check(Command().Num("level") == 1 && !Command().Has("position"), "Lautstärke zwischen 0 und 1");
+await api.Load("dev2:other", ["t1", "t2"], 1, 42.6, default);
+Check(Command() is var loaded && loaded.Str("action") == "load" && loaded.Num("position") == 43 && loaded.Obj("queue").Int("index") == 1
+    && loaded.Obj("queue").Items("items").Select(i => i.Str("track_id")).SequenceEqual(["t1", "t2"]), "Eigenen Titel samt Warteschlange dort abspielen");
+await api.Transfer("dev2:other", default);
+Check(handler.Path.EndsWith("/api/playback/transfer") && Command().Str("id") == "dev2:other" && Command().Str("device_name") == api.DeviceName, "Übernahme melden");
+handler.Gone = true;
+var lost = await api.Command("dev9:x", "pause", default).ContinueWith(t => t.Exception?.InnerException as ApiException);
+Check(lost is { Status: HttpStatusCode.NotFound }, "Verschwundenes Gerät erkennen");
+handler.Gone = false;
+
+Check(await api.SyncDeviceName(null, default) == api.DeviceName && handler.Cookie == "downtify_session=web-1" && handler.Path.EndsWith("/api/auth/devices/dev1")
+    && Command().Str("name") == api.DeviceName, "Alten Namen „Jellycloud Music“ mit Web-Sitzung ersetzen");
+handler.OwnName = "Wohnzimmer";
+Check(await api.SyncDeviceName(null, default) == "Wohnzimmer" && handler.Path.EndsWith("/api/auth/status"), "Anderswo vergebenen Namen behalten");
+Check(await api.SyncDeviceName("Schreibtisch", default) == "Schreibtisch" && Command().Str("name") == "Schreibtisch", "Selbst gewählten Namen übertragen");
+Check((await api.DevicePlatforms(default)).GetValueOrDefault("dev2") == "ios", "Plattformen mit Web-Sitzung");
+using (var paired = new Downtify(host, new Mock()) { DeviceName = "Windows · Test" })
+{
+    await paired.ConnectAsync("", "", "1234-5678", null, default);
+    Check(await paired.SyncDeviceName("Schreibtisch", default) == "Jellycloud Music" && (await paired.DevicePlatforms(default)).Count == 0, "Ohne Passwort bleibt der alte Name bis zur nächsten Anmeldung");
+}
+
+Check(Device.CleanName("  Büro \t PC  ") == "Büro PC" && Device.CleanName(new string('a', 50)).Length == 40 && Device.CleanName(new string('a', 39) + "🎵").Length == 39
+    && Device.DefaultName("KI-WIN") == "Windows · KI-WIN", "Gerätenamen höchstens 40 Zeichen");
+Check(Device.KindOf("d1:a", "Windows · KI-WIN") == DeviceKind.Computer && Device.KindOf("d1:a", "Büro", "windows") == DeviceKind.Computer
+    && Device.KindOf("d2:a", "Max iPhone", "ios") == DeviceKind.Phone && Device.KindOf("d3:a", "iPad von Max", "ios") == DeviceKind.Tablet
+    && Device.KindOf(":tab", "Firefox on Windows") == DeviceKind.Browser && Device.KindOf("d4:a", "Jellycloud Music") == DeviceKind.Other, "Art des Geräts erkennen");
+var long_ = Enumerable.Range(0, 900).ToArray();
+var (window, at) = Device.QueueWindow(long_, 700);
+Check(window.Length == 500 && window[at] == 700 && Device.QueueWindow(long_, 3) is ({ Length: 500 }, 3) && Device.QueueWindow(long_, 899) is (var tail, var end) && tail[end] == 899, "Lange Warteschlange rund um den laufenden Titel kürzen");
 
 using (var relay = new MediaRelay((_, _) => Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent([4, 5, 6]) { Headers = { ContentType = new("audio/mpeg") } } })))
 using (var listener = new HttpClient())
@@ -150,6 +190,11 @@ Check(Due("playing",100,31) && !Due("playing",101,32),"Sprung in der Zeitleiste 
 Check(Due("paused",101,32) && !Due("paused",101,40) && Due("paused",101,62),"Pausierte Wiedergabe bleibt sichtbar");
 Check(!Due("paused",101,1900),"Nach 30 Minuten Pause verstummen");
 Check(Due("stopped",0,1901) && !Due("stopped",0,1990) && pace.Idle,"Gestoppt nur einmal melden");
+var beats=new ActivityPace();
+bool Report(double after,double volume=1,params Track[] list)=>beats.Due(new("paused",mixed[0],5,volume){Queue=list,Index=0},t0.AddSeconds(after));
+Check(Report(0,1,mixed[0]) && beats.WithQueue && Report(31,1,mixed[0]) && !beats.WithQueue,"Warteschlange nicht mit jedem Herzschlag");
+Check(Report(32,1,mixed[0],mixed[1]) && beats.WithQueue,"Geänderte Warteschlange sofort melden");
+Check(Report(33,.4,mixed[0],mixed[1]) && !beats.WithQueue && !Report(34,.4,mixed[0],mixed[1]),"Geänderte Lautstärke sofort melden");
 Check(Read("""{"status":"done","progress":100}""") is {Type:"download",Action:"done"} && Read("""{"type":"library_changed"}""")!.Type=="library_changed" && Read("kein json")==null && Read("[1]")==null,"Servermeldungen lesen");
 var quality=new Track("q","A","B","C",1,Codec:"flac"){Bitrate=1011000};
 Check(quality.Quality=="FLAC · 1011 kbit/s" && !new Track("s","A","B","C",1,Codec:"Stream"){Stream=new(default(JsonElement))}.HasQuality && (quality with {Bitrate=null}).Quality=="FLAC","Format und Bitrate anzeigen");
@@ -192,8 +237,12 @@ using(var live=new Downtify(host,net))
     await live.ConnectAsync("","",null,session,default);
     await live.ReportPlayback("me",new("playing",mixed[0],12,0.5),default);
     Check(net.Path.EndsWith("/api/activity/playback") && net.Body.Contains("\"track_id\":\"a\"") && net.Body.Contains("\"device_name\":") && net.Body.Contains("\"state\":\"playing\""),"Live-Aktivität melden");
+    await live.ReportPlayback("me",new("paused",mixed[0],12,0.5){Queue=[mixed[0]],Index=0},default);
+    Check(net.Body.Contains("\"queue\":{\"items\":[{\"track_id\":\"a\"") && net.Body.Contains("\"index\":0"),"Warteschlange für „Hier weiterhören“ melden");
+    await live.ReportPlayback("me",new("paused",mixed[0],12,0.5){Queue=[mixed[0]],Index=0},default,withQueue:false);
+    Check(!net.Body.Contains("\"queue\""),"Herzschlag ohne Warteschlange");
     await live.ReportPlayback("me",new("stopped",mixed[0],0,0),default);
-    Check(net.Body.Contains("\"track\":{}"),"Gestoppt ohne Titel melden");
+    Check(net.Body.Contains("\"track\":{}") && !net.Body.Contains("\"queue\""),"Gestoppt ohne Titel melden");
     var audio=await live.StreamedAudioAsync("abcdefghijk",200.4,default);
     Check(audio.Type=="audio/mp4" && net.Query=="?video_id=abcdefghijk&duration=200","Titel ohne Download streamen");
     await Reject<InvalidDataException>(() => live.StreamedAudioAsync("../etc",0,default), "Ungültige Videokennung abweisen");
@@ -587,6 +636,10 @@ if (args.Contains("--fixture"))
     Check(streamed.Bytes.Length > 44 && streamed.Type == "audio/wav", "Streaming ohne Download vom Testserver");
     await client.ReportPlayback("test-player", new("playing", list[0], 3, 1), ct);
     Check(true, "Aktivität an Testserver gemeldet");
+    var others = await client.Players("test-player", ct);
+    Check(others is [{ Name: "iPhone · Testhandy", Volume: 0.6 }, { Name: "Firefox on Windows", Volume: null }], "Geräte vom Testserver");
+    await client.Load(others[0].Id, ["t1", "t2"], 1, 9, ct);
+    Check(await client.SyncDeviceName(null, ct) == "Windows · Testgerät", "Eigener Name vom Testserver");
     var fileName = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".wav");
     try
     {
@@ -629,7 +682,8 @@ sealed class Routes(Func<string, string?> answer) : HttpMessageHandler
 
 sealed class Mock : HttpMessageHandler
 {
-    public bool Revoked, Empty, Down, Portal, Silent;
+    public bool Revoked, Empty, Down, Portal, Silent, Gone;
+    public string OwnName = "Jellycloud Music";
     public List<(string Path, string? Bearer)> Asked = [];
     public int Version = 1;
     public string Body = "", Path = "", Query = "", Device = "";
@@ -673,7 +727,17 @@ sealed class Mock : HttpMessageHandler
         }
         // Mit Web-Sitzung kennt der Server das Gerät nicht, "current" bleibt beim eigenen Spieler falsch.
         if (path == "/music/api/playback/sessions")
-            return Reply(new[] { new { id = "dev1:me", current = false }, new { id = "dev2:other", current = false }, new { id = ":x", current = true } });
+            return Reply(new object[] { new { id = "dev1:me", current = false },
+                new { id = "dev2:other", client = "Max iPhone", current = false, paused = true, position = 12.5, volume = 0.4,
+                    track = new { track_id = "t2", title = "B", artist = "Y", duration = 11 },
+                    queue = new { items = new[] { new { track_id = "t1" }, new { track_id = "t2" } }, index = 1 } },
+                new { id = ":x", current = true } });
+        if (path is "/music/api/playback/command" or "/music/api/playback/transfer")
+            return Gone ? new(HttpStatusCode.NotFound) { Content = new StringContent("""{"detail":"No such player"}""") } : Reply(new { ok = true });
+        if (path == "/music/api/auth/status")
+            return Reply(new { signed_in = true, via = "device", device = new { id = "dev1", name = OwnName } });
+        if (path == "/music/api/auth/devices" && Cookie != null)
+            return Reply(new[] { new { id = "dev2", platform = "ios" } });
         if (Cookie == "downtify_session=web-1")
             return path == "/music/api/forbidden"
                 ? new(HttpStatusCode.Forbidden) { Content = new StringContent("""{"detail":"This needs an admin"}""") }

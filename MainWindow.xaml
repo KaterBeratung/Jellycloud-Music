@@ -489,6 +489,7 @@
      </Grid>
      <StackPanel x:Name="ExtraBlock" Grid.Column="2" Grid.RowSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
       <local:StateButton x:Name="QueueButton" Glyph="&#xE90B;" Style="{StaticResource IconButton}" AutomationProperties.Name="Warteschlange" ToolTipService.ToolTip="Warteschlange" Click="QueueView"/>
+      <Button x:Name="DevicesButton" Style="{StaticResource IconButton}" AutomationProperties.Name="Geräte" ToolTipService.ToolTip="Geräte" Click="ShowDevices"><FontIcon Glyph="&#xE977;" FontSize="17"/></Button>
       <Grid HorizontalAlignment="Right" ColumnDefinitions="40,*" x:Name="SoundPanel" Width="174">
        <Button x:Name="MuteButton" Click="Mute" Style="{StaticResource IconButton}" AutomationProperties.Name="Ton umschalten" ToolTipService.ToolTip="Ton umschalten"><FontIcon x:Name="Speaker" Glyph="&#xE767;" FontSize="17"/></Button>
        <Slider Grid.Column="1" x:Name="Volume" HorizontalAlignment="Stretch" Minimum="0" Maximum="100" Value="70" ValueChanged="VolumeChanged" AutomationProperties.Name="Lautstärke" VerticalAlignment="Center"/>

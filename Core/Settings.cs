@@ -18,6 +18,9 @@ public sealed class Settings
     public bool LiveActivity { get; set; } = true;
     // Kennung dieser Installation für Live-Aktivität und Fernsteuerung.
     public string PlayerId { get; set; } = Guid.NewGuid().ToString();
+    // Selbst vergebener Name dieses Geräts; leer heißt „Windows · Rechnername“. Pending: beim Server noch nicht angekommen.
+    public string? DeviceName { get; set; }
+    public bool DeviceRenamePending { get; set; }
     // Titel im Discord-Status zeigen. Nur, wer es selbst einschaltet.
     public bool ShowOnDiscord { get; set; }
     public bool AutoUpdate { get; set; } = true;
@@ -51,6 +54,8 @@ public sealed class Settings
         value.Sorting ??= new();
         value.LyricOffsets ??= new();
         value.Genres ??= new();
+        value.DeviceName = Device.CleanName(value.DeviceName) is { Length: > 0 } name ? name : null;
+        value.DeviceRenamePending &= value.DeviceName != null;
         value.Genres.RemoveAll(string.IsNullOrWhiteSpace);
         return value;
     }

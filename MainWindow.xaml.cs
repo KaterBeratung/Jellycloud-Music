@@ -293,7 +293,7 @@ public sealed partial class MainWindow : Window
         Downtify? candidate = null;
         try
         {
-            candidate = new Downtify(Address.Text);
+            candidate = new Downtify(Address.Text) { DeviceName = MyDeviceName };
             var session = await candidate.ConnectAsync(User.Text.Trim(), Password.Password,
                 pairing ? Code.Text.Trim() : null, saved, connecting.Token);
             Password.Password = Code.Text = "";

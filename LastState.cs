@@ -26,7 +26,7 @@ public sealed partial class MainWindow
         Downtify api;
         try
         {
-            api = new Downtify(saved.Address);
+            api = new Downtify(saved.Address) { DeviceName = MyDeviceName };
             api.Resume(saved, state.Features);
         }
         catch (InvalidDataException) { return false; }

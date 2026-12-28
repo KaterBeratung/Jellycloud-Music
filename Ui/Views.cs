@@ -136,6 +136,7 @@ public sealed partial class MainWindow
             if (password.Password.Length == 0) return;
             await kit.Api.SignInWeb(kit.Api.Current!.User, password.Password, kit.Ct);
             KeepSession();
+            _ = SyncDeviceName(kit.Api);
             await BuildView(false);
         }
         password.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) Run(Unlock); };

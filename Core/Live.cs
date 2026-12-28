@@ -5,31 +5,42 @@ using System.Text.RegularExpressions;
 
 namespace JellycloudMusic.Core;
 
-public sealed record NowState(string State, Track? Track, double Position, double Volume);
+// Queue ist die Warteschlange, mit der ein anderes Gerät hier weiterhören kann.
+public sealed record NowState(string State, Track? Track, double Position, double Volume)
+{
+    public Track[] Queue { get; init; } = [];
+    public int Index { get; init; } = -1;
+}
 
 // Entscheidet, wann eine Meldung fällig ist. Der Server vergisst ein Gerät nach 90 Sekunden ohne Meldung,
 // deshalb meldet sich auch ein pausiertes noch, höchstens 30 Minuten lang.
 public sealed class ActivityPace
 {
-    private string key = "stopped";
-    private double position;
+    private string key = "stopped", queued = "";
+    private double position, volume;
     private DateTime sent, changed;
 
     public bool Idle => key == "stopped";
+    // Die Warteschlange geht nur mit, wenn sie oder der Titel neu ist; sonst behält der Server die letzte.
+    public bool WithQueue { get; private set; }
     public void Reset() => key = "stopped";
 
     public bool Due(NowState now, DateTime time)
     {
         var next = now.State == "stopped" ? "stopped" : now.State + " " + now.Track?.Id;
+        var list = next == "stopped" ? "" : now.Index + " " + string.Join(",", now.Queue.Select(t => t.Id));
         var since = time - sent;
         var beat = since >= TimeSpan.FromSeconds(30) && (now.State == "playing"
             || now.State == "paused" && time - changed < TimeSpan.FromMinutes(30));
         // Gesprungen: Die Position passt nicht zur seit der letzten Meldung vergangenen Zeit.
         var jumped = next != "stopped"
             && Math.Abs(now.Position - position - (now.State == "playing" ? since.TotalSeconds : 0)) > 5;
-        if (next == key && !beat && !jumped) return false;
+        // Andere Geräte zeigen die Lautstärke an, sie soll nicht erst beim nächsten Herzschlag stimmen.
+        var louder = next != "stopped" && Math.Abs(now.Volume - volume) >= .01;
+        if (next == key && list == queued && !beat && !jumped && !louder) return false;
         if (next != key) changed = time;
-        (key, position, sent) = (next, now.Position, time);
+        WithQueue = next != key || list != queued;
+        (key, queued, position, volume, sent) = (next, list, now.Position, now.Volume, time);
         return true;
     }
 }
@@ -71,17 +82,22 @@ public sealed record ServerEvent(string Type, string? Player = null, string? Act
 
 public sealed partial class Downtify
 {
-    public Task ReportPlayback(string player, NowState now, CancellationToken ct) => Write("api/activity/playback", new
+    public Task ReportPlayback(string player, NowState now, CancellationToken ct, bool withQueue = true)
     {
-        player,
-        state = now.State,
-        track = now.Track is { } t && now.State != "stopped"
-            ? (object)new { trackId = t.Id, title = t.Title, artist = t.Artist, album = t.Album, duration = Math.Round(t.Duration) }
-            : new { },
-        position = Math.Round(now.Position),
-        volume = Math.Round(Math.Clamp(now.Volume, 0, 1), 2),
-        deviceName = "Jellycloud Music"
-    }, ct);
+        static object Song(Track t) => new { trackId = t.Id, title = t.Title, artist = t.Artist, album = t.Album, duration = Math.Round(t.Duration) };
+        var body = new Dictionary<string, object>
+        {
+            ["player"] = player,
+            ["state"] = now.State,
+            ["track"] = now.Track is { } playing && now.State != "stopped" ? Song(playing) : new { },
+            ["position"] = Math.Round(now.Position),
+            ["volume"] = Math.Round(Math.Clamp(now.Volume, 0, 1), 2),
+            ["device_name"] = DeviceName
+        };
+        // Eine leere Liste räumt die alte weg, etwa beim Radio.
+        if (withQueue && now.State != "stopped") body["queue"] = new { items = now.Queue.Select(Song).ToArray(), index = now.Index };
+        return Write("api/activity/playback", body, ct);
+    }
 
     // Titel, die nicht in der Mediathek liegen: Der Server holt den Ton und liefert ihn als Datei.
     public async Task<(byte[] Bytes, string Type)> StreamedAudioAsync(string videoId, double duration, CancellationToken ct)

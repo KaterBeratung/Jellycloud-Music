@@ -186,7 +186,7 @@ public sealed partial class Downtify : IDisposable
         {
             if (code is null && info.Capabilities?.PasswordSignIn != true)
                 throw new InvalidDataException("Dieser Server erwartet einen Kopplungscode. Wähle „Code“.");
-            const string deviceName = "Jellycloud Music";
+            var deviceName = DeviceName;
             var login = code is null
                 ? await Send<Login>("api/auth/token", ct,
                     new { username = user, password, deviceName, platform = "windows" })
