@@ -140,10 +140,15 @@ public sealed partial class MainWindow
 
     private StackPanel Card(Shelf item)
     {
-        var picture = new Image { Stretch = Stretch.UniformToFill };
-        picture.Unloaded += UnloadCover;
-        picture.Loaded += (_, _) => CoverShelf(picture, item);
-        var card = CardShell(new Border { Width = CardCover, Height = CardCover, Child = picture }, item.Portrait, item.ToString(),
+        var face = DrawnCover(item, CardCover);
+        if (face == null)
+        {
+            var picture = new Image { Stretch = Stretch.UniformToFill };
+            picture.Unloaded += UnloadCover;
+            picture.Loaded += (_, _) => CoverShelf(picture, item);
+            face = picture;
+        }
+        var card = CardShell(new Border { Width = CardCover, Height = CardCover, Child = face }, item.Portrait, item.ToString(),
             () => Enter(item), item.Podcast == null && item.Tracks.Length > 0 ? () => PlayShelf(item, false) : null, item.Name);
         var name = new LinkButton
         {

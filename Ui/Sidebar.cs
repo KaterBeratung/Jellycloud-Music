@@ -13,11 +13,15 @@ public sealed partial class MainWindow
         PlaylistLinks.Children.Clear();
         foreach (var item in lists.Where(l => l.List!.Mine || l.List.Followed || l.List.Favorite).Take(60))
         {
-            var art = new Image { Stretch = Stretch.UniformToFill };
-            art.Loaded += (_, _) => CoverShelf(art, item);
-            art.Unloaded += UnloadCover;
             var picture = new Grid();
-            picture.Children.Add(art);
+            if (DrawnCover(item, 36) is { } drawn) picture.Children.Add(drawn);
+            else
+            {
+                var art = new Image { Stretch = Stretch.UniformToFill };
+                art.Loaded += (_, _) => CoverShelf(art, item);
+                art.Unloaded += UnloadCover;
+                picture.Children.Add(art);
+            }
             picture.Children.Add(new Border
             {
                 Background = Ink(0, 0, 0, 150), Visibility = Visibility.Collapsed, Tag = "speaker",

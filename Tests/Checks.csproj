@@ -26,5 +26,6 @@
     <Compile Include="../Core/DiscordCovers.cs" />
     <Compile Include="../Core/Mixes.cs" />
     <Compile Include="../Core/Devices.cs" />
+    <Compile Include="../Core/MixCovers.cs" />
  </ItemGroup>
 </Project>

@@ -569,8 +569,12 @@ public sealed partial class MainWindow
     private void LoadTile(FrameworkElement element,DataContextChangedEventArgs e)
     {
         if(e.NewValue is not Shelf s)return;
-        if(element.Parent is Border parent)parent.CornerRadius=new CornerRadius(s.Portrait?83:16);
-        CoverShelf((Image)element,s);
+        if(element.FindName("TileCover") is Border parent)parent.CornerRadius=new CornerRadius(s.Portrait?83:16);
+        // Die Kacheln werden wiederverwendet: Das gezeichnete Cover muss beim nächsten Inhalt wieder weg.
+        var drawn=DrawnCover(s,166);
+        if(element.FindName("TileDrawn") is Border over)over.Child=drawn;
+        if(drawn==null)CoverShelf((Image)element,s);
+        else Drop((Image)element);
         if(element.FindName("TilePlayButton") is Button play)play.Visibility=V(s.Tracks.Length>0);
     }
     private void DismissNotice(object sender,RoutedEventArgs e)=>Message(Notice);

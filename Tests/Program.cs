@@ -526,11 +526,13 @@ var alone4 = Mixes.Tapes([favourites[0], alpha], [null, null], null, Have, "2026
 Check(alone4 is [{ Name: "Dein Mixtape 1", Artists: ["Alpha"] }] && alone4[0].Songs.Length == 12, "Mixtape: unter zehn Titeln entfällt es, die Zählung schließt auf");
 var many = Enumerable.Range(0, 18).Select(i => new Favourite("K" + i, 1, [Own("K" + i, 0)])).ToArray();
 int running = 0, most = 0, asked = 0;
+var counting = new object();
 var answers = await Mixes.Similar(many, "2026-12-28", async (artist, title) =>
 {
-    most = Math.Max(most, ++running); asked++;
+    // Die Antworten kommen aus mehreren Threads; ohne Sperre verzählt sich der Test gelegentlich.
+    lock (counting) { most = Math.Max(most, ++running); asked++; }
     await Task.Delay(10);
-    running--;
+    lock (counting) running--;
     return artist == "K3" ? null : [Net(title, artist)];
 });
 Check(asked == 18 && most == 6 && answers.Length == 18 && answers[3] == null && answers[4]![0].Name == "K4 0", "Mixe: je Künstler eine Anfrage, höchstens sechs zugleich");
@@ -581,6 +583,21 @@ var genreFile = Path.Combine(AppContext.BaseDirectory, "genres.json");
 new Settings { Genres = ["Hardstyle"] }.Save(genreFile);
 Check(Settings.Load(genreFile).Genres is ["Hardstyle"], "Eigene Genres bleiben gespeichert");
 File.Delete(genreFile);
+
+// Selbst gezeichnete Cover für Top 100 und Genre-Mixe, Zuordnung wie in der Apple-App.
+Check(MixCovers.Genre("Hip-Hop") is { Label: "Hip-Hop", Chart: false, Motif: MixMotif.Records, Top: 0xC98A12 }
+    && MixCovers.Genre("hip hop").Motif == MixMotif.Records && MixCovers.Genre("R&B").Motif == MixMotif.Waves && MixCovers.Genre("Drum and Bass").Motif == MixMotif.Breakbeat,
+    "Mix-Cover: Schreibweise des Genres spielt keine Rolle");
+Check(MixCovers.Genre("Deutschrap").Motif == MixMotif.Stripes && MixCovers.Genre("Rap").Top == 0x5A4632 && MixCovers.Genre("Ami Rap").Top == 0x5A4632
+    && MixCovers.Genre("Indie Pop").Motif == MixMotif.Bubbles && MixCovers.Genre("Melodic Techno").Motif == MixMotif.Tunnel, "Mix-Cover: selbst hinzugefügte Genres mit bekanntem Teil");
+// q+u+e+r+b+e+e+t = 113+117+101+114+98+101+101+116 = 861, Rest 1.
+Check(MixCovers.Genre("Querbeet") is { Motif: MixMotif.Bars, Top: 0x2F74DB, Bottom: 0x0B2147, Ink: 0xFFFFFF } && MixCovers.Genre("querbeet!").Top == 0x2F74DB
+    && MixCovers.Genre("Rbx").Motif == MixMotif.Bars, "Mix-Cover: unbekannte Genres behalten ihre Farbe");
+Check(MixCovers.Chart("Top 100 Deutschland") is { Label: "Deutschland", Chart: true, Motif: MixMotif.Flag } && MixCovers.Chart("Top 100 Global") is { Label: "Global", Motif: MixMotif.Globe },
+    "Mix-Cover: Top 100");
+Check(MixCovers.OfPlaylist("Top 100 Global", "cover.jpg")?.Motif == MixMotif.Globe && MixCovers.OfPlaylist("Pop-Mix · 28.12.", "") is { Label: "Pop", Motif: MixMotif.Bubbles }
+    && MixCovers.OfPlaylist("Hip-Hop-Mix · 01.03", null)?.Label == "Hip-Hop" && MixCovers.OfPlaylist("Pop-Mix · 28.12.", "cover.jpg") == null
+    && MixCovers.OfPlaylist("Pop-Mix", "") == null && MixCovers.OfPlaylist("Meine Top 100", "") == null, "Mix-Cover: geladene Playlists, eigene Bilder bleiben");
 
 if (args.Contains("--fixture"))
 {

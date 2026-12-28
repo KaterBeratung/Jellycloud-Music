@@ -225,7 +225,7 @@
        <GridView.ItemTemplate><DataTemplate x:DataType="core:Shelf">
         <StackPanel Width="166" Margin="12" Spacing="4" Background="Transparent" PointerEntered="TileEnter" PointerExited="TileLeave" ContextRequested="TileContext">
          <Grid Width="166" Height="166" Margin="0,0,0,5">
-          <Border x:Name="TileCover" CornerRadius="16" Width="166" Height="166"><Image Stretch="UniformToFill" DataContextChanged="LoadTile" Unloaded="UnloadCover"/></Border>
+          <Border x:Name="TileCover" CornerRadius="16" Width="166" Height="166"><Grid><Image Stretch="UniformToFill" DataContextChanged="LoadTile" Unloaded="UnloadCover"/><Border x:Name="TileDrawn"/></Grid></Border>
           <Button x:Name="TilePlayButton" Opacity="0" Width="42" Height="42" Padding="0" CornerRadius="21" BorderThickness="0" Background="{StaticResource Accent}" Foreground="#151127" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,8" Click="TilePlay" GotFocus="TilePlayFocus" LostFocus="TilePlayBlur" AutomationProperties.Name="Abspielen" ToolTipService.ToolTip="Abspielen"><FontIcon Glyph="&#xF5B0;" FontSize="16" Margin="2,0,0,0"/></Button>
          </Grid>
          <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="15"/>

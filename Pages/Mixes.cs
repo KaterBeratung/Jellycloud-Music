@@ -235,14 +235,14 @@ public sealed partial class MainWindow
     private void AddCharts(StackPanel host)
     {
         if (server is not { LibraryOnly: false } || offlineMode) return;
-        host.Children.Add(CardRow("Top 100", Charts.Select((chart, i) => (FrameworkElement)ColorCard(chart.Name, i + 3,
+        host.Children.Add(CardRow("Top 100", Charts.Select(chart => (FrameworkElement)CoverCard(chart.Name, MixCovers.Chart(chart.Name),
             () => Open(TopView(chart.Name, chart.Url, Nav)),
             () => Run(() => PlayRows(api => TopRows(api, chart.Url, lifetime.Token), chart.Name, () => TopView(chart.Name, chart.Url, Nav)))))));
 
         var names = Genres.Concat(settings.Genres).Distinct(StringComparer.OrdinalIgnoreCase);
-        var cards = names.Select((genre, i) =>
+        var cards = names.Select(genre =>
         {
-            var card = ColorCard(genre, i,
+            var card = CoverCard(genre + "-Mix", MixCovers.Genre(genre),
                 () => Open(GenreView(genre, Nav)),
                 () => Run(() => PlayRows(api => GenreRows(api, genre, lifetime.Token), genre + "-Mix", () => GenreView(genre, Nav))));
             if (!Genres.Contains(genre, StringComparer.OrdinalIgnoreCase))
@@ -272,20 +272,8 @@ public sealed partial class MainWindow
     // Welcher Reiter leuchtet: der, von dem aus man kommt.
     private string Nav => page == "Lists" || page == "View" && current?.Nav == "Lists" ? "Lists" : "Home";
 
-    private StackPanel ColorCard(string title, int tone, Action open, Action play)
-    {
-        var face = new Border
-        {
-            Width = CardCover, Height = CardCover, Background = Tone(tone),
-            Child = new TextBlock
-            {
-                Text = title, FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Ink(21, 17, 39),
-                TextWrapping = TextWrapping.WrapWholeWords, MaxLines = 3, Margin = new Thickness(14, 12, 12, 0),
-                VerticalAlignment = VerticalAlignment.Top
-            }
-        };
-        return CardShell(face, false, title, open, play, title);
-    }
+    private StackPanel CoverCard(string title, MixStyle style, Action open, Action play) =>
+        CardShell(new Border { Width = CardCover, Height = CardCover, Child = MixCover(style, CardCover) }, false, title, open, play, title);
 
     private async Task AddGenre()
     {
@@ -319,7 +307,7 @@ public sealed partial class MainWindow
 
     private View TopView(string name, string url, string nav) => new(nav, async kit =>
     {
-        kit.Title(name, "Die Charts von Deezer", "TOP 100");
+        kit.Hero("TOP 100", name, "Die Charts von Deezer", MixCovers.Chart(name));
         var data = await kit.Api.Get("api/url/resolve?url=" + Downtify.Q(url), kit.Ct);
         var cover = data.Str("cover_url");
         var rows = await FindOnServer(Entries(data.Items("tracks")), kit.Ct);
@@ -348,7 +336,7 @@ public sealed partial class MainWindow
     private View GenreView(string genre, string nav) => new(nav, async kit =>
     {
         var name = genre + "-Mix";
-        kit.Title(name, "Aus Playlists bei Deezer. Jeden Tag neu gemischt.", "GENRE-MIX");
+        kit.Hero("GENRE-MIX", name, "Aus Playlists bei Deezer. Jeden Tag neu gemischt.", MixCovers.Genre(genre));
         var rows = await FindOnServer(await GenreRows(kit.Api, genre, kit.Ct), kit.Ct);
         if (rows.Length == 0) { kit.Note("Zu „" + genre + "“ wurde nichts Passendes gefunden.", true); return; }
         void Again() => Open(GenreView(genre, nav));

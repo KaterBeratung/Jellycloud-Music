@@ -198,7 +198,8 @@ public sealed partial class MainWindow
     {
         var round = item.Portrait ? size / 2 : 18;
         var frame = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(round), VerticalAlignment = VerticalAlignment.Center };
-        frame.Child = item.List != null ? (FrameworkElement)ListArt(item, size)
+        frame.Child = DrawnCover(item, size) is { } drawn ? drawn
+            : item.List != null ? (FrameworkElement)ListArt(item, size)
             : item.Mix != null ? (FrameworkElement)Mosaic(item, size) : Picture(item.Art, item.Name);
         return frame;
     }

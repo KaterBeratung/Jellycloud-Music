@@ -44,12 +44,23 @@ public sealed partial class MainWindow
         }
 
         // Kopf mit großem Bild, etwa für Künstler und Alben aus dem Netz.
-        public StackPanel Hero(string kicker, string title, string subtitle, string? image, bool round, params UIElement[] actions)
+        public StackPanel Hero(string kicker, string title, string subtitle, string? image, bool round, params UIElement[] actions) =>
+            Hero(kicker, title, subtitle, Cover(image, title, 156, round), actions);
+
+        // Kopf von Top 100 und Genre-Mix mit dem selbst gezeichneten Cover, so groß wie auf den Playlist-Seiten.
+        public StackPanel Hero(string kicker, string title, string subtitle, MixStyle style)
+        {
+            var side = Math.Clamp(window.Stage.ActualWidth * .24, 110, 220);
+            var frame = new Border { Width = side, Height = side, CornerRadius = new CornerRadius(18), Child = MixCover(style, side) };
+            return Hero(kicker, title, subtitle, frame, []);
+        }
+
+        private StackPanel Hero(string kicker, string title, string subtitle, UIElement art, UIElement[] actions)
         {
             var grid = new Grid { ColumnSpacing = 22 };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
-            grid.Children.Add(Cover(image, title, 156, round));
+            grid.Children.Add(art);
             var stack = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
             stack.Children.Add(new TextBlock { Text = kicker, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, CharacterSpacing = 115, Foreground = Muted });
             var head = new TextBlock { Text = title, FontSize = 32, FontWeight = Microsoft.UI.Text.FontWeights.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
