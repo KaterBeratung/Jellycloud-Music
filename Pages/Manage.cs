@@ -157,7 +157,7 @@ public sealed partial class MainWindow
     private View SessionsView() => new("Manage", async kit =>
     {
         kit.Title("Auf anderen Geräten", "Was gerade anderswo mit deinem Konto läuft");
-        var sessions = (await kit.Api.Get("api/playback/sessions?player=" + Downtify.Q(settings.PlayerId), kit.Ct)).Items();
+        var sessions = await kit.Api.OtherSessions(settings.PlayerId, kit.Ct);
         if (sessions.Length == 0) kit.Note("Gerade läuft nirgendwo sonst etwas.");
         var card = sessions.Length > 0 ? kit.Card() : null;
         foreach (var session in sessions)

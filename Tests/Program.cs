@@ -44,6 +44,12 @@ Check(handler.Radio == "1", "Radio-Änderung mit eigenem Kopf");
 var refused = await api.Get("api/forbidden", default).ContinueWith(t => t.Exception?.InnerException as ApiException);
 Check(refused is { Status: HttpStatusCode.Forbidden, Message: "Das darf nur ein Administrator." }, "Fehlende Rechte verständlich melden");
 
+var (trashInfo, trashed) = await api.Trash(default);
+Check(trashed.Length == 250 && trashed[^1].Str("id") == "x249" && trashInfo.Int("total") == 250 && handler.Cookie != null, "Papierkorb mit allen Einträgen über mehrere Seiten");
+await api.RestoreTrash(trashed.Select(i => i.Str("id")).ToArray(), default);
+Check(handler.Restored.SequenceEqual([200, 50]), "Alle wiederherstellen in Paketen zu 200");
+Check((await api.OtherSessions("me", default)).Select(s => s.Str("id")).SequenceEqual(["dev2:other"]), "Eigene Wiedergabe nicht unter anderen Geräten, auch mit Web-Sitzung");
+
 using (var relay = new MediaRelay((_, _) => Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent([4, 5, 6]) { Headers = { ContentType = new("audio/mpeg") } } })))
 using (var listener = new HttpClient())
 {
@@ -266,6 +272,8 @@ sealed class Mock : HttpMessageHandler
     public int Version = 1;
     public string Body = "", Path = "", Query = "", Device = "";
     public string? Cookie, Bearer, Radio;
+    public List<int> Restored = [];
+    private static HttpResponseMessage Reply(object data) => new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(data)) };
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
     {
         var path = req.RequestUri!.AbsolutePath;
@@ -282,6 +290,24 @@ sealed class Mock : HttpMessageHandler
             signedIn.Headers.Add("Set-Cookie", "downtify_session=web-1; HttpOnly; Path=/");
             return signedIn;
         }
+        // Grenzen wie beim echten Server: 100 Einträge je Seite, 200 Kennungen je Wiederherstellung.
+        if (path == "/music/api/v1/library/trash")
+        {
+            int Asked(string name) => int.Parse(System.Text.RegularExpressions.Regex.Match(Query, name + @"=(\d+)").Groups[1].Value);
+            var (offset, limit) = (Asked("offset"), Asked("limit"));
+            if (limit > 100) return new(HttpStatusCode.UnprocessableEntity);
+            return Reply(new { total = 250, size = 2500, items = Enumerable.Range(0, 250).Skip(offset).Take(limit).Select(i => new { id = "x" + i }) });
+        }
+        if (path == "/music/api/v1/library/trash/restore")
+        {
+            var count = JsonDocument.Parse(Body).RootElement.GetProperty("ids").GetArrayLength();
+            if (count > 200) return new(HttpStatusCode.UnprocessableEntity);
+            Restored.Add(count);
+            return Reply(new { state = "restore_pending" });
+        }
+        // Mit Web-Sitzung kennt der Server das Gerät nicht, "current" bleibt beim eigenen Spieler falsch.
+        if (path == "/music/api/playback/sessions")
+            return Reply(new[] { new { id = "dev1:me", current = false }, new { id = "dev2:other", current = false }, new { id = ":x", current = true } });
         if (Cookie == "downtify_session=web-1")
             return path == "/music/api/forbidden"
                 ? new(HttpStatusCode.Forbidden) { Content = new StringContent("""{"detail":"This needs an admin"}""") }

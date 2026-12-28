@@ -111,6 +111,33 @@ public sealed partial class Downtify
 
     public static string Q(string value) => Uri.EscapeDataString(value);
 
+    // Der Papierkorb gibt höchstens 100 Einträge je Anfrage her. Summary ist die letzte Antwort mit Gesamtzahl und Größe.
+    public async Task<(JsonElement Summary, JsonElement[] Items)> Trash(CancellationToken ct)
+    {
+        var items = new List<JsonElement>();
+        JsonElement page;
+        JsonElement[] found;
+        do
+        {
+            page = await Get("api/v1/library/trash?limit=100&offset=" + items.Count, ct);
+            found = page.Items("items");
+            items.AddRange(found);
+        } while (found.Length > 0 && items.Count < page.Int("total"));
+        return (page, items.DistinctBy(i => i.Str("id")).ToArray());
+    }
+
+    // Zurückholen nimmt der Server nur für höchstens 200 Einträge auf einmal an.
+    public async Task RestoreTrash(string[] ids, CancellationToken ct)
+    {
+        foreach (var batch in ids.Chunk(200)) await Post("api/v1/library/trash/restore", new { ids = batch }, ct);
+    }
+
+    // Wiedergaben auf anderen Geräten. Mit Web-Sitzung erkennt der Server den Anfragenden nicht und setzt "current" nicht,
+    // deshalb fällt auch weg, was auf die eigene Kennung endet.
+    public async Task<JsonElement[]> OtherSessions(string player, CancellationToken ct) =>
+        (await Get("api/playback/sessions?player=" + Q(player), ct)).Items()
+            .Where(s => !s.Bool("current") && !s.Str("id").EndsWith(":" + player, StringComparison.Ordinal)).ToArray();
+
     private async Task Ensure(HttpResponseMessage response, bool session, CancellationToken ct)
     {
         if (response.IsSuccessStatusCode) return;

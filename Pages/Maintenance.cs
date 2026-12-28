@@ -19,13 +19,12 @@ public sealed partial class MainWindow
             kit.Note("Der Papierkorb ist auf dem Server nicht eingerichtet. Ohne ihn wird Gelöschtes sofort entfernt. Eingerichtet wird er auf dem Server selbst (Trash-Ordner in der Konfiguration von Downtify).");
             return;
         }
-        var data = await kit.Api.Get("api/v1/library/trash?offset=0&limit=200", kit.Ct);
-        var items = data.Items("items");
+        var (data, items) = await kit.Api.Trash(kit.Ct);
         kit.Note($"{data.Int("total")} Einträge  ·  {JsonRead.Size(data.Num("size"))}  ·  Aufbewahrung {capabilities.Int("retention_days", 30)} Tage");
         if (items.Length == 0) return;
         async Task Restore(string[] ids)
         {
-            await kit.Api.Post("api/v1/library/trash/restore", new { ids }, kit.Ct);
+            await kit.Api.RestoreTrash(ids, kit.Ct);
             await Task.Delay(800, kit.Ct);
             await RefreshLibrary();
             await kit.Reload();
