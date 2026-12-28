@@ -238,6 +238,34 @@ try
         && back.Last!.CurrentId=="a" && back.PlayerId==mine.PlayerId,"Einstellungen speichern und laden");
     File.WriteAllText(prefs,"{kaputt");
     Check(Settings.Load(prefs).Theme=="Midnight","Beschädigte Einstellungen abfangen");
+    var healed=Settings.Load(prefs);
+    Check(healed.Save(prefs) && Settings.Load(prefs).PlayerId==healed.PlayerId,"Beschädigte Datei wird neu geschrieben");
+
+    // Zwei Fenster mit demselben Stand: Das ältere schließt zuletzt.
+    var oldWindow=Settings.Load(prefs); var newWindow=Settings.Load(prefs);
+    newWindow.ShowOnDiscord=true; newWindow.DeviceName="Büro";
+    oldWindow.Volume=12;
+    Check(newWindow.Save(prefs) && oldWindow.Save(prefs) && Settings.Load(prefs) is {ShowOnDiscord:true,DeviceName:"Büro",Volume:12},
+        "Ein älteres Fenster setzt nichts zurück");
+    oldWindow.Theme="AMOLED"; newWindow.ShowOnDiscord=false;
+    Check(newWindow.Save(prefs) && oldWindow.Save(prefs) && Settings.Load(prefs) is {ShowOnDiscord:false,Theme:"AMOLED"},"Ausschalten bleibt aus");
+
+    // Was diese Version nicht kennt, etwa aus einer neueren, bleibt in der Datei.
+    var older=Settings.Load(prefs);
+    var onDisk=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(prefs))!.AsObject();
+    onDisk["FromLater"]="bleibt"; File.WriteAllText(prefs,onDisk.ToJsonString());
+    older.Volume=40;
+    Check(older.Save(prefs) && File.ReadAllText(prefs).Contains("\"FromLater\":\"bleibt\"") && Settings.Load(prefs).Volume==40,"Unbekannte Einstellungen bleiben");
+
+    // Beim Start kurz gesperrt: Die Voreinstellungen dürfen die gespeicherten Werte nicht ersetzen.
+    var on=Settings.Load(prefs); on.ShowOnDiscord=true; on.Save(prefs);
+    Settings blocked;
+    using(File.Open(prefs,FileMode.Open,FileAccess.Read,FileShare.None))
+    {
+        blocked=Settings.Load(prefs);
+        Check(!blocked.ShowOnDiscord && !blocked.Save(prefs),"Gesperrte Datei wird nicht angefasst");
+    }
+    Check(blocked.Save(prefs) && Settings.Load(prefs) is {ShowOnDiscord:true,Theme:"AMOLED",DeviceName:"Büro"},"Voreinstellungen überschreiben Gespeichertes nicht");
 }
 finally { File.Delete(prefs); }
 

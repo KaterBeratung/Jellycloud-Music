@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace JellycloudMusic.Core;
 
@@ -44,11 +45,19 @@ public sealed class Settings
     public WindowPlacement? Window { get; set; }
     public LastQueue? Last { get; set; }
 
+    // Die Werte beim Laden oder letzten Speichern. Ohne sie wird die Datei ganz neu geschrieben.
+    private JsonObject? known;
+
     public static Settings Load(string file)
     {
         Settings value;
+        var broken = false;
         try { value = JsonSerializer.Deserialize<Settings>(File.ReadAllBytes(file)) ?? new(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { value = new(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            value = new();
+            broken = ex is JsonException;
+        }
         value.Volume = double.IsFinite(value.Volume) ? Math.Clamp(value.Volume, 0, 100) : 70;
         value.Repeat = Math.Clamp(value.Repeat, 0, 2);
         value.Sorting ??= new();
@@ -57,19 +66,40 @@ public sealed class Settings
         value.DeviceName = Device.CleanName(value.DeviceName) is { Length: > 0 } name ? name : null;
         value.DeviceRenamePending &= value.DeviceName != null;
         value.Genres.RemoveAll(string.IsNullOrWhiteSpace);
+        value.known = broken ? null : value.Values();
         return value;
     }
 
-    // Eine nicht speicherbare Einstellung darf die App nicht beenden.
+    // Geschrieben wird nur, was diese Instanz selbst geändert hat. Sonst setzt ein zweites Fenster mit
+    // altem Stand beim Schließen zurück, was im ersten eingeschaltet wurde, und Einstellungen einer
+    // neueren Version gingen verloren. Eine nicht speicherbare Einstellung darf die App nicht beenden.
     public bool Save(string file)
     {
         try
         {
+            var mine = Values();
+            var result = mine;
+            if (known != null && OnDisk(file) is { } disk)
+            {
+                foreach (var (name, value) in mine)
+                    if (!disk.ContainsKey(name) || !JsonNode.DeepEquals(value, known[name])) disk[name] = value?.DeepClone();
+                result = disk;
+            }
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllBytes(file + ".tmp", JsonSerializer.SerializeToUtf8Bytes(this));
+            File.WriteAllBytes(file + ".tmp", JsonSerializer.SerializeToUtf8Bytes(result));
             File.Move(file + ".tmp", file, true);
+            known = mine;
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    private JsonObject Values() => (JsonObject)JsonSerializer.SerializeToNode(this)!;
+
+    // null: keine oder eine unbrauchbare Datei. Ist sie nur gerade gesperrt, wird nicht gespeichert.
+    private static JsonObject? OnDisk(string file)
+    {
+        try { return JsonNode.Parse(File.ReadAllBytes(file), documentOptions: new() { AllowDuplicateProperties = false }) as JsonObject; }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or JsonException) { return null; }
     }
 }
