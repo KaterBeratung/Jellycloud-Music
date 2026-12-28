@@ -50,6 +50,8 @@ public sealed partial class MainWindow
             { Reindex(); RefreshView(); }
             UpdateHeart();
             RememberState();
+            mixReady=true;
+            RefreshMixes();
             if(errors.Count>0)Message(Notice,"Nicht geladen · "+string.Join(", ",errors));
         }
         finally {syncing=false;}

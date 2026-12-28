@@ -36,6 +36,8 @@ public sealed class Settings
     public Dictionary<string, SortChoice> Sorting { get; set; } = new();
     // Verschiebung des Liedtexts in Sekunden, je Titel.
     public Dictionary<string, double> LyricOffsets { get; set; } = new();
+    // Selbst hinzugefügte Genre-Mixe.
+    public List<string> Genres { get; set; } = new();
     public WindowPlacement? Window { get; set; }
     public LastQueue? Last { get; set; }
 
@@ -48,6 +50,8 @@ public sealed class Settings
         value.Repeat = Math.Clamp(value.Repeat, 0, 2);
         value.Sorting ??= new();
         value.LyricOffsets ??= new();
+        value.Genres ??= new();
+        value.Genres.RemoveAll(string.IsNullOrWhiteSpace);
         return value;
     }
 

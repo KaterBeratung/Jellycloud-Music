@@ -159,7 +159,8 @@ public sealed partial class MainWindow
     }
 
     // Das Gerüst jeder Kachel: das Cover, bei Bedarf mit Play-Knopf darin. Die Zeilen darunter hängt der Aufrufer an.
-    private StackPanel CardShell(Border cover, bool round, string label, Action open, Action? play, string name, bool onServer = false)
+    // lift: hebt den Play-Knopf über einen Balken am unteren Rand des Covers.
+    private StackPanel CardShell(Border cover, bool round, string label, Action open, Action? play, string name, bool onServer = false, double lift = 0)
     {
         cover.CornerRadius = new CornerRadius(round ? CardCover / 2 : CardRadius);
         var button = new Button
@@ -186,7 +187,7 @@ public sealed partial class MainWindow
                 CornerRadius = new CornerRadius(21), Background = (Brush)Application.Current.Resources["Accent"],
                 Foreground = Ink(21, 17, 39), BorderThickness = new Thickness(0), Opacity = 0,
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 8, 8)
+                Margin = new Thickness(0, 0, 8, 8 + lift)
             };
             Label(start, name + " abspielen");
             start.Click += (_, _) => play();
@@ -258,7 +259,7 @@ public sealed partial class MainWindow
             menu.Items.Add(new MenuFlyoutSeparator());
             Item("Öffnen", "\uE8A7", () => Enter(item));
         }
-        if (!item.Portrait && item.List == null && item.Podcast == null && item.Art is { } art && art.Credit.Length > 0)
+        if (!item.Portrait && item.List == null && item.Podcast == null && item.Mix == null && item.Art is { } art && art.Credit.Length > 0)
             Item("Zum Künstler", "\uE77B", () => OpenArtist(art with { Artist = art.Credit }, anchor));
         ExtendMenu(item, menu.Items);
         menu.ShowAt(anchor);

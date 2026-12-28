@@ -125,6 +125,7 @@ public sealed partial class MainWindow
         view.Cancel();
         offlineMode=false;
         trail.Clear(); recent.Clear(); PlaylistLinks.Children.Clear();
+        ResetMixes();
         page="Home"; detail=null; featureIndex=0; headerKey="";
         albums=artists=shows=lists=features=[];
         playlists=[]; likes.Clear(); index.Clear();
@@ -154,6 +155,7 @@ public sealed partial class MainWindow
             .Select(t=>new Shelf(t.Title,t.Artist,[t])).ToArray();
         // Die geöffnete Ansicht auf den neuen Stand bringen.
         if (detail?.List is { } p) detail=lists.FirstOrDefault(l=>l.List!.Name==p.Name);
+        else if (detail?.Mix is { } mix) detail=FindMix(mix) ?? detail;
         else if (detail is {Podcast:null} open)
             detail=(open.Portrait ? FindArtist(open.Name) : albums.FirstOrDefault(a=>a.Name==open.Name && a.Subtitle==open.Subtitle)) ?? open;
         headerKey="";
@@ -336,8 +338,10 @@ public sealed partial class MainWindow
         if(word.Length>0) source=source.Where(s=>Has(s.Name) || page=="Albums" && Has(s.Subtitle)).ToArray();
         var shelves=Sorting.Shelves(source,CurrentSort);
         Tiles.ItemsSource=shelves;
+        Tiles.Footer=page=="Lists" && word.Length==0 ? ListsFooter() : null;
+        if(page=="Lists") RefreshMixes();
         Summary.Text=shelves.Length==1 ? "1 Eintrag" : shelves.Length+" Einträge";
-        Empty.Text=shelves.Length>0?"":word.Length>0?"Keine Treffer für „"+word+"“.":page switch {
+        Empty.Text=shelves.Length>0 || Tiles.Footer!=null?"":word.Length>0?"Keine Treffer für „"+word+"“.":page switch {
             "Lists"=>NewList.Visibility==Visibility.Visible?"Über + eine Playlist erstellen.":"Keine Playlists vorhanden.",
             "Podcasts"=>"Keine abonnierten Podcasts. Über „…“ oben rechts abonnieren.","Albums"=>"Keine Albumangaben vorhanden.",_=>"Keine Einträge."};
         visible=library;
@@ -353,9 +357,9 @@ public sealed partial class MainWindow
         "Artists"=>[(SortKey.Default,"Name"),(SortKey.Count,"Anzahl Titel")],
         "Lists"=>[(SortKey.Default,"Standard"),(SortKey.Title,"Name"),(SortKey.Count,"Anzahl Titel")],
         "Podcasts"=>[(SortKey.Default,"Standard"),(SortKey.Title,"Name")],
-        "Detail" when detail is {List:null,Podcast:null,Portrait:false}=>[(SortKey.Default,"Albumreihenfolge"),(SortKey.Title,"Titel"),(SortKey.Duration,"Dauer")],
+        "Detail" when detail is {List:null,Podcast:null,Portrait:false,Mix:null}=>[(SortKey.Default,"Albumreihenfolge"),(SortKey.Title,"Titel"),(SortKey.Duration,"Dauer")],
         // Ohne eigene Reihenfolge ordnet die Mediathek nach Künstler, Album und Titelnummer.
-        "Recent" or "Likes" or "Detail"=>[(SortKey.Default,page=="Recent"?"Zuletzt gehört":page=="Likes"?"Favoriten-Reihenfolge":detail?.List!=null?"Playlist-Reihenfolge":"Standard"),
+        "Recent" or "Likes" or "Detail"=>[(SortKey.Default,page=="Recent"?"Zuletzt gehört":page=="Likes"?"Favoriten-Reihenfolge":detail?.List!=null?"Playlist-Reihenfolge":detail?.Mix!=null?"Mix-Reihenfolge":"Standard"),
             (SortKey.Title,"Titel"),(SortKey.Artist,"Künstler"),(SortKey.Album,"Album"),(SortKey.Added,"Zuletzt hinzugefügt"),(SortKey.Released,"Erscheinungsdatum"),(SortKey.Duration,"Dauer")],
         _=>[(SortKey.Default,"Künstler"),(SortKey.Title,"Titel"),(SortKey.Album,"Album"),(SortKey.Added,"Zuletzt hinzugefügt"),
             (SortKey.Released,"Erscheinungsdatum"),(SortKey.Duration,"Dauer")]
@@ -499,6 +503,9 @@ public sealed partial class MainWindow
         Row("Zuletzt gehört",recent.Select(t=>new Shelf(t.Title,t.Artist,[t])).ToArray(),"Recent");
         Row("Deine Playlists",lists.Where(x=>x.List!.Mine).ToArray(),"Lists");
         Row("Geteilt",lists.Where(x=>!x.List!.Mine).ToArray(),"Lists");
+        ShowForYou();
+        AddCharts(Shelves);
+        RefreshMixes();
         AddHomeSuggestions();
         Row("Künstler",artists,"Artists");
         Row("Podcasts",shows,"Podcasts");

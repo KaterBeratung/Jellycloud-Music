@@ -25,7 +25,7 @@ public sealed partial class MainWindow
         var muted = (Brush)Application.Current.Resources["Muted"];
         text.Children.Add(new TextBlock
         {
-            Text = item.List != null ? "PLAYLIST" : item.Podcast != null ? "PODCAST" : item.Portrait ? "KÜNSTLER" : "ALBUM",
+            Text = item.List != null ? "PLAYLIST" : item.Podcast != null ? "PODCAST" : item.Portrait ? "KÜNSTLER" : item.Mix != null ? "FÜR DICH GEMIXT" : "ALBUM",
             FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, CharacterSpacing = 115, Foreground = muted
         });
         text.Children.Add(new TextBlock
@@ -33,7 +33,9 @@ public sealed partial class MainWindow
             Text = item.Name, FontSize = room < 700 ? 25 : 36, FontWeight = Microsoft.UI.Text.FontWeights.Bold,
             TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis
         });
-        if (item.List == null && item.Podcast == null && !item.Portrait && item.Art is { } art)
+        if (item.Mix != null)
+            text.Children.Add(new TextBlock { Text = item.Subtitle, Foreground = muted, TextWrapping = TextWrapping.Wrap });
+        else if (item.List == null && item.Podcast == null && !item.Portrait && item.Art is { } art)
         {
             var link = new LinkButton
             {
@@ -51,7 +53,7 @@ public sealed partial class MainWindow
         var count = item.Tracks.Length == 1 ? "1 TITEL" : item.Tracks.Length + " TITEL";
         if (seconds > 0) count += "  (" + Track.Clock(seconds) + ")";
         if (item.List is { Visibility: not "private" } open) count += open.Visibility == "public" ? "  ·  ÖFFENTLICH" : "  ·  GETEILT";
-        if (item.List == null && item.Art?.ReleaseDate is { Length: >= 4 } released) count += "  ·  " + released[..4];
+        if (item.List == null && item.Mix == null && item.Art?.ReleaseDate is { Length: >= 4 } released) count += "  ·  " + released[..4];
         text.Children.Add(new TextBlock
         {
             Text = count, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, CharacterSpacing = 40,
@@ -61,7 +63,7 @@ public sealed partial class MainWindow
         hero.Children.Add(text);
         panel.Children.Add(hero);
 
-        var line = new WrapPanel { Spacing = 12 };
+        var line = new WrapPanel { Spacing = 12, Centered = true };
         var play = headPlay = RoundPlay();
         play.IsEnabled = item.Tracks.Length > 0;
         play.Click += (s, e) =>
@@ -72,6 +74,8 @@ public sealed partial class MainWindow
         var shuffle = BigIcon("\uE8B1", "Zufällig abspielen", () => ShuffleVisible(this, new RoutedEventArgs()));
         shuffle.IsEnabled = item.Tracks.Length > 0;
         line.Children.Add(ActionRow(play, shuffle));
+        if (item.Mix != null && server is { LibraryOnly: false } && item.Tracks.Any(t => t.Stream != null))
+            line.Children.Add(new PageKit(this, panel, server, lifetime.Token).Button("Neue Songs als Playlist laden", () => DownloadFresh(item), "\uE896"));
         // Links nur Abspielen und Shuffle, rechts wenige Symbole. Alles Weitere steckt unter „Mehr“.
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right };
         foreach (var action in HeadActions(item)) actions.Children.Add(action);
@@ -174,7 +178,7 @@ public sealed partial class MainWindow
         }
         else if (item.Podcast is { } show)
             yield return Action("\uE713", "Verwalten", _ => Open(PodcastView(show.Id)));
-        else if (server is { LibraryOnly: false })
+        else if (item.Mix == null && server is { LibraryOnly: false })
         {
             if (item.Portrait)
             {
@@ -194,7 +198,8 @@ public sealed partial class MainWindow
     {
         var round = item.Portrait ? size / 2 : 18;
         var frame = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(round), VerticalAlignment = VerticalAlignment.Center };
-        frame.Child = item.List != null ? (FrameworkElement)ListArt(item, size) : Picture(item.Art, item.Name);
+        frame.Child = item.List != null ? (FrameworkElement)ListArt(item, size)
+            : item.Mix != null ? (FrameworkElement)Mosaic(item, size) : Picture(item.Art, item.Name);
         return frame;
     }
 

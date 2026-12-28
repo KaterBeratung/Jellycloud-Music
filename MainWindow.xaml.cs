@@ -303,7 +303,7 @@ public sealed partial class MainWindow : Window
             else SessionStore.Clear();
             remembered = Remember.IsChecked == true ? session : null;
             // Nach einer neuen Anmeldung bleibt nichts vom vorigen Konto liegen.
-            if (saved == null || remembered == null) LibraryCache.Clear(CacheFile);
+            if (saved == null || remembered == null) ForgetLibrary();
             server = candidate;
             candidate = null;
             offline = new Offline(session);
@@ -350,7 +350,7 @@ public sealed partial class MainWindow : Window
     private void ClearSession()
     {
         remembered = null;
-        LibraryCache.Clear(CacheFile);
+        ForgetLibrary();
         try { SessionStore.Clear(); }
         catch { Message(LoginError, "Gespeicherte Anmeldung konnte nicht entfernt werden."); }
     }
@@ -391,7 +391,7 @@ public sealed partial class MainWindow : Window
         if (server is { ServerChanged: true })
         {
             StopLive();
-            LibraryCache.Clear(CacheFile);
+            ForgetLibrary();
             remembered = null;
             CloseLibrary();
             Message(LoginError, "Der Server hat sich geändert. Bitte neu anmelden.");

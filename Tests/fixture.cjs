@@ -78,6 +78,17 @@ const server=http.createServer(async(req,res)=>{
   jobs.push({song:body.songs[0],status:"done",progress:100});return send({count:1});
  }
  if(path==="/api/queue")return send(jobs);
+ // Für die Mixe: erfundene Titel aus dem Netz. Ähnliche nennen auch die Künstler der Testmediathek.
+ const netz=(name,artist,i)=>({name,artists:[artist],album_name:"Online",duration:180+i,song_id:"deezer-"+(1000+i),source:"deezer"});
+ if(path==="/api/similar/tracks"){
+   const by=url.searchParams.get("artist"), others=[...new Set(artists)].filter(a=>a!==by);
+   return send({tracks:Array.from({length:25},(_,i)=>netz("Neues von "+by+" "+(i+1),i%3===0?others[i%others.length]:"Gast "+(i%7),i))});
+ }
+ if(path==="/api/library/lookup")return send({matches:[]});
+ if(path==="/api/url/resolve"){
+   const list=url.searchParams.get("url");
+   return send({kind:"playlist",name:"Testliste",cover_url:"",tracks:Array.from({length:100},(_,i)=>netz("Titel "+list.slice(-4)+" "+(i+1),"Gast "+(i%9),i))});
+ }
  if(path==="/api/podcasts/shows")return send([{id:1,name:"Studiogespräche",episode_count:1}]);
  if(path==="/api/podcasts/shows/1/episodes")return send({episodes:[episode]});
  if(path==="/api/podcasts/episodes/1/playback")return send(Object.assign(episode,body));

@@ -11,7 +11,8 @@ public sealed partial class MainWindow
     private (string Key, string Name, Action? Open)? playSource;
     private string marked = "";
 
-    private static string SourceKey(Shelf s) => s.List is { } list ? "list:" + list.Name
+    private static string SourceKey(Shelf s) => s.Mix is { } mix ? "mix:" + mix
+        : s.List is { } list ? "list:" + list.Name
         : s.Podcast is { } show ? "show:" + show.Id
         : s.Portrait ? "artist:" + s.Name : "album:" + s.Name + "|" + s.Subtitle;
 

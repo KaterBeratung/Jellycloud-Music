@@ -182,6 +182,7 @@ public sealed partial class MainWindow
             recent.RemoveAll(x=>x.Id==t.Id);
             recent.Insert(0,t);
             if(recent.Count>60)recent.RemoveAt(60);
+            RememberHeard(t);
         }
         if(playing && wasPlaying)heard+=delta;
         if(t.Podcast!=null)

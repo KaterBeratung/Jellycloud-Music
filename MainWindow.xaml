@@ -171,6 +171,7 @@
     </Border>
     <ScrollViewer x:Name="HomePane" Grid.Row="1" VerticalScrollBarVisibility="Auto">
      <StackPanel Padding="30,10,30,24" Spacing="20">
+      <StackPanel x:Name="ForYou" Visibility="Collapsed"/>
       <Grid x:Name="Hero" ColumnDefinitions="*,Auto" MinHeight="208" ColumnSpacing="16" Padding="0,8,4,6">
        <StackPanel VerticalAlignment="Center" Spacing="7">
         <TextBlock x:Name="Kicker" FontWeight="SemiBold" FontSize="12" CharacterSpacing="155" Foreground="#E1DAFF"/>

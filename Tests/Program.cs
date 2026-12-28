@@ -435,6 +435,104 @@ await Task.Delay(1100);
 Check(miss == null && tries == 1 && await Later(lookup, offlineSong) == "https://cdn-images.dzcdn.net/sampler.jpg" && deezerMock.Asked.Count == 3,
     "Discord: nach Netzfehler oder Fehlermeldung später erneut");
 
+// „Für dich gemixt“: Gewichtung, Gruppen, Mixe, Release Radar und Genre-Mix.
+CatalogEntry Net(string title, string artist) =>
+    new(JsonSerializer.SerializeToElement(new Dictionary<string, object> { ["name"] = title, ["artists"] = new[] { artist }, ["song_id"] = title }));
+Track Own(string artist, int number, string? genre = null) => new($"{artist}-{number}", $"{artist} {number}", artist, "Platte", 200) { Genre = genre };
+var shelfOfMine = new[] { "Alpha", "Beta", "Gamma", "Delta" }.SelectMany((a, i) => Enumerable.Range(0, 12 - i * 3).Select(n => Own(a, n, i == 1 || i == 2 ? "Rock" : null)))
+    .Append(Own("Various Artists", 1)).Append(Own("Unknown Artist", 1)).ToArray();
+Check(Mixes.Lead("Alpha, Gast; Noch wer") == "Alpha" && Mixes.Lead("unbekannt") == "" && Mixes.Lead("Various Artists") == "" && Mixes.Lead(" ") == "", "Mixe: erster Künstler zählt, Sammelangaben nicht");
+var favourites = Mixes.TopArtists(shelfOfMine, ["Delta-0"], [new Track("stream-x", "Neu", "Epsilon", "", 0)],
+    [new Playlist("Meine", ["Gamma-0", "Gamma-1"], true, true, true, null, false), new Playlist("Fremde", ["Alpha-0"], true, false, false, "x", false)]);
+Check(favourites.Select(a => (a.Name, Math.Round(a.Weight, 1))).SequenceEqual(new (string, double)[]
+    { ("Delta", 3.9), ("Gamma", 3.8), ("Alpha", 3), ("Beta", 2.7), ("Epsilon", 2) }), "Mixe: Favorit 3, gehört 2, eigene Playlist 1, Mediathek bis 10 × 0,3");
+Check(Mixes.TopArtists(shelfOfMine, [], [], [], 2).Length == 2 && Mixes.Week(new DateTime(2026, 12, 28)) == "2026-W53"
+    && Mixes.Week(new DateTime(2027, 1, 3)) == "2026-W53" && Mixes.Week(new DateTime(2027, 1, 4)) == "2027-W01"
+    && Mixes.Seed("2026-12-28|Alpha") == Mixes.Seed("2026-12-28|Alpha") && Mixes.Seed("a") == 0x640c292c, "Mixe: höchstens so viele Künstler wie verlangt, Woche beginnt am Montag");
+var (alpha, beta, gamma) = (favourites.Single(a => a.Name == "Alpha"), favourites.Single(a => a.Name == "Beta"), favourites.Single(a => a.Name == "Gamma"));
+CatalogEntry[] nearAlpha = [Net("a", "Beta"), Net("b", "Eins"), Net("c", "Zwei"), Net("d", "Drei"), Net("e", "Vier"), Net("f", "Alpha")];
+CatalogEntry[] nearBeta = [Net("g", "Alpha"), Net("h", "Eins"), Net("i", "Zwei"), Net("j", "Drei"), Net("k", "Vier")];
+Check(Mixes.Affinity(alpha, nearAlpha, beta, nearBeta) == 3 + 2 + 2 && Mixes.Affinity(beta, null, gamma, null) == 1
+    && Mixes.Affinity(alpha, null, gamma, null) == 0, "Mixe: Nähe aus gemeinsamen Künstlern (höchstens 3), Richtungen und Genre");
+var row4 = new[] { alpha, beta, gamma, favourites[0] };
+var groups = Mixes.Groups(row4, [nearAlpha, nearBeta, null, null]);
+Check(groups.Length == 3 && groups[0].SequenceEqual([0, 1]) && groups[1].SequenceEqual([2]) && groups[2].SequenceEqual([3]), "Mixe: stärkster Künstler führt, nur passende kommen dazu");
+var similarRows = Enumerable.Range(0, 2).Select(a => (CatalogEntry[]?)Enumerable.Range(0, 20).Select(n => Net($"Neu {a}-{n}", a == 0 ? "Beta" : "Alpha")).ToArray()).ToArray();
+var two = new[] { alpha, beta };
+bool Have(CatalogEntry e) => e.Name.EndsWith("-0");
+var weekMix = Mixes.Weekly(two, similarRows, Have)!;
+var names = weekMix.Songs.Select(s => new CatalogEntry(s.Row!.Value).Name).ToArray();
+Check(names.Length == 30 && names[0] == "Neu 0-1" && names[1] == "Neu 1-1" && names.Distinct().Count() == 30
+    && !names.Any(n => n.EndsWith("-0")) && Mixes.Weekly(two, [similarRows[0]![..9], null], Have) == null, "Mix der Woche: nur Neues, reihum, höchstens 30, erst ab 10");
+var tapes = Mixes.Tapes(two, similarRows, weekMix, Have, "2026-12-28");
+var tape = tapes.Single();
+Check(tape.Name == "Dein Mixtape 1" && tape.Artists.SequenceEqual(["Alpha", "Beta"]) && tape.Songs.Count(s => s.Id != null) == 21
+    && tape.Songs.Count(s => s.Row != null) == 8 && tape.Songs.Take(16).Select((s, i) => (i % 2 == 0) == (s.Id != null)).All(x => x)
+    && !tape.Songs.Where(s => s.Row != null).Select(s => new CatalogEntry(s.Row!.Value).Name).Intersect(names).Any(),
+    "Mixtape: eigene und neue abwechselnd, ohne die Titel vom Mix der Woche");
+string Order(Mix[] mix) => string.Join(",", mix.SelectMany(m => m.Songs).Select(s => s.Id ?? new CatalogEntry(s.Row!.Value).Name));
+Check(Order(Mixes.Tapes(two, similarRows, weekMix, Have, "2026-12-28")) == Order(tapes) && Order(Mixes.Tapes(two, similarRows, weekMix, Have, "2026-12-29")) != Order(tapes),
+    "Mixtape: über den Tag gleich, am nächsten Tag anders");
+var alone4 = Mixes.Tapes([favourites[0], alpha], [null, null], null, Have, "2026-12-28");
+Check(alone4 is [{ Name: "Dein Mixtape 1", Artists: ["Alpha"] }] && alone4[0].Songs.Length == 12, "Mixtape: unter zehn Titeln entfällt es, die Zählung schließt auf");
+var many = Enumerable.Range(0, 18).Select(i => new Favourite("K" + i, 1, [Own("K" + i, 0)])).ToArray();
+int running = 0, most = 0, asked = 0;
+var answers = await Mixes.Similar(many, "2026-12-28", async (artist, title) =>
+{
+    most = Math.Max(most, ++running); asked++;
+    await Task.Delay(10);
+    running--;
+    return artist == "K3" ? null : [Net(title, artist)];
+});
+Check(asked == 18 && most == 6 && answers.Length == 18 && answers[3] == null && answers[4]![0].Name == "K4 0", "Mixe: je Künstler eine Anfrage, höchstens sechs zugleich");
+var mixFile = Path.Combine(AppContext.BaseDirectory, "mixes.json");
+MixStore.Save(mixFile, new MixBook("s", "u", false) { Day = "2026-12-28", Tapes = tapes, Weekly = weekMix, Heard = [new("1", "T", "A")] });
+var kept2 = MixStore.Load(mixFile, "s", "u", false);
+Check(kept2.Day == "2026-12-28" && Order(kept2.Tapes) == Order(tapes) && kept2.Weekly!.Songs.Length == 30 && kept2.Heard.Length == 1
+    && MixStore.Load(mixFile, "s", "anderer", false).Tapes.Length == 0 && MixStore.Load(mixFile, "s", "u", true).Day == "", "Mixe: gemerkt je Server und Konto");
+File.WriteAllText(mixFile, """{"ServerId":"s","User":"u","LibraryOnly":false,"Tapes":[{"Name":"x","Artists":[],"Songs":[{}]}],"Heard":[]}""");
+Check(MixStore.Load(mixFile, "s", "u", false).Tapes.Length == 0, "Mixe: beschädigte Datei wird verworfen");
+MixStore.Clear(mixFile);
+
+var radarToday = new DateTime(2026, 12, 28);
+var routes = new Routes(url => url switch
+{
+    _ when url.Contains("search/artist") => """{"data":[{"id":5,"name":"Wer","nb_fan":10},{"id":7,"name":"wer","nb_fan":900},{"id":9,"name":"Wer Anders","nb_fan":9999}]}""",
+    _ when url.Contains("artist/7/albums") => """{"data":[{"id":1,"title":"Alt","release_date":"2026-10-28"},{"id":2,"title":"Morgen","release_date":"2026-12-29"},{"id":3,"title":"Grenze","release_date":"2026-10-29","cover_big":"https://cdn-images.dzcdn.net/g.jpg"},{"id":4,"title":"Heute","release_date":"2026-12-28"},{"id":5,"title":"Mitte","release_date":"2026-12-01"},{"id":6,"title":"Vorher","release_date":"2026-11-01"}]}""",
+    _ when url.Contains("album/4/") => """{"data":[{"id":3100000001,"title":"Eins","duration":100,"artist":{"name":"Wer"}},{"id":12,"title":"Zwei","duration":101,"artist":{"name":"Wer"}},{"id":13,"title":"Drei","duration":102,"artist":{"name":"Wer"}}]}""",
+    _ when url.Contains("album/5/") => """{"data":[{"id":14,"title":"Eins","duration":100,"artist":{"name":"Wer"}},{"id":15,"title":"Vier","duration":100,"artist":{"name":"Wer"}}]}""",
+    _ when url.Contains("album/6/") => """{"data":[{"id":16,"title":"Fünf","duration":100,"artist":{"name":"Wer"}}]}""",
+    _ => """{"data":[{"id":17,"title":"Sechs","duration":100,"artist":{"name":"Wer"}}]}"""
+});
+using (var web = new HttpClient(routes))
+{
+    var fresh = await ReleaseRadar.Releases(["Wer"], radarToday, default, web, 0);
+    var newest = fresh[0];
+    Check(fresh.Select(r => r.Name).SequenceEqual(["Eins", "Zwei", "Vier", "Fünf"]) && routes.Asked.Count == 5
+        && routes.Asked[0] == "https://api.deezer.com/search/artist?limit=5&q=Wer" && routes.Asked[1] == "https://api.deezer.com/artist/7/albums?limit=100"
+        && !routes.Asked.Any(u => u.Contains("album/1/") || u.Contains("album/2/") || u.Contains("album/3/")),
+        "Release Radar: exakter Name, nur 60 Tage, die 3 neuesten Veröffentlichungen, je 2 Titel");
+    Check(newest.Data.Str("song_id") == "deezer-3100000001" && newest.Data.Str("url") == "https://www.deezer.com/track/3100000001"
+        && newest.Data.Str("source") == "deezer" && newest.Data.Str("release_date") == "2026-12-28" && newest.Album == "Heute" && newest.Duration == 100 && newest.By == "Wer",
+        "Release Radar: Zeilen wie von Downtify");
+    Check(Mixes.Radar(fresh, r => r.Name == "Eins")!.Songs.Length == 3 && Mixes.Radar(fresh, _ => true) == null, "Release Radar: Vorhandenes bleibt weg");
+    routes.Answer = _ => """{"error":{"code":4}}""";
+    await Reject<HttpRequestException>(() => ReleaseRadar.Releases(["Wer"], radarToday, default, web, 0), "Release Radar: bleibt Deezer gesperrt, wird später neu gefragt");
+    routes.Answer = _ => null;
+    await Reject<HttpRequestException>(() => ReleaseRadar.Releases(["Wer"], radarToday, default, web, 0), "Release Radar: ohne Netz eine Fehlermeldung");
+}
+DeezerPlaylist Found(string name, string owner, int count) => new(name, owner, count, "", "https://www.deezer.com/playlist/1");
+Check(Mixes.Pick([Found("a", "x", 19), Found("b", "x", 20), Found("c", "x", 501), Found("d", "Tom - Deezer Pop Editor", 500), Found("e", "y", 80), Found("f", "z", 90)])
+    .Select(p => p.Name).SequenceEqual(["d", "b", "e"]), "Genre-Mix: 20 bis 500 Titel, Deezer zuerst, die besten drei");
+var lanes = Enumerable.Range(0, 3).Select(i => Enumerable.Range(0, 30).Select(n => Net("T" + n, "Gleich")).Concat(Enumerable.Range(0, 30).Select(n => Net($"{i}-{n}", "K"))).ToArray()).ToArray();
+var blend = Mixes.Blend(lanes, 1);
+Check(blend.Length == 50 && blend.Select(Mixes.Key).Distinct().Count() == 50 && Mixes.Blend(lanes, 1).Select(r => r.Name).SequenceEqual(blend.Select(r => r.Name))
+    && !Mixes.Blend(lanes, 2).Select(r => r.Name).SequenceEqual(blend.Select(r => r.Name)), "Genre-Mix: gemischt, reihum, ohne Doppelte, bis 50");
+var genreFile = Path.Combine(AppContext.BaseDirectory, "genres.json");
+new Settings { Genres = ["Hardstyle"] }.Save(genreFile);
+Check(Settings.Load(genreFile).Genres is ["Hardstyle"], "Eigene Genres bleiben gespeichert");
+File.Delete(genreFile);
+
 if (args.Contains("--fixture"))
 {
     using var client = new Downtify("http://127.0.0.1:45819");
@@ -512,6 +610,20 @@ sealed class DeezerMock(string answer) : HttpMessageHandler
         Asked.Add(req.RequestUri!.AbsoluteUri);
         return Answer == null ? Task.FromException<HttpResponseMessage>(new HttpRequestException("Kein Netz"))
             : Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Answer) });
+    }
+}
+
+// Antwortet je nach Adresse; null stellt einen Netzfehler nach.
+sealed class Routes(Func<string, string?> answer) : HttpMessageHandler
+{
+    public Func<string, string?> Answer = answer;
+    public List<string> Asked = [];
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+    {
+        Asked.Add(req.RequestUri!.AbsoluteUri);
+        return Answer(req.RequestUri.AbsoluteUri) is { } body
+            ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) })
+            : Task.FromException<HttpResponseMessage>(new HttpRequestException("Kein Netz"));
     }
 }
 

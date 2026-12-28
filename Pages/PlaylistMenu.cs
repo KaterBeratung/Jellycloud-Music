@@ -32,6 +32,12 @@ public sealed partial class MainWindow
     private void ExtendMenu(Shelf item, IList<MenuFlyoutItemBase> items)
     {
         var list = item.List;
+        if (item.Mix != null)
+        {
+            if (server is { LibraryOnly: false } && item.Tracks.Any(t => t.Stream != null))
+                items.Add(MenuItem("Neue Songs als Playlist laden", () => DownloadFresh(item), "\uE896"));
+            return;
+        }
         if (list != null)
         {
             items.Add(new MenuFlyoutSeparator());

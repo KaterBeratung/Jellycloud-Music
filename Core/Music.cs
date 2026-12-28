@@ -3,7 +3,8 @@ using System.Text.RegularExpressions;
 
 namespace JellycloudMusic.Core;
 
-public sealed record Shelf(string Name, string Subtitle, Track[] Tracks, Playlist? List = null, Show? Podcast = null, bool Portrait = false)
+// Mix: Name eines Mixes aus „Für dich gemixt“, sonst leer.
+public sealed record Shelf(string Name, string Subtitle, Track[] Tracks, Playlist? List = null, Show? Podcast = null, bool Portrait = false, string? Mix = null)
 {
     public Track? Art => Tracks.FirstOrDefault(x => x.HasCover) ?? Tracks.FirstOrDefault();
     public override string ToString() => Name + ", " + Subtitle;
