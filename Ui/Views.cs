@@ -32,7 +32,8 @@ public sealed partial class MainWindow
 
     private async Task BuildView(bool keep)
     {
-        if (page != "View" || current is not { } view || server is not { } api) return;
+        if (page != "View" || current is not { } view || view.NeedsServer && server == null) return;
+        var api = server;
         building.Cancel();
         building = CancellationTokenSource.CreateLinkedTokenSource(this.view.Token);
         var ct = building.Token;

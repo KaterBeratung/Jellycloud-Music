@@ -438,6 +438,8 @@
       <Border Background="#12FFFFFF" CornerRadius="20" Padding="18,12">
       <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="24" Text="Leertaste: Wiedergabe oder Pause&#x0a;Strg + Pfeil rechts oder links: nächster oder voriger Titel&#x0a;Strg + F: Suche&#x0a;Strg + Komma: Einstellungen&#x0a;Esc, Alt + Pfeil links oder die Zurück-Taste der Maus: zurück"/>
       </Border>
+
+      <StackPanel x:Name="AboutArea" Margin="0,14,0,0"/>
      </StackPanel>
      </Grid>
     </ScrollViewer>

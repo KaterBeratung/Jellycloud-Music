@@ -1,0 +1,68 @@
+Gilt für die App „Jellycloud Music“ auf Windows  
+Stand: 28. Dezember 2026
+
+Es gibt keine Analyse, keine Werbung und kein Tracking. Die App verbindet sich mit dem Downtify-Server, den du selbst einträgst. Der Entwickler betreibt für die App keinen Server und speichert keine Daten über dich. Daneben sucht die App bei GitHub nach Updates und holt Bilder und manche Suchtreffer bei anderen Anbietern. Was das im Einzelnen heißt, steht unten.
+
+## Verantwortlicher
+
+Alexander Schulze  
+Am Tyrol 3  
+58675 Hemer  
+E-Mail: info@jellycloud.de
+
+## Auf deinem Gerät
+
+Die App speichert in deinem Windows-Benutzerkonto, vor allem im Ordner %LOCALAPPDATA%\JellycloudMusic. Nichts davon geht an den Entwickler.
+
+- Anmeldung, nur mit „Angemeldet bleiben“: Serveradresse, Kennung des Servers, Benutzername, der Zugangsschlüssel dieses Geräts und, nach einer Anmeldung mit Passwort, die Web-Sitzung für die Verwaltung samt deiner Rolle. Die Datei session.dat ist mit dem Windows-Datenschutz (DPAPI) für dein Benutzerkonto verschlüsselt. Dein Passwort wird nicht gespeichert.
+- Mediathek für den schnellen Start, nur mit „Angemeldet bleiben“: Die Datei library.json enthält Titel, Playlists, Favoriten, Podcasts, Musikvideos, die Funktionen des Servers, Serveradresse und Benutzername. Sie ist unverschlüsselt und enthält keinen Zugangsschlüssel.
+- Einstellungen: Die Datei settings.json enthält Aussehen, Lautstärke, Fenstergröße und -position, Sortierung, Verschiebungen von Liedtexten, eine zufällige Kennung dieser Installation und, bei „Letzte Wiedergabe merken“, die letzte Warteschlange mit der Kennung deines Servers und deinem Benutzernamen. Das gilt auch ohne „Angemeldet bleiben“.
+- Offline-Titel: Die Musikdateien und ihre Angaben liegen unverschlüsselt im Unterordner Offline, getrennt nach Server und Konto.
+- Protokoll: Der Baustein für Installation und Updates (Velopack) schreibt unter %LOCALAPPDATA%\velopack ein Protokoll über Programmstart, Installation und Updates. Es enthält Versionsnummern, Uhrzeiten und Dateipfade und damit auch deinen Windows-Benutzernamen. Die App verschickt es nicht.
+- Dateien, die du selbst speicherst (etwa Downloads, ZIP-Archive oder Sicherungen), liegen dort, wo du sie ablegst. Beim Teilen kopiert die App Text in die Zwischenablage.
+
+Während der Wiedergabe zeigt Windows Titel, Künstler und Cover in seiner Mediensteuerung. Bilder aus dem Netz kann Windows zwischenspeichern.
+
+Meldest du dich ab, entfernt die App die gespeicherte Anmeldung, die gespeicherte Mediathek und die gemerkte Warteschlange. Einstellungen, Offline-Titel, Protokoll und selbst gespeicherte Dateien bleiben. Offline-Titel entfernst du vor dem Abmelden unter „Einstellungen“ im Abschnitt „Offline-Speicher“. Das Gerät bleibt in Downtify eingetragen, bis du es dort widerrufst. Auch beim Deinstallieren bleiben die Ordner %LOCALAPPDATA%\JellycloudMusic und %LOCALAPPDATA%\velopack liegen. Willst du alles entfernen, lösche sie selbst.
+
+## Dein Downtify-Server
+
+Anmeldung, Mediathek, Wiedergabe, Downloads, Verwaltung und was du selbst hochlädst (etwa Bilder, Audiodateien, Sicherungen oder eine cookies.txt) laufen über deinen Server, ebenso Suchbegriffe und eingefügte Links. Bei der Anmeldung gehen Benutzername und Passwort oder der Kopplungscode an ihn. Die App nennt ihm ihren Namen, die Plattform (Windows) und die zufällige Kennung dieser Installation. Für Empfehlungen und Mixe schickt sie ihm Angaben aus deiner Mediathek, etwa Künstler, Alben, Favoriten und Namen von Playlists. Außerdem speichert sie dort deine Favoriten und Playlists und bei Podcasts die Hörposition. Was dort gespeichert wird und wie lange, bestimmt der Betreiber des Servers. Er kann Daten auch an weitere Dienste geben, etwa an ListenBrainz, wenn das eingerichtet ist.
+
+- Live-Aktivität und Fernsteuerung, voreingestellt an: Während du hörst oder pausierst, meldet die App Titel, Künstler, Album, Dauer, Position, Lautstärke und den Namen der App, und dein Server kann die Wiedergabe steuern. Abschalten kannst du das unter „Einstellungen“, „Downtify“, „Live-Aktivität und Fernsteuerung“.
+- Gehörte Titel, voreingestellt an: Hast du einen Titel der Mediathek zur Hälfte oder vier Minuten lang gehört, meldet die App den Titel und den Zeitpunkt für Verlauf und Statistik. Abschalten kannst du das an derselben Stelle unter „Gehörte Titel melden“.
+
+Solange du angemeldet bist, hält die App außerdem eine Verbindung zum Server offen, über die er Änderungen an der Mediathek meldet, auch bei abgeschalteter Live-Aktivität.
+
+Beginnt die Adresse deines Servers mit http://, werden die Daten unverschlüsselt übertragen, auch Passwort und Zugangsschlüssel.
+
+## Updates über GitHub
+
+Die installierte oder portable App sucht kurz nach dem Start und danach alle sechs Stunden in den Veröffentlichungen auf GitHub nach einer neuen Version, auch ohne Anmeldung. Dazu verbindet sie sich mit api.github.com, github.com und den Download-Servern unter githubusercontent.com (GitHub, Inc., USA). Geladen und installiert wird ein Update erst, wenn du zustimmst. GitHub sieht dabei deine IP-Adresse, den Zeitpunkt, welches Projekt abgefragt wird und dass Velopack mit seiner Versionsnummer anfragt. Angaben zu dir, deinem Server oder deiner Mediathek gehen nicht mit.
+
+Die automatische Suche ist voreingestellt an. Du schaltest sie unter „Einstellungen“, „App und Konto“, „Automatisch nach Updates suchen“ ab. Die Suche von Hand („Nach Updates suchen“) fragt nur, wenn du sie anklickst.
+
+## Andere Anbieter
+
+- Bilder: Für Suche, Entdecken, Künstlerseiten, Podcasts und Musikvideos nennt dein Server Adressen von Bildern, die bei Musik-, Video- und Podcast-Anbietern liegen, etwa bei Spotify, YouTube oder Deezer. Die App lädt sie direkt dort. Der Anbieter sieht dabei deine IP-Adresse.
+- Deezer: Suchst du außerhalb deiner Mediathek, fragt die App Deezer (api.deezer.com) mit deinem Suchbegriff nach Playlists. Teilst du einen Titel oder kopierst du eine Playlist als Textliste mit Links, fragt sie Deezer nach Künstler und Titel. Dorthin geht nur das, ohne Konto und ohne Angaben zu deinem Server.
+- song.link: Geteilte Links führen zu song.link. Die App selbst ruft diesen Dienst nicht auf.
+- Links: Klickst du auf einen Link, etwa zu einem Kaufangebot oder zu dieser Erklärung im Netz, öffnet ihn dein Browser. Dann gilt die Erklärung der jeweiligen Seite.
+
+Die genannten Anbieter können Daten auch außerhalb der Europäischen Union verarbeiten. Es gelten ihre Datenschutzerklärungen.
+
+## Windows und Bausteine von Microsoft
+
+Die App nutzt Bausteine von Microsoft (.NET und Windows App SDK). Diese und Windows selbst können je nach deinen Diagnose-Einstellungen Daten an Microsoft senden, etwa Fehlerberichte nach einem Absturz. Die App selbst sammelt dafür nichts. Die Einstellungen findest du in Windows unter „Datenschutz und Sicherheit“, „Diagnose und Feedback“.
+
+## Zwecke und Rechtsgrundlagen
+
+Schreibst du eine E-Mail, werden deine Angaben verarbeitet, um dir zu antworten (Art. 6 Abs. 1 Buchst. b oder f DSGVO), und gelöscht, wenn die Anfrage erledigt ist und keine Aufbewahrungspflicht besteht.
+
+Die Suche nach Updates sorgt dafür, dass Fehler und Sicherheitslücken behoben werden können (Art. 6 Abs. 1 Buchst. f DSGVO).
+
+Was die App mit deinem Server austauscht, verarbeitet nicht der Entwickler, sondern der Betreiber dieses Servers.
+
+## Deine Rechte
+
+Du hast nach der DSGVO das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch, das Recht, eine Einwilligung zu widerrufen, sowie das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren. Fragen beantwortet info@jellycloud.de.

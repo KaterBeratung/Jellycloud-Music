@@ -11,14 +11,15 @@ namespace JellycloudMusic;
 public sealed partial class MainWindow
 {
     // Eine Seite besteht aus ihrem Bauplan. Neu laden heißt: noch einmal bauen.
-    private sealed record View(string Nav, Func<PageKit, Task> Build);
+    private sealed record View(string Nav, Func<PageKit, Task> Build, bool NeedsServer = true);
 
     private sealed record Tile(string Title, string Subtitle, string? Image, Func<Task> Open,
         Func<Task>? Play = null, bool Round = false, bool OnServer = false, FrameworkElement? Line = null, Track? Art = null);
 
-    private sealed class PageKit(MainWindow window, StackPanel panel, Downtify api, CancellationToken token)
+    private sealed class PageKit(MainWindow window, StackPanel panel, Downtify? api, CancellationToken token)
     {
-        public Downtify Api => api;
+        // Nur Seiten mit NeedsServer: false kommen ohne Server hierher, und die fragen nicht danach.
+        public Downtify Api => api!;
         public CancellationToken Ct => token;
         public StackPanel Panel => panel;
 

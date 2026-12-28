@@ -1,0 +1,166 @@
+[
+    {
+        "name":  ".NET Runtime",
+        "package":  "Microsoft.NETCore.App.Runtime.win-x64",
+        "version":  "10.0.16",
+        "license":  "MIT",
+        "copyright":  "Copyright (c) .NET Foundation and Contributors",
+        "note":  "Unter Windows stehen einzelne Dateien der Laufzeit (coreclr.dll, Microsoft.DiaSymReader.Native) unter der .NET Library License von Microsoft.",
+        "link":  "https://github.com/dotnet/core/blob/main/license-information-windows.md",
+        "texts":  [
+                      {
+                          "file":  "DotNet-LICENSE.txt",
+                          "title":  "Lizenz"
+                      },
+                      {
+                          "file":  "DotNet-NOTICES.txt",
+                          "title":  "Hinweise zu Bausteinen Dritter"
+                      }
+                  ]
+    },
+    {
+        "name":  "Windows App SDK mit WinUI 3",
+        "package":  "Microsoft.WindowsAppSDK",
+        "version":  "2.7.2",
+        "license":  "Microsoft Software License Terms",
+        "copyright":  "© Microsoft Corporation. All rights reserved.",
+        "note":  "",
+        "link":  "",
+        "texts":  [
+                      {
+                          "file":  "WindowsAppSDK-LICENSE.txt",
+                          "title":  "Lizenz"
+                      },
+                      {
+                          "file":  "WindowsAppSDK-ML-LICENSE.txt",
+                          "title":  "Lizenz des Teils Windows ML"
+                      },
+                      {
+                          "file":  "WindowsAppSDK-NOTICE.txt",
+                          "title":  "Hinweise zu Bausteinen Dritter"
+                      },
+                      {
+                          "file":  "WinUI-NOTICE.txt",
+                          "title":  "Hinweise zu WinUI"
+                      }
+                  ]
+    },
+    {
+        "name":  "Windows ML (ONNX Runtime, DirectML)",
+        "package":  "Microsoft.Windows.AI.MachineLearning",
+        "version":  "2.5.103",
+        "license":  "Microsoft Software License Terms",
+        "copyright":  "© Microsoft Corporation. All rights reserved.",
+        "note":  "",
+        "link":  "",
+        "texts":  [
+                      {
+                          "file":  "WindowsML-LICENSE.txt",
+                          "title":  "Lizenz"
+                      },
+                      {
+                          "file":  "WindowsML-NOTICES.txt",
+                          "title":  "Hinweise zu Bausteinen Dritter"
+                      }
+                  ]
+    },
+    {
+        "name":  "Microsoft Edge WebView2 SDK",
+        "package":  "Microsoft.Web.WebView2",
+        "version":  "1.0.3719.77",
+        "license":  "BSD-3-Clause",
+        "copyright":  "Copyright (C) Microsoft Corporation. All rights reserved.",
+        "note":  "",
+        "link":  "",
+        "texts":  [
+                      {
+                          "file":  "WebView2-LICENSE.txt",
+                          "title":  "Lizenz"
+                      },
+                      {
+                          "file":  "WebView2-NOTICE.txt",
+                          "title":  "Hinweise zu Bausteinen Dritter"
+                      }
+                  ]
+    },
+    {
+        "name":  "Windows SDK for .NET",
+        "package":  "Microsoft.Windows.SDK.NET.Ref",
+        "version":  "10.0.26100.57",
+        "license":  "Windows SDK License Terms",
+        "copyright":  "© Microsoft Corporation. All rights reserved.",
+        "note":  "Microsoft.Windows.SDK.NET.dll. Das Paket nennt die Lizenz nur als Adresse.",
+        "link":  "https://aka.ms/WinSDKLicenseURL",
+        "texts":  [
+
+                  ]
+    },
+    {
+        "name":  "System.Security.Cryptography.ProtectedData",
+        "package":  "System.Security.Cryptography.ProtectedData",
+        "version":  "10.0.0",
+        "license":  "MIT",
+        "copyright":  "© Microsoft Corporation. All rights reserved.",
+        "note":  "",
+        "link":  "",
+        "texts":  [
+                      {
+                          "file":  "DotNet-LICENSE.txt",
+                          "title":  "Lizenz"
+                      },
+                      {
+                          "file":  "ProtectedData-NOTICES.txt",
+                          "title":  "Hinweise zu Bausteinen Dritter"
+                      }
+                  ]
+    },
+    {
+        "name":  "System.Numerics.Tensors",
+        "package":  "System.Numerics.Tensors",
+        "version":  "9.0.0",
+        "license":  "MIT",
+        "copyright":  "© Microsoft Corporation. All rights reserved.",
+        "note":  "",
+        "link":  "",
+        "texts":  [
+                      {
+                          "file":  "Tensors-LICENSE.txt",
+                          "title":  "Lizenz"
+                      },
+                      {
+                          "file":  "Tensors-NOTICES.txt",
+                          "title":  "Hinweise zu Bausteinen Dritter"
+                      }
+                  ]
+    },
+    {
+        "name":  "Velopack",
+        "package":  "Velopack",
+        "version":  "1.2.161",
+        "license":  "MIT",
+        "copyright":  "Copyright © 2021 Caelan Sayler, © 2024 Velopack Ltd.",
+        "note":  "Installiert und aktualisiert die App (Velopack.dll, Update.exe und das Startprogramm).",
+        "link":  "https://github.com/velopack/velopack",
+        "texts":  [
+                      {
+                          "file":  "Velopack-LICENSE.txt",
+                          "title":  "Lizenz"
+                      }
+                  ]
+    },
+    {
+        "name":  "C#/WinRT",
+        "package":  "WinRT.Runtime",
+        "version":  "2.2.0",
+        "license":  "MIT",
+        "copyright":  "Copyright (c) Microsoft Corporation.",
+        "note":  "",
+        "link":  "https://github.com/microsoft/CsWinRT",
+        "texts":  [
+                      {
+                          "file":  "CsWinRT-LICENSE.txt",
+                          "title":  "Lizenz"
+                      }
+                  ]
+    }
+]

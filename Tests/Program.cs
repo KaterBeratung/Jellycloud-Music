@@ -274,6 +274,20 @@ try
 }
 finally { File.Delete(kept); }
 
+// Die Seite „Lizenzen“ muss zu den Paketen passen; sonst hilft Tools/Licenses.ps1.
+var project = new DirectoryInfo(AppContext.BaseDirectory);
+while (project != null && !File.Exists(Path.Combine(project.FullName, "JellycloudMusic.csproj"))) project = project.Parent;
+var licenses = Path.Combine(project!.FullName, "Assets", "Licenses");
+using (var listed = JsonDocument.Parse(File.ReadAllText(Path.Combine(licenses, "components.json"))))
+{
+    var parts = listed.RootElement.EnumerateArray().ToArray();
+    var packages = System.Xml.Linq.XDocument.Load(Path.Combine(project.FullName, "JellycloudMusic.csproj")).Descendants("PackageReference")
+        .Where(p => (string?)p.Attribute("Include") != "Microsoft.Windows.SDK.BuildTools").ToArray();
+    Check(packages.All(p => parts.Any(x => x.Str("package") == (string?)p.Attribute("Include") && x.Str("version") == (string?)p.Attribute("Version"))),
+        "Lizenzliste nennt die eingebundenen Pakete mit Version");
+    Check(parts.SelectMany(x => x.Items("texts")).All(t => File.Exists(Path.Combine(licenses, t.Str("file")))), "Jeder genannte Lizenztext liegt bei");
+}
+
 if (args.Contains("--fixture"))
 {
     using var client = new Downtify("http://127.0.0.1:45819");

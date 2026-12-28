@@ -57,6 +57,10 @@ Die Einstellungen bieten vier Farbwelten aus dem Jellycloud Player, sechs Akzent
 | Strg + Komma | Einstellungen |
 | Esc, Alt + Pfeil links, Zurück-Taste der Maus | zurück |
 
+## Info, Datenschutz und Lizenzen
+
+Ganz unten in den Einstellungen führt „Info“ zu Version, Datenschutz, Lizenzen und Impressum. Der Text zum Datenschutz steht in `Assets/Datenschutz.md`; die Seite unter `https://jellycloud.de/datenschutz/music/` soll dasselbe sagen. Wer ändert, was die App speichert oder wohin sie sich verbindet, passt ihn mit an. Nach einem Wechsel von Paketen oder SDK einmal bauen und `Tools/Licenses.ps1` ausführen: Das holt die Lizenztexte aus den Paketen nach `Assets/Licenses`.
+
 ## Ansichten mit Testdaten
 
 [Startseite](Screenshots/home.png) · [Künstler](Screenshots/artists.png) · [Alben](Screenshots/albums.png) · [Playlist](Screenshots/detail.png) · [Player](Screenshots/now.png) · [Liedtext](Screenshots/text.png) · [Einstellungen](Screenshots/settings.png) · [Schmales Fenster](Screenshots/compact.png)

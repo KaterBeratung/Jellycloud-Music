@@ -278,7 +278,7 @@ public sealed partial class MainWindow
         foreach (var b in Tabs.Children.OfType<Button>().Where(b => b.Tag is string))
             Selected(b,(string)b.Tag==page || page=="View" && current?.Nav==(string)b.Tag);
         ShowSideGroups();
-        SettingsButton.Background=page=="Settings" ? Ink(255,255,255,30) : Ink(0,0,0,0);
+        SettingsButton.Background=page=="Settings" || page=="View" && current?.Nav=="Settings" ? Ink(255,255,255,30) : Ink(0,0,0,0);
         HighlightSidebar();
         ShowModes();
 

@@ -18,8 +18,7 @@ public sealed partial class MainWindow
             return kit.Card();
         }
         void Link(StackPanel card, string glyph, string title, string subtitle, Func<View> page) =>
-            kit.Row(card, title, subtitle, new FontIcon { Glyph = glyph, FontSize = 18, Width = 34 }, () => { Open(page()); return Task.CompletedTask; },
-                new FontIcon { Glyph = "\uE76C", FontSize = 12 });
+            NavRow(kit, card, glyph, title, subtitle, page);
 
         var mine = Area("Mein Downtify-Konto");
         Link(mine, "\uE77B", "Konto und Anzeige", "Name, Passwort, Vorlieben, Speicherplatz", AccountView);

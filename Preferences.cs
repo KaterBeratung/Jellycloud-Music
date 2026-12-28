@@ -66,6 +66,7 @@ public sealed partial class MainWindow
         AccountButton.Content = session != null ? "Abmelden" : "Schließen";
         ReportRow.Visibility = V(server != null);
         FillServerAreas();
+        FillAbout();
         OfflineSection.Visibility = V(offline != null);
         ShowStorage();
     }
