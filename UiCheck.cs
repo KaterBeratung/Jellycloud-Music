@@ -57,6 +57,18 @@ public sealed partial class MainWindow
             if(width>0){var s=Root.XamlRoot.RasterizationScale;AppWindow.Resize(new((int)(width*s),(int)(height*s)));}
             var tag=width>0?"-"+width:"";
             await Task.Delay(1500); await Capture("login"+tag);
+            // Größe mehrfach ändern wie beim Ziehen: Bild je Endgröße und die Lage der Spalte dazu.
+            if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_RESIZE")=="1")
+            {
+                var scale=Root.XamlRoot.RasterizationScale;
+                foreach(var (sw,sh) in new[]{(1180,760),(1240,800),(1600,900),(1900,1000),(900,650),(560,820),(1180,760)})
+                {
+                    AppWindow.Resize(new((int)(sw*scale),(int)(sh*scale))); await Task.Delay(900);
+                    var top=SignIn.TransformToVisual(Root).TransformPoint(new(0,0));
+                    File.AppendAllText("obj/resize.log",FormattableString.Invariant($"{sw}x{sh} root={Root.ActualWidth:0}x{Root.ActualHeight:0} links={top.X:0} rechts={Root.ActualWidth-top.X-SignIn.ActualWidth:0} oben={top.Y:0} unten={Root.ActualHeight-top.Y-SignIn.ActualHeight:0}\n"));
+                    await Capture($"resize-{sw}x{sh}");
+                }
+            }
             Connect_Click(this,new RoutedEventArgs()); await Task.Delay(200); await Capture("login-missing"+tag);
             Address.Text="http://musik.beispiel.de"; User.Text="alex"; Password.Password="geheim"; await Capture("login-filled"+tag);
             ToggleMode(this,new RoutedEventArgs()); await Capture("login-code"+tag);

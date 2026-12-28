@@ -38,6 +38,8 @@
   <!-- Anmeldung wie im Jellycloud Player: Marke, Kapselfelder und Knöpfe in einer Spalte vor Schein und Sternen. -->
   <Grid x:Name="Welcome" Grid.Row="1" RowDefinitions="*,Auto">
    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <!-- Das Raster muss sein: direkt im ScrollViewer rückt eine Spalte mit MaxWidth aus der Mitte. -->
+    <Grid>
     <StackPanel x:Name="SignIn" MaxWidth="400" Margin="24,8" VerticalAlignment="Center" Spacing="16">
      <StackPanel.RenderTransform><TranslateTransform x:Name="SignInShift"/></StackPanel.RenderTransform>
      <StackPanel.ChildrenTransitions><TransitionCollection><EntranceThemeTransition IsStaggeringEnabled="True" FromVerticalOffset="14"/></TransitionCollection></StackPanel.ChildrenTransitions>
@@ -93,6 +95,7 @@
       <Button x:Name="OpenOffline" HorizontalAlignment="Center" Padding="12,6" FontSize="13" Content="Gespeicherte Musik offline öffnen" Foreground="{StaticResource Muted}" Style="{StaticResource TextBlockButtonStyle}" Click="UseOffline" Visibility="Collapsed"/>
      </StackPanel>
     </StackPanel>
+    </Grid>
    </ScrollViewer>
    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" Margin="0,4,0,12">
     <TextBlock x:Name="WelcomeVersion" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
