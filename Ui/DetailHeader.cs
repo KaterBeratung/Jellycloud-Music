@@ -125,6 +125,8 @@ public sealed partial class MainWindow
             Content = content, Flyout = menu, Height = 40, CornerRadius = new CornerRadius(20),
             BorderThickness = new Thickness(0), Background = Ink(255, 255, 255, 28)
         };
+        sort.Resources["ButtonBackgroundPointerOver"] = Ink(255, 255, 255, 48);
+        sort.Resources["ButtonBackgroundPressed"] = Ink(255, 255, 255, 38);
         Label(sort, "Sortieren");
         Grid.SetColumn(sort, 1);
         row.Children.Add(sort);

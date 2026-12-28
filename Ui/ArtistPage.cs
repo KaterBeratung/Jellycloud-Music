@@ -434,19 +434,12 @@ public sealed partial class MainWindow
 
     private static PillButton Chip(string label, bool selected)
     {
-        var (back, front) = selected ? (Ink(247, 247, 250), Ink(24, 22, 32)) : (Ink(255, 255, 255, 22), Ink(238, 237, 245));
-        var chip = new PillButton
+        var (back, front) = selected ? ((Brush)Application.Current.Resources["Accent"], Ink(21, 17, 39)) : (Ink(255, 255, 255, 22), Ink(238, 237, 245));
+        return new PillButton
         {
             Content = label, Height = 34, MinHeight = 0, Padding = new Thickness(14, 0, 14, 0), FontSize = 13,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, BorderThickness = new Thickness(0), Background = back, Foreground = front
         };
-        // Beim Überfahren behält der Filter seine Farben, sonst würde der gewählte unlesbar.
-        foreach (var state in new[] { "PointerOver", "Pressed" })
-        {
-            chip.Resources["ButtonBackground" + state] = selected ? back : Ink(255, 255, 255, 38);
-            chip.Resources["ButtonForeground" + state] = front;
-        }
-        return chip;
     }
 
     // Auf der Künstlerseite steht der Name schon oben, darunter reichen Jahr und Art.

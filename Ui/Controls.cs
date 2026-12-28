@@ -136,8 +136,7 @@ public static class Hover
     // Der Knopf in einer solchen Fläche zeichnet keine eigene mehr.
     public static void Quiet(Button button)
     {
-        foreach (var key in new[] { "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed" })
-            button.Resources[key] = White(0);
+        button.Resources["ButtonShade"] = White(0);
     }
 }
 

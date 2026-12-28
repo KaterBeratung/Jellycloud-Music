@@ -266,8 +266,9 @@ public sealed partial class MainWindow
 
     private static void Selected(Button b, bool selected)
     {
-        b.Background=selected ? Ink(247,247,250) : Ink(0,0,0,0);
-        b.Foreground=selected ? Ink(24,22,32) : Ink(238,237,245);
+        // Die Akzentfarbe selbst, keine Kopie: Ein Farbwechsel wirkt sofort.
+        b.Background=selected ? (Brush)Application.Current.Resources["Accent"] : Ink(0,0,0,0);
+        b.Foreground=selected ? Ink(21,17,39) : Ink(238,237,245);
     }
 
     private bool IsTilePage => page is "Albums" or "Artists" or "Lists" or "Podcasts";
@@ -280,7 +281,10 @@ public sealed partial class MainWindow
         foreach (var b in Tabs.Children.OfType<Button>().Where(b => b.Tag is string))
             Selected(b,(string)b.Tag==page || page=="View" && current?.Nav==(string)b.Tag);
         ShowSideGroups();
-        SettingsButton.Background=page=="Settings" || page=="View" && current?.Nav=="Settings" ? Ink(255,255,255,30) : Ink(0,0,0,0);
+        var inSettings=page=="Settings" || page=="View" && current?.Nav=="Settings";
+        SettingsButton.Background=inSettings ? (Brush)Application.Current.Resources["Accent"] : Ink(0,0,0,0);
+        if(inSettings) SettingsButton.Foreground=Ink(21,17,39);
+        else SettingsButton.ClearValue(Control.ForegroundProperty);
         HighlightSidebar();
         ShowModes();
 

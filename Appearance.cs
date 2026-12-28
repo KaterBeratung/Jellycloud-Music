@@ -45,7 +45,11 @@ public sealed partial class MainWindow
             "ListViewItemSelectionIndicatorBrush", "TextControlBorderBrushFocused",
             "AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed",
             "CheckBoxCheckBackgroundFillChecked", "CheckBoxCheckBackgroundFillCheckedPointerOver", "CheckBoxCheckBackgroundFillCheckedPressed",
-            "CheckBoxCheckBackgroundStrokeChecked", "CheckBoxCheckBackgroundStrokeCheckedPointerOver", "CheckBoxCheckBackgroundStrokeCheckedPressed"
+            "CheckBoxCheckBackgroundStrokeChecked", "CheckBoxCheckBackgroundStrokeCheckedPointerOver", "CheckBoxCheckBackgroundStrokeCheckedPressed",
+            // Sonst blieben diese in der Akzentfarbe von Windows: Links, Auswahl in Listenfeldern, Markierung, Ladekreise.
+            "HyperlinkButtonForeground", "HyperlinkButtonForegroundPointerOver", "HyperlinkButtonForegroundPressed",
+            "ComboBoxItemPillFillBrush", "ToggleSwitchStrokeOn", "ToggleSwitchStrokeOnPointerOver", "ToggleSwitchStrokeOnPressed",
+            "TextControlSelectionHighlightColor", "ProgressRingForegroundThemeBrush", "ProgressBarForeground"
         }) Paint(key, color);
 
         ShadeTop.Color = Rgb(palette.Page, 0x76);

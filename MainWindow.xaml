@@ -174,7 +174,7 @@
       <StackPanel x:Name="ForYou" Visibility="Collapsed"/>
       <Grid x:Name="Hero" ColumnDefinitions="*,Auto" MinHeight="208" ColumnSpacing="16" Padding="0,8,4,6">
        <StackPanel VerticalAlignment="Center" Spacing="7">
-        <TextBlock x:Name="Kicker" FontWeight="SemiBold" FontSize="12" CharacterSpacing="155" Foreground="#E1DAFF"/>
+        <TextBlock x:Name="Kicker" FontWeight="SemiBold" FontSize="12" CharacterSpacing="155" Foreground="{StaticResource Accent}"/>
         <TextBlock x:Name="FeatureTitle" FontSize="46" FontWeight="Bold" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" HorizontalAlignment="Left" Tapped="FeatureTapped"/>
         <StackPanel Orientation="Horizontal" Spacing="8">
          <local:LinkButton x:Name="Credit" Style="{StaticResource Link}" FontSize="17" Foreground="#E5E3ED" MaxWidth="420" Click="FeatureArtistClick"/>
@@ -204,6 +204,10 @@
       </StackPanel>
       <TextBox x:Name="Find" Grid.Column="1" Width="240" MinHeight="40" CornerRadius="20" Padding="16,10,16,8" VerticalAlignment="Center" PlaceholderText="Filtern" AutomationProperties.Name="Liste filtern" TextChanged="FindChanged"/>
       <DropDownButton x:Name="Order" Grid.Column="2" Height="40" CornerRadius="20" BorderThickness="0" Background="#1CFFFFFF" VerticalAlignment="Center" AutomationProperties.Name="Sortieren" ToolTipService.ToolTip="Sortieren">
+       <DropDownButton.Resources>
+        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#30FFFFFF"/>
+        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#26FFFFFF"/>
+       </DropDownButton.Resources>
        <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8CB;" FontSize="14"/><TextBlock x:Name="SortLabel" FontSize="13"/></StackPanel>
        <DropDownButton.Flyout><MenuFlyout Placement="BottomEdgeAlignedRight" Opening="SortOpening"/></DropDownButton.Flyout>
       </DropDownButton>
@@ -243,7 +247,7 @@
          <FontIcon x:Name="RowPlaying" Glyph="&#xE995;" FontSize="14" Foreground="{StaticResource Accent}" Visibility="Collapsed"/>
         </Grid>
         <Border Grid.Column="1" Background="#1E1E2A" Width="44" Height="44" CornerRadius="10">
-         <Grid><FontIcon Glyph="&#xE8D6;" Foreground="#C3B8FF" FontSize="17"/>
+         <Grid><FontIcon Glyph="&#xE8D6;" Foreground="{StaticResource Accent}" FontSize="17"/>
           <Image Stretch="UniformToFill" DataContextChanged="LoadCover" Unloaded="UnloadCover"/>
           <local:PlayBadge/>
          </Grid>
@@ -308,7 +312,7 @@
        <ListView.ItemTemplate><DataTemplate x:DataType="core:Track">
         <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="12" Height="60">
          <Border Width="48" Height="48" CornerRadius="10" Background="#1E1E2A">
-          <Grid><FontIcon Glyph="&#xE8D6;" Foreground="#C3B8FF" FontSize="17"/><Image Stretch="UniformToFill" DataContextChanged="LoadCover" Unloaded="UnloadCover"/><local:PlayBadge/></Grid>
+          <Grid><FontIcon Glyph="&#xE8D6;" Foreground="{StaticResource Accent}" FontSize="17"/><Image Stretch="UniformToFill" DataContextChanged="LoadCover" Unloaded="UnloadCover"/><local:PlayBadge/></Grid>
          </Border>
          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
           <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -461,7 +465,7 @@
     <Grid x:Name="PlayerBar" ColumnDefinitions="*,1.5*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16">
      <Grid x:Name="NowBlock" Grid.RowSpan="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
       <Button x:Name="ExpandButton" Click="QueueView" AutomationProperties.Name="Großer Player" ToolTipService.ToolTip="Großer Player" Background="Transparent" BorderThickness="0" Padding="0" CornerRadius="12" PointerEntered="ShowExpandHint" PointerExited="HideExpandHint" GotFocus="ShowExpandHint" LostFocus="HideExpandHint">
-       <Border Background="#282737" CornerRadius="12" Width="58" Height="58"><Grid><FontIcon Glyph="&#xE8D6;" Foreground="#C3B8FF"/><Image x:Name="Artwork" Stretch="UniformToFill"/><Grid x:Name="ExpandHint" Background="#8C000000" Opacity="0" IsHitTestVisible="False"><FontIcon x:Name="ExpandGlyph" Glyph="&#xE740;" FontSize="20" Foreground="White"/></Grid></Grid></Border>
+       <Border Background="#282737" CornerRadius="12" Width="58" Height="58"><Grid><FontIcon Glyph="&#xE8D6;" Foreground="{StaticResource Accent}"/><Image x:Name="Artwork" Stretch="UniformToFill"/><Grid x:Name="ExpandHint" Background="#8C000000" Opacity="0" IsHitTestVisible="False"><FontIcon x:Name="ExpandGlyph" Glyph="&#xE740;" FontSize="20" Foreground="White"/></Grid></Grid></Border>
       </Button>
       <StackPanel x:Name="NowText" Grid.Column="1" VerticalAlignment="Center" Spacing="1">
        <local:LinkButton x:Name="SongTitle" Content="Keine Wiedergabe" Style="{StaticResource Link}" FontSize="14" FontWeight="SemiBold" Foreground="#F5F5F7" Click="CurrentAlbum"/>
@@ -503,10 +507,7 @@
         und wächst nicht beim Überfahren: Über die ganze Breite ragte er sonst aus dem Fenster. -->
    <Button x:Name="MirrorStrip" Grid.Row="4" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="8,-4,8,8" Height="30" MinHeight="0" Padding="16,0" CornerRadius="15" BorderThickness="0" Background="{StaticResource Accent}" Foreground="#151127" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="ShowDevices">
     <Button.Resources>
-     <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="Accent"/>
-     <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="Accent"/>
-     <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#151127"/>
-     <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#151127"/>
+     <SolidColorBrush x:Key="ButtonShade" Color="Transparent"/>
     </Button.Resources>
     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" HorizontalAlignment="Right"><FontIcon Glyph="&#xE767;" FontSize="14"/><TextBlock x:Name="MirrorName" Grid.Column="1" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></Grid>
    </Button>
