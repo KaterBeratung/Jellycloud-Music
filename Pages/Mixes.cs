@@ -326,7 +326,7 @@ public sealed partial class MainWindow
         var seed = Mixes.Day(DateTime.Today) + "|" + genre.ToLowerInvariant();
         var key = api.GetHashCode() + "|" + seed;
         if (genreRows.TryGetValue(key, out var known)) return known;
-        var lists = Mixes.Pick(await FindPlaylists(genre, ct));
+        var lists = Mixes.Pick(await FindPlaylists(genre, ct), genre);
         var found = await Task.WhenAll(lists.Select(list => Optional(api.Get("api/url/resolve?url=" + Downtify.Q(list.Url), ct), ct)));
         var rows = Mixes.Blend(found.Select(data => Entries(data.Items("tracks"))), Mixes.Seed(seed));
         // Ein leeres Ergebnis nicht merken, beim nächsten Mal klappt es vielleicht.

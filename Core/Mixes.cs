@@ -200,8 +200,15 @@ public static class Mixes
     }
 
     // Für einen Genre-Mix: nur Playlists brauchbarer Länge, die von Deezer selbst zuerst.
-    public static DeezerPlaylist[] Pick(DeezerPlaylist[] found) => found.Where(p => p.Tracks is >= 20 and <= 500)
+    // Weihnachtslisten bleiben weg, außer das Genre selbst ist eines für Weihnachten.
+    public static DeezerPlaylist[] Pick(DeezerPlaylist[] found, string genre) => found.Where(p => p.Tracks is >= 20 and <= 500
+            && (Christmas(genre) || !Christmas(p.Name)))
         .OrderByDescending(p => p.Owner.Contains("Deezer", StringComparison.OrdinalIgnoreCase)).Take(3).ToArray();
+
+    private static readonly string[] ChristmasWords = ["christmas", "xmas", "weihnacht", "noël", "navidad"];
+
+    // Normalize: „ë“ kommt auch als „e“ mit angehängten Punkten vor.
+    private static bool Christmas(string name) => ChristmasWords.Any(word => name.Normalize().Contains(word, StringComparison.OrdinalIgnoreCase));
 
     // Jede Playlist gemischt, dann reihum ohne Doppelte.
     public static CatalogEntry[] Blend(IEnumerable<CatalogEntry[]> lists, int seed, int max = 50)

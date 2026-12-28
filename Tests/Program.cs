@@ -573,8 +573,13 @@ using (var web = new HttpClient(routes))
     await Reject<HttpRequestException>(() => ReleaseRadar.Releases(["Wer"], radarToday, default, web, 0), "Release Radar: ohne Netz eine Fehlermeldung");
 }
 DeezerPlaylist Found(string name, string owner, int count) => new(name, owner, count, "", "https://www.deezer.com/playlist/1");
-Check(Mixes.Pick([Found("a", "x", 19), Found("b", "x", 20), Found("c", "x", 501), Found("d", "Tom - Deezer Pop Editor", 500), Found("e", "y", 80), Found("f", "z", 90)])
+Check(Mixes.Pick([Found("a", "x", 19), Found("b", "x", 20), Found("c", "x", 501), Found("d", "Tom - Deezer Pop Editor", 500), Found("e", "y", 80), Found("f", "z", 90)], "Pop")
     .Select(p => p.Name).SequenceEqual(["d", "b", "e"]), "Genre-Mix: 20 bis 500 Titel, Deezer zuerst, die besten drei");
+DeezerPlaylist[] seasonal = [Found("Pop CHRISTMAS", "Deezer", 50), Found("Xmas Pop", "x", 50), Found("Weihnachtshits", "x", 50), Found("Joyeux NOËL", "x", 50),
+    Found("Noe\u0308l Pop", "x", 50), Found("Feliz Navidad", "x", 50), Found("Pop 1", "x", 50), Found("Pop 2", "x", 50), Found("Noel Gallagher", "x", 50)];
+Check(Mixes.Pick(seasonal, "Pop").Select(p => p.Name).SequenceEqual(["Pop 1", "Pop 2", "Noel Gallagher"]), "Genre-Mix: ohne Weihnachtslisten");
+Check(Mixes.Pick(seasonal, "Weihnachten").Select(p => p.Name).SequenceEqual(["Pop CHRISTMAS", "Xmas Pop", "Weihnachtshits"])
+    && Mixes.Pick(seasonal, "Christmas Pop")[0].Name == "Pop CHRISTMAS", "Genre-Mix: ein Weihnachtsgenre behält sie");
 var lanes = Enumerable.Range(0, 3).Select(i => Enumerable.Range(0, 30).Select(n => Net("T" + n, "Gleich")).Concat(Enumerable.Range(0, 30).Select(n => Net($"{i}-{n}", "K"))).ToArray()).ToArray();
 var blend = Mixes.Blend(lanes, 1);
 Check(blend.Length == 50 && blend.Select(Mixes.Key).Distinct().Count() == 50 && Mixes.Blend(lanes, 1).Select(r => r.Name).SequenceEqual(blend.Select(r => r.Name))
