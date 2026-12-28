@@ -292,7 +292,12 @@
       </Border>
       <local:LinkButton x:Name="BigTitle" Grid.Row="1" Style="{StaticResource Link}" FontSize="26" FontWeight="SemiBold" Foreground="#F5F5F7" HorizontalAlignment="Center" Click="CurrentAlbum"/>
       <local:LinkButton x:Name="BigArtist" Grid.Row="2" Style="{StaticResource Link}" FontSize="16" Foreground="#D8D6E0" HorizontalAlignment="Center" Click="CurrentArtist"/>
-       <Border x:Name="BigQuality" Grid.Row="3" Style="{StaticResource QualityChip}" Margin="0" HorizontalAlignment="Center" Visibility="Collapsed"><TextBlock x:Name="BigQualityText" Style="{StaticResource QualityText}"/></Border>
+       <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+        <Border x:Name="BigSpark" Style="{StaticResource QualityChip}" Margin="0" Visibility="Collapsed">
+         <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z" Foreground="{StaticResource Accent}" VerticalAlignment="Center"/><TextBlock Style="{StaticResource QualityText}" Text="Vorschlag"/></StackPanel>
+        </Border>
+        <Border x:Name="BigQuality" Style="{StaticResource QualityChip}" Margin="0" Visibility="Collapsed"><TextBlock x:Name="BigQualityText" Style="{StaticResource QualityText}"/></Border>
+       </StackPanel>
       <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,5,0,0">
        <local:PillButton x:Name="VideoButton" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="ToggleVideo" Visibility="Collapsed"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE714;" FontSize="15"/><TextBlock x:Name="VideoLabel" Text="Video ansehen" FontSize="13" FontWeight="SemiBold"/></StackPanel></local:PillButton>
        <Button x:Name="FullButton" Style="{StaticResource IconButton}" Width="36" Height="36" CornerRadius="18" Background="#1CFFFFFF" Click="FullScreen" Visibility="Collapsed" AutomationProperties.Name="Vollbild" ToolTipService.ToolTip="Vollbild"><FontIcon Glyph="&#xE740;" FontSize="14"/></Button>
@@ -315,7 +320,10 @@
           <Grid><FontIcon Glyph="&#xE8D6;" Foreground="{StaticResource Accent}" FontSize="17"/><Image Stretch="UniformToFill" DataContextChanged="LoadCover" Unloaded="UnloadCover"/><local:PlayBadge/></Grid>
          </Border>
          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-          <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <Grid ColumnDefinitions="Auto,*">
+           <PathIcon Visibility="{x:Bind Suggested}" Data="M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z" Foreground="{StaticResource Accent}" Margin="0,0,7,0" VerticalAlignment="Center" AutomationProperties.Name="Vorschlag"/>
+           <TextBlock Grid.Column="1" Text="{x:Bind Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          </Grid>
           <Grid ColumnDefinitions="Auto,*">
            <Border Style="{StaticResource QualityChip}" Visibility="{x:Bind HasQuality}"><TextBlock Style="{StaticResource QualityText}" Text="{x:Bind Quality}"/></Border>
            <local:LinkButton Grid.Column="1" Content="{x:Bind Artist}" Style="{StaticResource Link}" Click="ArtistClick"/>
@@ -468,7 +476,10 @@
        <Border Background="#282737" CornerRadius="12" Width="58" Height="58"><Grid><FontIcon Glyph="&#xE8D6;" Foreground="{StaticResource Accent}"/><Image x:Name="Artwork" Stretch="UniformToFill"/><Grid x:Name="ExpandHint" Background="#8C000000" Opacity="0" IsHitTestVisible="False"><FontIcon x:Name="ExpandGlyph" Glyph="&#xE740;" FontSize="20" Foreground="White"/></Grid></Grid></Border>
       </Button>
       <StackPanel x:Name="NowText" Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-       <local:LinkButton x:Name="SongTitle" Content="Keine Wiedergabe" Style="{StaticResource Link}" FontSize="14" FontWeight="SemiBold" Foreground="#F5F5F7" Click="CurrentAlbum"/>
+       <Grid ColumnDefinitions="Auto,*">
+        <PathIcon x:Name="NowSpark" Visibility="Collapsed" Data="M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z" Foreground="{StaticResource Accent}" Margin="0,0,6,0" VerticalAlignment="Center" AutomationProperties.Name="Vorschlag"/>
+        <local:LinkButton x:Name="SongTitle" Grid.Column="1" Content="Keine Wiedergabe" Style="{StaticResource Link}" FontSize="14" FontWeight="SemiBold" Foreground="#F5F5F7" Click="CurrentAlbum"/>
+       </Grid>
        <local:LinkButton x:Name="NowArtist" Style="{StaticResource Link}" Click="CurrentArtist"/>
        <!-- Format und Herkunft teilen sich die dritte Zeile, damit der Künstlername die volle Breite hat. -->
        <Grid ColumnDefinitions="Auto,*">

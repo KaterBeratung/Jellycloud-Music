@@ -70,8 +70,10 @@ public sealed partial class MainWindow
 
     private void ShowModes()
     {
+        var smart = queue.Smart && SmartFits(queue.Current);
         Shuffle.IsActive = queue.Shuffle;
-        Label(Shuffle, queue.Shuffle ? "Zufallswiedergabe an" : "Zufallswiedergabe aus");
+        Shuffle.Sparkle = smart;
+        Label(Shuffle, smart ? "Smarte Wiedergabe an" : queue.Shuffle ? "Zufallswiedergabe an" : "Zufallswiedergabe aus");
         Repeat.ActiveGlyph = repeatMode == 2 ? "\uE8ED" : "\uE8EE";
         Repeat.IsActive = repeatMode != 0;
         Label(Repeat, repeatMode switch { 1 => "Warteschlange wird wiederholt", 2 => "Titel wird wiederholt", _ => "Wiederholung aus" });
@@ -81,8 +83,7 @@ public sealed partial class MainWindow
     private void SetShuffle(bool on)
     {
         queue.SetShuffle(on);
-        ShowModes();
-        if (settings.Shuffle != on) { settings.Shuffle = on; SaveSettings(); }
+        SaveShuffle();
     }
 
     private void ShowSpeaker() => ShowSpeakerLevel(player.IsMuted ? 0 : player.Volume);
@@ -109,7 +110,10 @@ public sealed partial class MainWindow
         var changed = !marked.StartsWith(queue.Current?.Id + "|", StringComparison.Ordinal);
         marked = state;
         MarkSource();
-        if (changed) MarkRows();
+        if (!changed) return;
+        MarkRows();
+        // Bei Radio und Podcasts trägt der Knopf kein Funkeln.
+        ShowModes();
     }
 
     private void CurrentMenu(object sender, RoutedEventArgs e)

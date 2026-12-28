@@ -36,6 +36,56 @@ Check(shuffled.Shuffle && shuffled.Current == order[4] && !shuffled.Items.Sequen
 shuffled.SetShuffle(false);
 Check(shuffled.Items.SequenceEqual(order) && shuffled.Current == order[4], "Zufall aus stellt die Reihenfolge wieder her");
 
+// Smarte Wiedergabe
+Track[] Extras(string prefix, int count) => Enumerable.Range(0, count).Select(i => new Track(prefix + i, prefix + "-Titel " + i, "Andere", "Y", 1)).ToArray();
+int[] Marks(PlayQueue q) => q.Items.Select((t, i) => (t, i)).Where(x => x.t.Suggested).Select(x => x.i).ToArray();
+var clever = new PlayQueue();
+clever.Set(order, order[4]);
+clever.SetSmart(true);
+Check(clever.Smart && clever.Shuffle && clever.Current == order[4] && clever.Wanted == 9, "Smart mischt und braucht je drei folgende Titel einen Vorschlag");
+clever.Suggest(Extras("v", 12));
+Check(Marks(clever).SequenceEqual([4, 8, 12, 16, 20, 24, 28, 32, 36]) && clever.Items.Count == 39 && clever.Current == order[4] && clever.Wanted == 0, "Nach je drei folgenden Titeln ein Vorschlag, solange keiner ansteht");
+var longList = new PlayQueue();
+longList.Set(Extras("m", 50), keepOrder: true);
+longList.Pick(0);
+longList.SetSmart(true);
+Check(longList.Wanted == 10, "Höchstens zehn Vorschläge auf einmal");
+var shortList = new PlayQueue();
+shortList.Set(order.Take(3), order[0]);
+shortList.SetSmart(true);
+Check(shortList.Wanted == 1, "Auch bei kurzem Rest ein Vorschlag");
+shortList.Suggest(Extras("v", 5));
+Check(Marks(shortList).SequenceEqual([3]) && shortList.Items.Count == 4, "Bei kurzem Rest steht er dahinter");
+shortList.Pick(3);
+Check(shortList.Wanted == 0, "Folgt nichts mehr, kommt keiner");
+shortList.Set(order.Take(2), order[0]);
+shortList.Suggest([]);
+Check(shortList.Items.Count == 2 && Marks(shortList).Length == 0, "Ohne Treffer bleibt die Liste");
+var offers = clever.Fresh([[new Track("a", " t3 ", "x", "", 1), Extras("p", 2)[0], Extras("p", 2)[1]], [Extras("p", 1)[0], Extras("q", 1)[0], Extras("r", 1)[0]]],
+    new HashSet<string> { PlayQueue.SongKey(Extras("r", 1)[0]) });
+Check(offers.Select(t => t.Id).SequenceEqual(["p0", "q0", "p1"]), "Vorschläge reihum aus den Quellen, ohne Doppelte und ohne Entfernte");
+var count = clever.Items.Count;
+Check(clever.Remove(8) && clever.Items.Count == count - 1, "Vorschlag lässt sich entfernen");
+clever.Pick(4);
+var played = clever.Current!;
+clever.SetSmart(false);
+Check(!clever.Smart && clever.Shuffle && clever.Current == played && played.Suggested && Marks(clever).SequenceEqual([4]) && clever.Items.Count == 31, "Ausschalten nimmt Vorschläge heraus, der laufende spielt zu Ende");
+var prior = clever.Items[3];
+clever.SetShuffle(false);
+Check(clever.Current == played && clever.Index == Array.IndexOf(order, prior) + 1 && clever.Items.Where(t => !t.Suggested).SequenceEqual(order), "Zufall aus: Der laufende Vorschlag bleibt hinter seinem Vorgänger");
+var stopped = new PlayQueue();
+stopped.Set(order, order[4]);
+stopped.SetSmart(true);
+stopped.Suggest(Extras("v", 9));
+stopped.SetShuffle(false);
+Check(!stopped.Smart && !stopped.Shuffle && stopped.Items.SequenceEqual(order) && stopped.Current == order[4], "Zufall aus beendet auch die smarte Wiedergabe");
+stopped.SetSmart(true);
+stopped.Suggest(Extras("v", 9));
+stopped.Insert(stopped.Items.First(t => t.Suggested), true);
+Check(!stopped.Items[stopped.Index + 1].Suggested, "Selbst eingereiht ist kein Vorschlag mehr");
+stopped.Set(stopped.Items.ToArray(), keepOrder: true);
+Check(Marks(stopped).Length == 0, "Eine neu gesetzte Liste kennt keine Vorschläge");
+
 Check(api.SignedIn && api.Admin, "Mit Passwort zusätzlich Web-Sitzung für die Verwaltung");
 await api.Post("api/users", new { username = "neu" }, default);
 Check(handler.Cookie == "downtify_session=web-1" && handler.Bearer == null && handler.Body.Contains("\"username\":\"neu\""), "Verwaltung nur mit Sitzung, ohne Geräteschlüssel");
@@ -137,6 +187,34 @@ clock.Update(Playing("a", false, "t9", 44), tick.AddSeconds(25));
 var arrived = !clock.Expecting(tick.AddSeconds(25));
 clock.Update(Playing("a", false, "t3", 0), tick.AddSeconds(26));
 Check(arrived && clock.Session.Track.Id == "t3", "Danach gilt wieder die Meldung des Geräts");
+
+// Ein Gerät, das die neue Lautstärke erst viel später meldet, zieht den Regler nicht zurück.
+PlayerSession Loud(double level) => Playing("a", false) with { Volume = level };
+var knob = new RemoteClock(Loud(.6), tick);
+var sliderAt = new List<double?>();
+void Hear(double level, int second) { knob.Update(Loud(level), tick.AddSeconds(second)); sliderAt.Add(knob.Volume); }
+foreach (var step in new[] { .65, .75 }) knob.SetVolume(step, tick);
+knob.VolumeSent(.75);
+knob.SetVolume(.9, tick.AddSeconds(1));
+knob.VolumeSent(.9);
+Hear(.6, 3);
+Hear(.6, 8);
+Hear(.75, 9);
+Hear(.9, 11);
+Hear(.6, 12);
+Check(sliderAt.All(v => v == .9), "Verspätet gemeldete Lautstärke: alter Stand und Zwischenschritt ziehen den Regler nicht zurück");
+Hear(.3, 13);
+Check(knob.Volume == .3, "Am Gerät selbst verstellt gilt sofort");
+knob.SetVolume(.8, tick.AddSeconds(30));
+knob.VolumeSent(.8);
+Hear(.81, 31);
+var rounded = knob.Volume == .81;
+knob.SetVolume(.5, tick.AddSeconds(60));
+knob.VolumeSent(.5);
+Hear(.81, 74);
+var still = knob.Volume == .5;
+Hear(.81, 76);
+Check(rounded && still && knob.Volume == .81, "Gerundet gemeldet wird übernommen, nie ausgeführt nach 15 Sekunden auch");
 
 // Nur ein aktives Gerät bekommt, was man hier wählt: eines, das spielt oder beim Zeigen schon gespielt hat.
 var asleep = new RemoteClock(Playing("a", true), tick);

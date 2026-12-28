@@ -14,6 +14,7 @@ const lists=[{name:"Abendstimmung",track_ids:["t2","t3","t2"]},{name:"Unterwegs"
 const jobs=[];
 const episode={id:1,title:"Im Studio",filename:"Podcasts/Studio/Test.wav",duration_seconds:24,position_seconds:5};
 const sockets=new Set(), activity=[], commands=[];
+let lag=0;
 // Zwei andere Geräte: ein iPhone mit Lautstärke und ein Browser ohne.
 const players=[
  {id:"dev2:phone",player:"phone",client:"iPhone · Testhandy",track:{track_id:"t2",title:"Wellen",artist:"Studio Nord",duration:24},paused:false,position:7,volume:0.6,queue:{items:[{track_id:"t1",title:"Abendrot",artist:"Studio Nord",duration:24},{track_id:"t2",title:"Wellen",artist:"Studio Nord",duration:24},{track_id:"t3",title:"Stadtlichter",artist:"Orion",duration:24}],index:1},current:false},
@@ -33,6 +34,7 @@ const server=http.createServer(async(req,res)=>{
  }
  if(path==="/test/activity")return send(activity);
  if(path==="/test/commands")return send(commands);
+ if(path==="/test/lag"){lag=Number(url.searchParams.get("ms"))||0;return send({lag});}
  if(path==="/api/server/info")return send({product:"Downtify",server_id:"test",api_version:1,capabilities:{password_sign_in:true,signed_urls:true,playlist_editing:true,lyrics:true,podcasts:true}});
  if(path==="/api/auth/pair"||path==="/api/auth/token")return send({token:"local-test",user:{username:"Testkonto"}});
  if((path.endsWith("/stream") || path.startsWith("/downloads/")) && (url.searchParams.get("sig")==="local" || req.headers.authorization==="Bearer local-test")){
@@ -89,7 +91,8 @@ const server=http.createServer(async(req,res)=>{
    if(path.endsWith("/transfer")||body.action==="pause")player.paused=true;
    if(body.action==="play")player.paused=false;
    if(body.action==="seek")player.position=body.position;
-   if(body.action==="volume")player.volume=body.level;
+   // Ein echtes Gerät meldet die neue Lautstärke erst später; wie viel später, stellt /test/lag ein.
+   if(body.action==="volume")setTimeout(()=>player.volume=body.level,lag);
    if(body.action==="load"){
     const item=body.queue.items[body.queue.index], known=tracks.find(t=>t.id===item.track_id);
     Object.assign(player,{track:{...item,title:item.title||known?.title},queue:body.queue,position:body.position,paused:false});

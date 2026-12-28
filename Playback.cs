@@ -151,6 +151,7 @@ public sealed partial class MainWindow
     {
         SongTitle.Content = "Keine Wiedergabe";
         NowArtist.Content = "";
+        NowSpark.Visibility = Visibility.Collapsed;
         ShowQuality(null);
         ShowCover(Artwork, null);
     }
@@ -196,6 +197,7 @@ public sealed partial class MainWindow
         if (mirror != null) return;
         SongTitle.Content = track.Title;
         NowArtist.Content = track.Artist;
+        ShowSuggested();
         ShowQuality(track);
         ShowCover(Artwork, track);
         Motion.Enter(NowText, 10);
@@ -372,6 +374,7 @@ public sealed partial class MainWindow
         var position = media == null ? 0 : session.Position.TotalSeconds;
         Observe(position,duration);
         if (mirror != null && LocalPlays) { LeaveMirror(); return; }
+        KeepSuggestions();
         if (Shown?.Id != heartId) UpdateHeart();
         if (mirror != null)
         {

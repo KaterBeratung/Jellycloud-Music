@@ -9,12 +9,17 @@ public sealed class PlayQueue
     public Track? Current => Index < 0 ? null : Items[Index];
     // Zufallswiedergabe ist eingeschaltet und gilt auch für neu gestartete Listen.
     public bool Shuffle { get; private set; }
+    // Smarte Wiedergabe: gemischt, dazwischen passende Vorschläge. Sie gehören nicht zur eigentlichen Liste.
+    public bool Smart { get; private set; }
+    // Zählt jede neue Liste.
+    public int Version { get; private set; }
 
     // keepOrder: Die Reihenfolge kommt schon fertig, etwa von der Fernsteuerung oder vom letzten Start.
     public void Set(IEnumerable<Track> tracks, Track? first = null, bool keepOrder = false)
     {
-        var list = tracks.ToList();
+        var list = tracks.Select(t => t.Suggested ? t with { Suggested = false } : t).ToList();
         Items = list;
+        Version++;
         Index = first == null ? -1 : list.FindIndex(t => ReferenceEquals(t, first));
         if (Index < 0 && first != null) Index = list.FindIndex(t => t.Id == first.Id);
         original = null;
@@ -26,14 +31,63 @@ public sealed class PlayQueue
     {
         if (on == Shuffle) return;
         Shuffle = on;
-        if (on) Mix();
-        else Unmix();
+        if (on) { Mix(); return; }
+        SetSmart(false);
+        Unmix();
     }
+
+    // Ausschalten nimmt die Vorschläge heraus, nur ein gerade laufender bleibt.
+    public void SetSmart(bool on)
+    {
+        if (on) SetShuffle(true);
+        Smart = on;
+        if (on || !Items.Any(t => t.Suggested)) return;
+        var song = Current;
+        Items = Items.Where((t, i) => !t.Suggested || i == Index).ToList();
+        if (song != null) Index = Items.ToList().FindIndex(t => ReferenceEquals(t, song));
+    }
+
+    // So viele Vorschläge fehlen: keiner, solange noch einer folgt, sonst je drei folgende Titel einer.
+    public int Wanted
+    {
+        get
+        {
+            if (!Smart || Current == null) return 0;
+            var following = Items.Skip(Index + 1).ToArray();
+            if (following.Length == 0 || following.Any(t => t.Suggested)) return 0;
+            return Math.Clamp(following.Length / 3, 1, 10);
+        }
+    }
+
+    // Nach je drei folgenden Titeln kommt ein Vorschlag; folgen weniger, steht er dahinter.
+    public void Suggest(IReadOnlyList<Track> found)
+    {
+        var count = Math.Min(Wanted, found.Count);
+        if (count == 0) return;
+        var items = Items.ToList();
+        for (var i = 0; i < count; i++)
+            items.Insert(Math.Min(Index + 1 + (i + 1) * 3 + i, items.Count), found[i] with { Suggested = true });
+        Items = items;
+    }
+
+    // Aus jeder Quelle reihum einer, ohne was schon in der Liste steht oder gerade entfernt wurde.
+    public Track[] Fresh(IReadOnlyList<Track[]> sources, IReadOnlySet<string> rejected)
+    {
+        var seen = Items.Select(SongKey).ToHashSet();
+        seen.UnionWith(rejected);
+        return Enumerable.Range(0, sources.Count == 0 ? 0 : sources.Max(s => s.Length))
+            .SelectMany(i => sources.Where(s => i < s.Length).Select(s => s[i]))
+            .Where(t => seen.Add(SongKey(t))).ToArray();
+    }
+
+    // Derselbe Titel desselben Künstlers zählt nur einmal, egal aus welcher Quelle.
+    public static string SongKey(Track track) => (track.Title.Trim() + "\n" + track.Artist.Trim()).ToLowerInvariant();
 
     public void Insert(Track track, bool next)
     {
         var items = Items.ToList();
-        var copy = track with {};
+        // Wer einen Vorschlag selbst einreiht, hat ihn gewählt.
+        var copy = track with { Suggested = false };
         if (original != null)
         {
             var at = next && Current is { } song ? Position(original, song) + 1 : original.Count;
@@ -46,11 +100,11 @@ public sealed class PlayQueue
     // Liegt ein Titel aus dem Netz inzwischen auf dem Server, tritt die Datei an seine Stelle.
     public Track Replace(Track old, Track next)
     {
-        var copy = next with {};
+        var copy = next with { Suggested = old.Suggested };
         var items = Items.ToList();
         if (items.FindIndex(t => ReferenceEquals(t, old)) is var at and >= 0) items[at] = copy;
         Items = items;
-        if (original != null && Position(original, old) is var was and >= 0) original[was] = copy;
+        if (!old.Suggested && original != null && Position(original, old) is var was and >= 0) original[was] = copy;
         return copy;
     }
 
@@ -59,7 +113,7 @@ public sealed class PlayQueue
     {
         if (index < 0 || index >= Items.Count || index == Index) return false;
         var items = Items.ToList();
-        if (original != null && Position(original, items[index]) is var at and >= 0) original.RemoveAt(at);
+        if (!items[index].Suggested && original != null && Position(original, items[index]) is var at and >= 0) original.RemoveAt(at);
         items.RemoveAt(index);
         Items = items;
         if (index < Index) Index--;
@@ -75,7 +129,7 @@ public sealed class PlayQueue
     // Der laufende Titel kommt an den Anfang, der Rest wird gemischt.
     public void Mix()
     {
-        original ??= Items.ToList();
+        original ??= Items.Where(t => !t.Suggested).ToList();
         var rest = Items.Where((_,i) => i != Index).ToArray();
         Random.Shared.Shuffle(rest);
         Items = Current is { } song ? [song, ..rest] : rest;
@@ -86,6 +140,12 @@ public sealed class PlayQueue
     {
         if (original == null) return;
         var song = Current;
+        // Ein laufender Vorschlag steht nicht in der eigentlichen Liste: Er bleibt hinter dem Titel, nach dem er kam.
+        if (song is { Suggested: true })
+        {
+            var before = Items.Take(Index).LastOrDefault(t => !t.Suggested);
+            original.Insert(before == null ? 0 : Position(original, before) + 1, song);
+        }
         Items = original;
         Index = song == null ? -1 : Position(original, song);
         original = null;

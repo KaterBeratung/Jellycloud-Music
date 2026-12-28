@@ -37,6 +37,8 @@ public sealed class Settings
     public double Volume { get; set; } = 70;
     public int Repeat { get; set; }
     public bool Shuffle { get; set; }
+    // Zählt nur zusammen mit Shuffle.
+    public bool SmartShuffle { get; set; }
     public Dictionary<string, SortChoice> Sorting { get; set; } = new();
     // Verschiebung des Liedtexts in Sekunden, je Titel.
     public Dictionary<string, double> LyricOffsets { get; set; } = new();

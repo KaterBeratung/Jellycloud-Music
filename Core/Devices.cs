@@ -66,8 +66,11 @@ public sealed class RemoteClock
 {
     // Kurz nach einer Bedienung zählt, was hier eingestellt wurde; das Gerät meldet es erst danach.
     private static readonly TimeSpan Hold = TimeSpan.FromSeconds(4);
+    // Die Lautstärke meldet es manchmal viel später. So lange gilt ein alter Stand höchstens nicht.
+    private static readonly TimeSpan VolumeHold = TimeSpan.FromSeconds(15);
     private DateTime seen, holdState, holdPosition, holdVolume, expected;
-    private double at;
+    private double at, volumeBefore;
+    private readonly List<double> volumeSent = [];
 
     public RemoteClock(PlayerSession session, DateTime now)
     {
@@ -106,8 +109,15 @@ public sealed class RemoteClock
         if (now >= holdState) Paused = next.Paused;
         Active |= !Paused;
         if (changed || now >= holdPosition) (at, seen) = (next.Position, now);
-        if (next.Volume == null || now >= holdVolume) Volume = next.Volume;
+        // Gleich nach dem Verstellen kommt noch der Stand von vorher oder ein Zwischenschritt. Beides ließe den
+        // Regler zurückspringen. Alles andere, etwa am Gerät selbst verstellt, gilt sofort.
+        if (next.Volume is not { } level || now >= holdVolume || !Outdated(level))
+            Volume = next.Volume;
     }
+
+    // Geräte runden auf eigene Stufen (das iPhone auf Sechzehntel), deshalb genügt „ungefähr“.
+    private bool Outdated(double level) => volumeSent.Append(volumeBefore)
+        .Any(old => Math.Abs(level - old) < .035 && Math.Abs(level - old) < Math.Abs(level - (Volume ?? level)));
 
     public double Position(DateTime now)
     {
@@ -133,9 +143,13 @@ public sealed class RemoteClock
 
     public void SetVolume(double level, DateTime now)
     {
+        if (now >= holdVolume) { volumeBefore = Volume ?? level; volumeSent.Clear(); }
         Volume = Math.Clamp(level, 0, 1);
-        holdVolume = now + Hold;
+        holdVolume = now + VolumeHold;
     }
+
+    // Der Befehl ist draußen: Meldet das Gerät diesen Wert nach einem späteren, ist er überholt.
+    public void VolumeSent(double level) => volumeSent.Add(level);
 }
 
 // Namen und Art der Geräte.

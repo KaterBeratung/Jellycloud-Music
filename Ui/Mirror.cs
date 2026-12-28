@@ -47,6 +47,7 @@ public sealed partial class MainWindow
         {
             remoteLevel.Stop();
             var level = RemoteVolume.Value / 100;
+            mirror?.VolumeSent(level);
             Run(() => SendRemote((api, id) => api.Command(id, "volume", lifetime.Token, level: level)));
         };
     }
@@ -152,6 +153,7 @@ public sealed partial class MainWindow
             mirrorTrack = FromRemote(song);
             SongTitle.Content = TitleOf(song);
             NowArtist.Content = song.Artist;
+            NowSpark.Visibility = Visibility.Collapsed;
             ShowCover(Artwork, mirrorTrack
                 ?? (song.Cover == null ? null : new Track(song.Id, song.Title, song.Artist, song.Album, 0) { CoverUrl = song.Cover }));
             Motion.Enter(NowText, 10);

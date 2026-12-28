@@ -27,6 +27,7 @@ public sealed partial class MainWindow
         Volume.Value = settings.Volume;
         repeatMode = settings.Repeat;
         queue.SetShuffle(settings.Shuffle);
+        if (settings.Shuffle && settings.SmartShuffle) queue.SetSmart(true);
         ShowModes();
         ApplyAppearance();
         sleep.Tick += (_, _) =>
@@ -151,7 +152,14 @@ public sealed partial class MainWindow
         settings.Volume = Volume.Value;
         settings.Repeat = repeatMode;
         if (settings.ResumeQueue && AccountKey is { } account && queue.Items.Count > 0)
-            settings.Last = new(account, queue.Items.Where(t => t.Podcast == null).Select(t => t.Id).Take(500).ToArray(), queue.Current?.Id);
+        {
+            // Vorschläge der smarten Wiedergabe gehören nicht dazu. Läuft gerade einer, zählt der Titel davor.
+            var own = queue.Items.Where(t => t.Podcast == null && !t.Suggested).ToArray();
+            var at = queue.Current is { Suggested: true }
+                ? queue.Items.Take(queue.Index).LastOrDefault(t => !t.Suggested) ?? own.FirstOrDefault()
+                : queue.Current;
+            settings.Last = new(account, own.Select(t => t.Id).Take(500).ToArray(), at?.Id);
+        }
         if (AppWindow.Presenter is OverlappedPresenter presenter && presenter.State != OverlappedPresenterState.Minimized)
         {
             var maximized = presenter.State == OverlappedPresenterState.Maximized;

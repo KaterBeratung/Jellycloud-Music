@@ -27,13 +27,15 @@ public sealed partial class MainWindow
     private void AddQueue(Track t,bool next)
     {
         queue.Insert(t,next);
+        sought=default;
         if(queue.Current==null && mirror is not { Active: true })StartTrack(queue.Pick(0));
-        else Message(Notice,(next?"Als Nächstes · ":"Zur Warteschlange hinzugefügt · ")+t.Title);
+        else { Message(Notice,(next?"Als Nächstes · ":"Zur Warteschlange hinzugefügt · ")+t.Title); UpdatePlayer(); }
     }
     private void AddQueue(Track[] tracks,bool next)
     {
         if(tracks.Length==0)return;
         foreach(var t in next ? tracks.Reverse() : tracks) queue.Insert(t,next);
+        sought=default;
         if(queue.Current==null && mirror is not { Active: true })StartTrack(queue.Pick(0));
         else
         {
@@ -63,7 +65,12 @@ public sealed partial class MainWindow
             option.Click+=(_,_)=>action();
             menu.Items.Add(option);
         }
-        Item("Aus der Warteschlange entfernen",()=>{if(queue.Remove(i))DisplayPlayer();},i!=queue.Index);
+        Item("Aus der Warteschlange entfernen",()=>
+        {
+            if(!queue.Remove(i))return;
+            if(t.Suggested)rejected.Add(PlayQueue.SongKey(t));
+            DisplayPlayer();
+        },i!=queue.Index);
         if(t.Stream is {} entry && server is {LibraryOnly:false}) Item("Auf den Server laden",()=>Run(()=>Download([entry],entry.Name)));
         if(t.Podcast==null && t.Artist.Length>0) Item("Link zum Teilen kopieren",()=>Run(()=>ShareTrack(t)));
         if(FindAlbum(t)!=null)Item("Zum Album",()=>OpenAlbum(t));
@@ -119,6 +126,7 @@ public sealed partial class MainWindow
         if(queue.Current is not { } t)return;
         BigTitle.Content=t.Title;
         BigArtist.Content=t.Artist;
+        ShowSuggested();
         ShowCover(LargeImage,t);ShowCover(Backdrop,t);Backdrop.Opacity=.42;
         ShowVideo();
         var canRead=server is {HasLyrics:true} && t.InLibrary;
@@ -157,11 +165,13 @@ public sealed partial class MainWindow
         else ExtraPane.Content=null;
     }
 
+    // Aus, Zufall, smart, aus.
     private void ShuffleClick(object sender,RoutedEventArgs e)
     {
-        SetShuffle(!queue.Shuffle);
+        if(!queue.Shuffle) { SetShuffle(true); Message(Notice,"Zufallswiedergabe an"); }
+        else if(!queue.Smart && SmartFits(queue.Current)) { Message(Notice,"Smarte Wiedergabe: Passende Titel kommen dazu"); SetSmart(true); }
+        else { SetShuffle(false); Message(Notice,"Zufallswiedergabe aus"); }
         if(page=="Player")DisplayPlayer();
-        Message(Notice,queue.Shuffle?"Zufallswiedergabe an":"Zufallswiedergabe aus");
     }
     private void RepeatClick(object sender,RoutedEventArgs e)
     {

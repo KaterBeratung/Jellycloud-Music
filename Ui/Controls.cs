@@ -149,6 +149,14 @@ public sealed class StateButton : Button
         Width = 4, Height = 4, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3),
         Visibility = Visibility.Collapsed
     };
+    // Das Funkeln der smarten Wiedergabe.
+    private readonly PathIcon spark = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 5, 0),
+        Visibility = Visibility.Collapsed,
+        Data = (Geometry)Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(Geometry),
+            "M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z")
+    };
     private string glyph = "";
     private string? activeGlyph;
     private bool active;
@@ -158,11 +166,13 @@ public sealed class StateButton : Button
         var grid = new Grid();
         grid.Children.Add(icon);
         grid.Children.Add(dot);
+        grid.Children.Add(spark);
         Content = grid;
         Padding = new Thickness(0);
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
         dot.Fill = (Brush)Application.Current.Resources["Accent"];
+        spark.Foreground = (Brush)Application.Current.Resources["Accent"];
         this.Press(1.1f, .9f);
         Click += (_, _) => Motion.Pop(icon);
     }
@@ -171,6 +181,7 @@ public sealed class StateButton : Button
     public string? ActiveGlyph { get => activeGlyph; set { activeGlyph = value; Show(); } }
     public bool Dot { get; set; } = true;
     public bool IsActive { get => active; set { active = value; Show(); } }
+    public bool Sparkle { set => spark.Visibility = value ? Visibility.Visible : Visibility.Collapsed; }
 
     private void Show()
     {
