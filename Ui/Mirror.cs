@@ -188,7 +188,7 @@ public sealed partial class MainWindow
         RemoteVolume.IsEnabled = MuteButton.IsEnabled = clock.Volume != null;
         ShowSpeakerLevel(clock.Volume ?? 1);
         NowQuality.Visibility = NowSource.Visibility = Visibility.Collapsed;
-        var where = (clock.Active ? "Wiedergabe über " : "Pausiert auf ") + session.Name;
+        var where = (clock.Active ? "Wiedergabe über " : "Pausiert auf ") + session.ShownName;
         if (MirrorName.Text != where)
         {
             MirrorName.Text = where;
@@ -241,7 +241,7 @@ public sealed partial class MainWindow
         try { await command(api, clock.Session.Id); }
         catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound)
         {
-            Message(Notice, $"„{clock.Session.Name}“ ist nicht mehr verbunden.");
+            Message(Notice, $"„{clock.Session.ShownName}“ ist nicht mehr verbunden.");
             others = others.Where(s => s.Id != clock.Session.Id).ToArray();
             if (mirror == clock) LeaveMirror();
         }
@@ -283,7 +283,7 @@ public sealed partial class MainWindow
         ShowVideo();
         MarkRows();
         if (page == "Player") DisplayPlayer();
-        Message(Notice, "Spielt auf " + target.Name);
+        Message(Notice, "Spielt auf " + target.ShownName);
         try
         {
             await api.Load(target.Id, songs, at, position, lifetime.Token);
@@ -304,7 +304,7 @@ public sealed partial class MainWindow
         _ = Silence(api, target.Id);
         others = others.Where(s => s.Id != target.Id).ToArray();
         StartTrack(track, position);
-        Message(Notice, $"„{target.Name}“ antwortet nicht, der Titel spielt hier.");
+        Message(Notice, $"„{target.ShownName}“ antwortet nicht, der Titel spielt hier.");
     }
 
     // Hält das andere Gerät an, ohne dass ein Fehlschlag stört: Ist es weg, spielt es auch nicht.

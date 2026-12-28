@@ -55,7 +55,11 @@ public sealed record RemoteSong(string Id, string Title, string Artist = "", str
 
 // Ein anderer Player desselben Kontos, wie ihn api/playback/sessions nennt. Volume nur, wenn das Gerät eine meldet.
 public sealed record PlayerSession(string Id, string Name, RemoteSong Track, double Position, bool Paused,
-    double? Volume, RemoteSong[] Queue, int Index = -1);
+    double? Volume, RemoteSong[] Queue, int Index = -1)
+{
+    // So steht er auf dem Bildschirm. Name bleibt ganz, daran wird die Art des Geräts erkannt.
+    public string ShownName => Device.ShownName(Name);
+}
 
 // Was ein anderes Gerät gerade tut, mit der Uhr, die zwischen zwei Meldungen weiterläuft.
 public sealed class RemoteClock
@@ -150,6 +154,16 @@ public static class Device
     }
 
     public static string DefaultName(string machine) => CleanName("Windows · " + machine);
+
+    // Ohne die Zusätze, die nichts unterscheiden, wie in der iOS-App: „iPhone · Jellycloud“ heißt „iPhone“,
+    // „Windows · KI-WIN“ heißt „KI-WIN“.
+    public static string ShownName(string name)
+    {
+        var shown = name;
+        if (shown.EndsWith(" · Jellycloud", StringComparison.OrdinalIgnoreCase)) shown = shown[..^" · Jellycloud".Length];
+        if (shown.StartsWith("Windows · ", StringComparison.OrdinalIgnoreCase)) shown = shown["Windows · ".Length..];
+        return shown.Trim() is { Length: > 0 } rest ? rest : name;
+    }
 
     // Die Sitzungskennung beginnt mit der Gerätekennung; ein Browser hat keine.
     public static DeviceKind KindOf(string sessionId, string name, string platform = "")

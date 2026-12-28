@@ -499,10 +499,17 @@
      </StackPanel>
     </Grid>
    </Border>
-   <!-- Streifen unter der Leiste, solange sie ein anderes Gerät zeigt. -->
-   <local:PillButton x:Name="MirrorStrip" Grid.Row="4" Grid.ColumnSpan="2" Visibility="Collapsed" Style="{StaticResource Pill}" Margin="8,-4,8,8" Height="30" MinHeight="0" Padding="16,0" CornerRadius="10" BorderThickness="0" Background="{StaticResource Accent}" Foreground="#151127" HorizontalAlignment="Stretch" HorizontalContentAlignment="Right" Click="ShowDevices">
-    <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE767;" FontSize="14"/><TextBlock x:Name="MirrorName" FontSize="13" FontWeight="SemiBold"/></StackPanel>
-   </local:PillButton>
+   <!-- Streifen unter der Leiste, solange sie ein anderes Gerät zeigt. Er sieht in jedem Zustand gleich aus
+        und wächst nicht beim Überfahren: Über die ganze Breite ragte er sonst aus dem Fenster. -->
+   <Button x:Name="MirrorStrip" Grid.Row="4" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="8,-4,8,8" Height="30" MinHeight="0" Padding="16,0" CornerRadius="15" BorderThickness="0" Background="{StaticResource Accent}" Foreground="#151127" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="ShowDevices">
+    <Button.Resources>
+     <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="Accent"/>
+     <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="Accent"/>
+     <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#151127"/>
+     <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#151127"/>
+    </Button.Resources>
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" HorizontalAlignment="Right"><FontIcon Glyph="&#xE767;" FontSize="14"/><TextBlock x:Name="MirrorName" Grid.Column="1" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></Grid>
+   </Button>
   </Grid>
    <!-- Musikvideo im Vollbild über allem. -->
   <Grid x:Name="FullVideo" Grid.RowSpan="2" Background="Black" Visibility="Collapsed">

@@ -180,7 +180,7 @@ public sealed partial class MainWindow
             }
             whereIcon.Glyph = source != null ? DeviceGlyph(KindOf(source)) : DeviceGlyph(DeviceKind.Computer);
             var active = source == null || (window.mirror is { } shown && shown.Session.Id == source.Id ? shown.Active : !source.Paused);
-            where.Text = source == null ? "Dieser PC" : (active ? "Wiedergabe über " : "Pausiert auf ") + source.Name;
+            where.Text = source == null ? "Dieser PC" : (active ? "Wiedergabe über " : "Pausiert auf ") + source.ShownName;
             song.Text = title.Length == 0 ? "Gerade läuft nichts"
                 : string.Join("  ·  ", new[] { title, artist, paused && active ? "Pausiert" : "" }.Where(x => x.Length > 0));
 
@@ -219,7 +219,7 @@ public sealed partial class MainWindow
                 // Der Browser-Player von Downtify übernimmt nur Titel der Mediathek.
                 var browser = session != null && streamed && KindOf(session) == DeviceKind.Browser;
                 row.Show(session == null ? DeviceGlyph(DeviceKind.Computer) : DeviceGlyph(KindOf(session)),
-                    session?.Name ?? "Dieser PC", browser ? "Nur Titel aus der Mediathek" : "", blocked == null && !browser);
+                    session?.ShownName ?? "Dieser PC", browser ? "Nur Titel aus der Mediathek" : "", blocked == null && !browser);
             }
             heading.Visibility = V(targets.Count > 0);
             var empty = api == null ? "Andere Geräte erscheinen, sobald du mit deinem Server verbunden bist."
@@ -248,7 +248,7 @@ public sealed partial class MainWindow
             }
             catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound)
             {
-                window.Message(window.Notice, $"„{target?.Name}“ ist nicht mehr verbunden.");
+                window.Message(window.Notice, $"„{target?.ShownName}“ ist nicht mehr verbunden.");
                 polled = default;
             }
             finally

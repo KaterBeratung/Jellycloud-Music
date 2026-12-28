@@ -87,6 +87,9 @@ Check(Device.CleanName("  Büro \t PC  ") == "Büro PC" && Device.CleanName(new 
 Check(Device.KindOf("d1:a", "Windows · KI-WIN") == DeviceKind.Computer && Device.KindOf("d1:a", "Büro", "windows") == DeviceKind.Computer
     && Device.KindOf("d2:a", "Max iPhone", "ios") == DeviceKind.Phone && Device.KindOf("d3:a", "iPad von Max", "ios") == DeviceKind.Tablet
     && Device.KindOf(":tab", "Firefox on Windows") == DeviceKind.Browser && Device.KindOf("d4:a", "Jellycloud Music") == DeviceKind.Other, "Art des Geräts erkennen");
+Check(Device.ShownName("iPhone · Jellycloud") == "iPhone" && Device.ShownName("Windows · KI-WIN") == "KI-WIN" && Device.ShownName("Max iPhone") == "Max iPhone"
+    && Device.ShownName("Jellycloud Music") == "Jellycloud Music" && Device.ShownName("Firefox on Windows") == "Firefox on Windows"
+    && Device.ShownName("Windows · ") == "Windows · " && Device.ShownName(" · Jellycloud") == " · Jellycloud", "Gerätenamen ohne Zusätze anzeigen");
 var long_ = Enumerable.Range(0, 900).ToArray();
 var (window, at) = Device.QueueWindow(long_, 700);
 Check(window.Length == 500 && window[at] == 700 && Device.QueueWindow(long_, 3) is ({ Length: 500 }, 3) && Device.QueueWindow(long_, 899) is (var tail, var end) && tail[end] == 899, "Lange Warteschlange rund um den laufenden Titel kürzen");
