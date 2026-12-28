@@ -201,7 +201,8 @@ public sealed partial class MainWindow
     {
         if(server is not { } api)return;
         try {await api.Listen(t.Id,id,at,lifetime.Token);}
-        catch(Exception ex){if(!closed && api==server)HandleError(ex);}
+        // Ohne Server, etwa bei einer lokalen Kopie, fehlt nur die Meldung; das steht schon oben.
+        catch(Exception ex){if(!closed && api==server && !behind)HandleError(ex);}
     }
     private readonly Dictionary<int,double> resume=new();
     private async void ReportProgress(Track t,double seconds,bool done)
@@ -210,6 +211,6 @@ public sealed partial class MainWindow
         lastProgress=seconds;
         resume[episode.Id]=done?0:seconds;
         try {await api.SavePosition(episode.Id,seconds,done,lifetime.Token);}
-        catch(Exception ex){if(!closed && api==server)HandleError(ex);}
+        catch(Exception ex){if(!closed && api==server && !behind)HandleError(ex);}
     }
 }

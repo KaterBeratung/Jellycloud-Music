@@ -127,6 +127,8 @@ public sealed partial class Downtify
     public async Task Events(string player, Action<ServerEvent> received, CancellationToken ct)
     {
         if (Current == null) return;
+        // Der WebSocket läuft nicht über den HttpClient und wartet deshalb selbst auf die Prüfung.
+        await VerifyAsync(ct);
         using var socket = new ClientWebSocket();
         socket.Options.SetRequestHeader("Authorization", "Bearer " + Current.Token);
         var address = new UriBuilder(new Uri(http.BaseAddress!, "api/ws?client_id=" + Uri.EscapeDataString(player)));

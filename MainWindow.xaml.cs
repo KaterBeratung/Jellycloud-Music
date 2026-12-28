@@ -51,13 +51,19 @@ public sealed partial class MainWindow : Window
         InitLive();
         InitPreferences();
         InitTaskbar();
+        InitLastState();
         try { remembered = SessionStore.Read(); }
         catch { Message(LoginError, "Die gespeicherte Anmeldung konnte nicht gelesen werden."); }
-        // Schon vor dem ersten Bild entscheiden, damit das Anmeldeformular nicht aufblitzt.
-        if (remembered != null) ShowStart();
+        // Schon vor dem ersten Bild entscheiden, damit weder Formular noch Wartebildschirm aufblitzen.
+        if (remembered != null)
+        {
+            if (LibraryCache.Load(CacheFile, remembered) != null) Welcome.Visibility = Visibility.Collapsed;
+            else ShowStart();
+        }
         Closed += (_, _) =>
         {
             SaveState();
+            RememberState();
             StopLive();
             sleep.Stop();
             closed = true;
@@ -177,6 +183,7 @@ public sealed partial class MainWindow : Window
             OpenOffline.Visibility = V(offline.Read().Length > 0);
         }
         catch { OpenOffline.Visibility = Visibility.Collapsed; }
+        if (OpenLastState(saved)) return;
         ShowStart();
         await LoginAsync(saved);
     }
@@ -294,6 +301,8 @@ public sealed partial class MainWindow : Window
             if (Remember.IsChecked == true) SessionStore.Save(session);
             else SessionStore.Clear();
             remembered = Remember.IsChecked == true ? session : null;
+            // Nach einer neuen Anmeldung bleibt nichts vom vorigen Konto liegen.
+            if (saved == null || remembered == null) LibraryCache.Clear(CacheFile);
             server = candidate;
             candidate = null;
             offline = new Offline(session);
@@ -340,6 +349,7 @@ public sealed partial class MainWindow : Window
     private void ClearSession()
     {
         remembered = null;
+        LibraryCache.Clear(CacheFile);
         try { SessionStore.Clear(); }
         catch { Message(LoginError, "Gespeicherte Anmeldung konnte nicht entfernt werden."); }
     }
@@ -349,9 +359,17 @@ public sealed partial class MainWindow : Window
         StopLive();
         if (server != null) { settings.Last = null; SaveSettings(); ClearSession(); OpenOffline.Visibility = Visibility.Collapsed; offline = null; }
         else offline = null;
+        CloseLibrary();
+        // Nach dem Offline-Betrieb ist man noch angemeldet: gleich wieder verbinden.
+        if (remembered != null && !busy) _ = Reconnect(remembered);
+    }
+
+    private void CloseLibrary()
+    {
         User.Text = "";
         server?.Dispose();
         server = null;
+        behind = false;
         ResetBrowser();
         covers.Clear();
         ResetPlayer();
@@ -363,13 +381,21 @@ public sealed partial class MainWindow : Window
         ShowForm();
         Password.Password = Code.Text = "";
         Message(Notice);
-        // Nach dem Offline-Betrieb ist man noch angemeldet: gleich wieder verbinden.
-        if (remembered != null && !busy) _ = Reconnect(remembered);
     }
 
     private void HandleError(Exception ex)
     {
-        if (ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized })
+        // Unter der Adresse läuft ein anderer Server. Der gemerkte Stand geht; die Anmeldung bleibt auf der
+        // Platte, falls es nur das falsche Netz war.
+        if (server is { ServerChanged: true })
+        {
+            StopLive();
+            LibraryCache.Clear(CacheFile);
+            remembered = null;
+            CloseLibrary();
+            Message(LoginError, "Der Server hat sich geändert. Bitte neu anmelden.");
+        }
+        else if (ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized })
         {
             Logout(this, new RoutedEventArgs());
             Message(LoginError, Describe(ex));
@@ -383,6 +409,12 @@ public sealed partial class MainWindow : Window
         SetBusy(true);
         Message(Notice);
         var source = server;
+        if (behind)
+        {
+            await CatchUp(say: true, rescan: true);
+            if (!closed) SetBusy(false);
+            return;
+        }
         try
         {
             var tracks = await source.LibraryAsync(true, lifetime.Token);
@@ -438,14 +470,19 @@ public sealed partial class MainWindow : Window
         Refresh.Text = server == null ? "Dateien hinzufügen" : "Aktualisieren";
         Refresh.Visibility = V(!offlineMode);
         Disconnect.Text = server == null ? "Schließen" : "Abmelden";
-        PodcastLink.Visibility = V(server?.HasPodcasts == true);
-        DownloadsLink.Visibility = V(server != null);
-        VideosLink.Visibility = V(server is { LibraryOnly: false });
-        DiscoverLink.Visibility = V(server is { LibraryOnly: false });
+        ShowCapabilities();
         Reindex();
         Go("Home");
         RestoreQueue();
         StartLive();
+    }
+
+    private void ShowCapabilities()
+    {
+        PodcastLink.Visibility = V(server?.HasPodcasts == true);
+        DownloadsLink.Visibility = V(server != null);
+        VideosLink.Visibility = V(server is { LibraryOnly: false });
+        DiscoverLink.Visibility = V(server is { LibraryOnly: false });
     }
 
     private void UnloadCover(object sender, RoutedEventArgs e)

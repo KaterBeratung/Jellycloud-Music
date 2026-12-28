@@ -13,10 +13,18 @@ public sealed partial class MainWindow
     private bool syncing, editing;
     private string? heartId;
 
-    private async Task SyncExtras()
+    private static Shelf[] ShowShelves(Show[] data) =>
+        data.Select(s=>new Shelf(s.Name,s.EpisodeCount==1 ? "1 Folge" : s.EpisodeCount+" Folgen",[],Podcast:s)).ToArray();
+
+    private static bool SameLists(Playlist[] a, Playlist[] b) => a.Length==b.Length
+        && a.Zip(b).All(p=>p.First.TrackIds.SequenceEqual(p.Second.TrackIds) && p.First with {TrackIds=[]} == p.Second with {TrackIds=[]});
+
+    // Ohne "redraw" wird nur neu gezeichnet, wenn sich wirklich etwas geändert hat.
+    private async Task SyncExtras(bool redraw = true)
     {
         if (server is not { } api || syncing) return;
         syncing=true;
+        var (oldLikes, oldLists, oldShows, oldVideos) = (likes.ToArray(), playlists, shows, videos);
         var errors=new List<string>();
         async Task Read(string name, Func<Task> load)
         {
@@ -32,13 +40,16 @@ public sealed partial class MainWindow
                 Read("Favoriten",async()=>{var data=await api.Favorites(ct);if(server==api)likes=data.ToList();}),
                 Read("Playlists",async()=>{var data=await api.Playlists(ct);if(server==api)playlists=data;}),
                 Read("Podcasts",async()=>{
-                    if(!api.HasPodcasts)return;
-                    var data=await api.Podcasts(ct);
-                    if(server==api)shows=data.Select(s=>new Shelf(s.Name,s.EpisodeCount==1 ? "1 Folge" : s.EpisodeCount+" Folgen",[],Podcast:s)).ToArray();
+                    var data=api.HasPodcasts ? await api.Podcasts(ct) : [];
+                    if(server==api)shows=ShowShelves(data);
                 }),
-                Read("Musikvideos",async()=>{if(!api.LibraryOnly)await LoadVideos(api,ct);}));
+                Read("Musikvideos",async()=>{if(!api.LibraryOnly)await LoadVideos(api,ct); else if(server==api)videos=[];}));
             if(server!=api || closed)return;
-            Reindex(); RefreshView(); UpdateHeart();
+            if(redraw || !likes.SequenceEqual(oldLikes) || !SameLists(playlists,oldLists) || !videos.SequenceEqual(oldVideos)
+                || !shows.Select(s=>s.Podcast).SequenceEqual(oldShows.Select(s=>s.Podcast)))
+            { Reindex(); RefreshView(); }
+            UpdateHeart();
+            RememberState();
             if(errors.Count>0)Message(Notice,"Nicht geladen · "+string.Join(", ",errors));
         }
         finally {syncing=false;}

@@ -46,6 +46,9 @@ public sealed record Track(string Id, string Title, string Artist, string Album,
 
 public sealed record Session(string Address, string ServerId, string User, string Token, string? Web = null, string? Role = null);
 
+// Was der Server kann; davon hängt ab, welche Bedienelemente es gibt.
+public sealed record ServerFeatures(bool Editing, bool Podcasts, bool Lyrics, bool LibraryOnly, bool SignedUrls);
+
 public sealed partial class Downtify : IDisposable
 {
     private readonly HttpClient http;
@@ -71,12 +74,92 @@ public sealed partial class Downtify : IDisposable
             || uri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(uri.UserInfo)
             || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment) || uri.Host.Length == 0)
             throw new InvalidDataException("Gib eine vollständige Serveradresse mit https:// oder http:// ein.");
-        var transport = handler ?? new HttpClientHandler
+        var transport = new Gate(handler ?? new HttpClientHandler
         {
             AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All
-        };
+        }, this);
         http = new HttpClient(transport) { BaseAddress = uri, Timeout = TimeSpan.FromSeconds(75) };
         web = new HttpClient(transport, false) { BaseAddress = uri, Timeout = TimeSpan.FromMinutes(5) };
+    }
+
+    // Falsch nur nach Resume, solange der Server noch nicht geantwortet hat.
+    public bool Verified { get; private set; } = true;
+    // Unter derselben Adresse antwortet ein anderer Server: Dort gilt die gespeicherte Anmeldung nicht.
+    public bool ServerChanged { get; private set; }
+    public ServerFeatures Features => new(CanEdit, HasPodcasts, HasLyrics, LibraryOnly, CanSign);
+    public TimeSpan VerifyLimit { get; init; } = TimeSpan.FromSeconds(10);
+    private readonly object checking = new();
+    private Task? check;
+    private DateTime checkEnded;
+
+    // Öffnet eine gespeicherte Anmeldung, ohne auf den Server zu warten. Bis seine Kennung geprüft ist,
+    // geht keine Anfrage mit Geräteschlüssel oder Passwort hinaus.
+    public void Resume(Session saved, ServerFeatures features)
+    {
+        if (saved.Address != http.BaseAddress!.AbsoluteUri)
+            throw new InvalidDataException("Der Server hat sich geändert. Bitte neu anmelden.");
+        Current = saved;
+        Adopt(features);
+        Verified = false;
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", saved.Token);
+    }
+
+    // Viele Anfragen zugleich prüfen gemeinsam, und kurz nach einem Fehlschlag gilt dessen Ergebnis weiter.
+    public Task VerifyAsync(CancellationToken ct, bool now = false)
+    {
+        lock (checking)
+        {
+            if (Verified) return Task.CompletedTask;
+            if (check == null || !ServerChanged && check.IsCompleted && (now || DateTime.UtcNow - checkEnded > TimeSpan.FromSeconds(5)))
+                check = Task.Run(Check);
+            return check.WaitAsync(ct);
+        }
+    }
+
+    private async Task Check()
+    {
+        using var limit = new CancellationTokenSource(VerifyLimit);
+        try
+        {
+            // Über den Client ohne voreingestellte Anmeldung.
+            using var response = await web.GetAsync("api/server/info", limit.Token);
+            response.EnsureSuccessStatusCode();
+            var info = Supported(await response.Content.ReadFromJsonAsync<Info>(Json, limit.Token));
+            if (info.ServerId != Current!.ServerId)
+            {
+                ServerChanged = true;
+                throw new InvalidDataException("Der Server hat sich geändert. Bitte neu anmelden.");
+            }
+            Adopt(FeaturesOf(info));
+            Verified = true;
+        }
+        catch (OperationCanceledException ex) { throw new HttpRequestException("Der Server antwortet nicht.", ex); }
+        // Diese Abfrage trägt keine Anmeldung: Ein 401 darauf, etwa von einem WLAN-Portal, lehnt sie nicht ab.
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        { throw new HttpRequestException("Der Server ist nicht erreichbar.", ex); }
+        finally { checkEnded = DateTime.UtcNow; }
+    }
+
+    private static Info Supported(Info? info) =>
+        info is { Product: "Downtify", ApiVersion: 1 } && !string.IsNullOrWhiteSpace(info.ServerId) ? info
+            : throw new InvalidDataException("Dieser Server unterstützt die Downtify-API v1 nicht.");
+
+    private static ServerFeatures FeaturesOf(Info info) => new(info.Capabilities?.PlaylistEditing == true,
+        info.Capabilities?.Podcasts == true, info.Capabilities?.Lyrics != false, info.LibraryOnly,
+        info.Capabilities?.SignedUrls == true);
+
+    private void Adopt(ServerFeatures features) =>
+        (CanEdit, HasPodcasts, HasLyrics, LibraryOnly, CanSign) = features;
+
+    private sealed class Gate(HttpMessageHandler transport, Downtify owner) : DelegatingHandler(transport)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var open = request.Method == HttpMethod.Get && request.Headers.Authorization == null && !request.Headers.Contains("Cookie")
+                && request.RequestUri!.AbsolutePath.EndsWith("/api/server/info", StringComparison.Ordinal);
+            if (!open) await owner.VerifyAsync(ct).ConfigureAwait(false);
+            return await base.SendAsync(request, ct).ConfigureAwait(false);
+        }
     }
 
     private async Task<T> Send<T>(string path, CancellationToken ct, object? body = null)
@@ -90,14 +173,8 @@ public sealed partial class Downtify : IDisposable
     public async Task<Session> ConnectAsync(string user, string password, string? code,
         Session? saved, CancellationToken ct)
     {
-        var info = await Send<Info>("api/server/info", ct);
-        if (info.Product != "Downtify" || info.ApiVersion != 1 || string.IsNullOrWhiteSpace(info.ServerId))
-            throw new InvalidDataException("Dieser Server unterstützt die Downtify-API v1 nicht.");
-        CanEdit = info.Capabilities?.PlaylistEditing == true;
-        HasPodcasts = info.Capabilities?.Podcasts == true;
-        HasLyrics = info.Capabilities?.Lyrics != false;
-        LibraryOnly = info.LibraryOnly;
-        CanSign = info.Capabilities?.SignedUrls == true;
+        var info = Supported(await Send<Info>("api/server/info", ct));
+        Adopt(FeaturesOf(info));
         string address = http.BaseAddress!.AbsoluteUri;
         if (saved != null)
         {

@@ -142,6 +142,8 @@ public sealed partial class MainWindow
     {
         if (refreshing || (!libraryStale && !listsStale) || DateTime.UtcNow - staleSince < TimeSpan.FromSeconds(2)) return;
         if (server is not { } api || busy || editing) return;
+        // Steht noch der gemerkte Stand da, ist jede neue Verbindung des Live-Kanals ein stiller neuer Versuch.
+        if (behind) { libraryStale = listsStale = false; await CatchUp(say: false); return; }
         refreshing = true;
         var (reload, lists) = (libraryStale, listsStale);
         libraryStale = listsStale = false;

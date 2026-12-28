@@ -199,6 +199,81 @@ using(var live=new Downtify(host,net))
     Check(await live.ResolveVideo(Entry("""{"name":"Lied","duration":200}"""),default)=="abcdefghijk","Videokennung nachschlagen");
 }
 
+// Start mit gemerktem Stand: öffnen ohne Server, prüfen vor der ersten Anfrage mit Anmeldung.
+var features = new ServerFeatures(true, true, true, false, false);
+var saved = session with { Web = null, Role = null };
+var watch = new Mock();
+using (var early = new Downtify(host, watch))
+{
+    early.Resume(saved, features);
+    Check(watch.Path == "" && !early.Verified && early.HasPodcasts && early.Current == saved, "Gespeicherte Anmeldung ohne Server öffnen");
+    Check((await early.LibraryAsync(false, default)).Length == 2 && early.Verified && !early.HasPodcasts && early.CanSign, "Erste Anfrage prüft den Server und übernimmt seine Funktionen");
+    Check(watch.Asked is [("/music/api/server/info", null), ("/music/api/v1/library", "Bearer test-key")], "Geräteschlüssel erst nach der Prüfung");
+}
+var stranger = new Mock();
+using (var moved = new Downtify(host, stranger))
+{
+    moved.Resume(saved with { ServerId = "other" }, features);
+    await Reject<InvalidDataException>(() => moved.LibraryAsync(false, default), "Anderer Server unter der Adresse abgewiesen");
+    await Reject<InvalidDataException>(() => moved.SignInWeb("test", "password", default), "Auch kein Passwort an den anderen Server");
+    await Reject<InvalidDataException>(() => moved.Events("me", _ => { }, default), "Auch kein WebSocket zum anderen Server");
+    await Reject<InvalidDataException>(() => moved.VerifyAsync(default, now: true), "Abweisung bleibt bestehen");
+    Check(moved.ServerChanged && stranger.Asked.All(a => a is ("/music/api/server/info", null)), "Nichts Vertrauliches hinausgegangen");
+}
+var flaky = new Mock { Down = true };
+using (var later = new Downtify(host, flaky))
+{
+    later.Resume(saved, features);
+    await Reject<HttpRequestException>(() => later.LibraryAsync(false, default), "Server aus: Anfrage scheitert");
+    flaky.Down = false;
+    await Reject<HttpRequestException>(() => later.LibraryAsync(false, default), "Kurz danach kein neuer Versuch je Anfrage");
+    Check(flaky.Asked.Count == 1 && !later.Verified && !later.ServerChanged, "Server aus ist keine Abweisung");
+    await later.VerifyAsync(default, now: true);
+    Check(later.Verified && (await later.LibraryAsync(false, default)).Length == 2, "Späterer Versuch gelingt");
+}
+using (var portal = new Downtify(host, new Mock { Portal = true }))
+{
+    portal.Resume(saved, features);
+    var thrown = await portal.VerifyAsync(default).ContinueWith(t => t.Exception?.InnerException as HttpRequestException);
+    Check(thrown is { StatusCode: null } && !portal.ServerChanged, "401 ohne Anmeldung meldet nicht ab");
+}
+using (var silent = new Downtify(host, new Mock { Silent = true }) { VerifyLimit = TimeSpan.FromMilliseconds(100) })
+{
+    silent.Resume(saved, features);
+    await Reject<HttpRequestException>(() => silent.LibraryAsync(false, default), "Stummer Server nach Zeitgrenze");
+}
+using (var gone = new Downtify(host, new Mock { Revoked = true }))
+{
+    gone.Resume(saved, features);
+    var thrown = await gone.LibraryAsync(false, default).ContinueWith(t => t.Exception?.InnerException as HttpRequestException);
+    Check(thrown is { StatusCode: HttpStatusCode.Unauthorized }, "Widerrufene Anmeldung nach der Prüfung erkannt");
+}
+
+var kept = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+try
+{
+    var state = new Snapshot(saved.Address, saved.ServerId, saved.User, features,
+        [tracks[0] with { Added = 3, TrackNumber = 2 }, quality with { ReleaseDate = "2025", File = "a.flac" }],
+        [new("Liste", ["t1", "t2", "t1"], true, true, true, null, false) { DisplayName = "Meine", Visibility = "shared", Favorite = true }],
+        ["t2"], [new(1, "Show", "Wer", 2)], [new("Video", "Wer", 9, "api/music-video/file?file=a", File: "a.flac")]);
+    LibraryCache.Save(kept, state);
+    var again = LibraryCache.Load(kept, saved)!;
+    Check(again.Tracks.SequenceEqual(state.Tracks) && again.Playlists[0].TrackIds.SequenceEqual(state.Playlists[0].TrackIds)
+        && again.Playlists[0] with { TrackIds = [] } == state.Playlists[0] with { TrackIds = [] } && again.Likes is ["t2"]
+        && again.Shows.SequenceEqual(state.Shows) && again.Videos.SequenceEqual(state.Videos) && again.Features == features, "Stand speichern und unverändert laden");
+    var text = File.ReadAllText(kept);
+    Check(!text.Contains(saved.Token) && !text.Contains("Token") && !text.Contains("password", StringComparison.OrdinalIgnoreCase), "Kein Geräteschlüssel im Zwischenspeicher");
+    Check(LibraryCache.Load(kept, saved with { User = "other" }) == null && LibraryCache.Load(kept, saved with { ServerId = "other" }) == null
+        && LibraryCache.Load(kept, saved with { Address = "https://anderswo.invalid/" }) == null, "Stand gilt nur für seinen Server und sein Konto");
+    File.WriteAllText(kept, """{"Tracks":null}""");
+    var empty1 = LibraryCache.Load(kept, saved);
+    File.WriteAllText(kept, "{kaputt");
+    Check(empty1 == null && LibraryCache.Load(kept, saved) == null, "Beschädigten Stand verwerfen");
+    LibraryCache.Clear(kept);
+    Check(!File.Exists(kept) && LibraryCache.Load(kept, saved) == null, "Stand entfernen");
+}
+finally { File.Delete(kept); }
+
 if (args.Contains("--fixture"))
 {
     using var client = new Downtify("http://127.0.0.1:45819");
@@ -268,7 +343,8 @@ if (args.Contains("--fixture"))
 
 sealed class Mock : HttpMessageHandler
 {
-    public bool Revoked, Empty;
+    public bool Revoked, Empty, Down, Portal, Silent;
+    public List<(string Path, string? Bearer)> Asked = [];
     public int Version = 1;
     public string Body = "", Path = "", Query = "", Device = "";
     public string? Cookie, Bearer, Radio;
@@ -284,6 +360,10 @@ sealed class Mock : HttpMessageHandler
         Cookie = req.Headers.TryGetValues("Cookie", out var cookies) ? cookies.Single() : null;
         Bearer = req.Headers.Authorization?.ToString();
         Radio = req.Headers.TryGetValues("X-Downtify-Radio", out var radio) ? radio.Single() : null;
+        Asked.Add((path, Bearer));
+        if (Down) throw new HttpRequestException("aus");
+        if (Portal) return new(HttpStatusCode.Unauthorized);
+        if (Silent) await Task.Delay(Timeout.Infinite, ct);
         if (path == "/music/api/auth/login")
         {
             var signedIn = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"user":{"username":"test","role":"admin"}}""") };

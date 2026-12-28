@@ -86,6 +86,7 @@ public sealed partial class MainWindow
         library = tracks;
         Reindex();
         RefreshView();
+        RememberState();
     }
 
     private async Task SaveAs(Track track)
