@@ -48,7 +48,7 @@ public sealed partial class MainWindow
         playerTab = 0;
         if (page != "Player") Go("Player", remember: true);
         videoMode = true;
-        StartTrack(queue.Current!);
+        PlayChosen(queue.Current!);
     }
 
     private void ShowVideoOf(Track track)
@@ -64,7 +64,7 @@ public sealed partial class MainWindow
     {
         if (queue.Current is not { } track) return;
         videoMode = on;
-        StartTrack(track, media != null ? player.PlaybackSession.Position.TotalSeconds : 0);
+        PlayChosen(track, media != null ? player.PlaybackSession.Position.TotalSeconds : 0);
     }
 
     private void ToggleVideo(object sender, RoutedEventArgs e) => SwitchVideo(clip == null && preparing == null);

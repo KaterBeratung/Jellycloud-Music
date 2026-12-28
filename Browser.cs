@@ -530,7 +530,7 @@ public sealed partial class MainWindow
     private void FeaturePlay(object sender,RoutedEventArgs e)
     {
         if(features.Length==0)return;
-        if(IsSource(SourceKey(features[featureIndex]))) Toggle(sender,e);
+        if(IsSource(SourceKey(features[featureIndex]))) BarToggle(sender,e);
         else PlayShelf(features[featureIndex],false);
     }
     private void FeatureNext(object sender,RoutedEventArgs e) {featureIndex++;ShowFeature();Motion.Enter(Hero,0,340,fromX:36);}

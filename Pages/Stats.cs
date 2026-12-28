@@ -77,7 +77,7 @@ public sealed partial class MainWindow
         var track = library.FirstOrDefault(t => t.Title.Equals(wanted, StringComparison.OrdinalIgnoreCase)
             && (artist.Length == 0 || t.Artist.Contains(artist, StringComparison.OrdinalIgnoreCase) || artist.Contains(t.Artist, StringComparison.OrdinalIgnoreCase)));
         if (track == null) return null;
-        return () => { AddQueue(track, true); if (queue.Current?.Id != track.Id) Skip(1); return Task.CompletedTask; };
+        return () => { PlayNow(track); return Task.CompletedTask; };
     };
 
     private Func<Task>? OpenRankedArtist(JsonElement row) => () => { ShowArtist(row.Str("name"), true); return Task.CompletedTask; };

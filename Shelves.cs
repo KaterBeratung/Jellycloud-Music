@@ -236,7 +236,7 @@ public sealed partial class MainWindow
         if (shuffle) SetShuffle(true);
         queue.Set(tracks, tracks[queue.Shuffle ? Random.Shared.Next(tracks.Length) : 0]);
         SetSource(SourceKey(item), item.Name, () => Enter(item));
-        StartTrack(queue.Current!);
+        PlayChosen(queue.Current!);
     }
 
     private void ShelfMenu(Shelf item, FrameworkElement anchor)

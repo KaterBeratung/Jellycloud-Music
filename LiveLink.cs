@@ -133,7 +133,8 @@ public sealed partial class MainWindow
         var playing = media != null && player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing;
         switch (value.Action)
         {
-            case "play" when !playing && loading == null: Toggle(this, new RoutedEventArgs()); break;
+            // Was andere Geräte befehlen, läuft hier und geht nie über PlayChosen weiter.
+            case "play" when !playing && loading == null && queue.Items.Count > 0: Toggle(this, new RoutedEventArgs()); break;
             case "pause": player.Pause(); UpdatePlayer(); break;
             case "next": Skip(1); break;
             case "previous": Skip(-1); break;

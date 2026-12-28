@@ -154,7 +154,7 @@ public sealed partial class MainWindow
         play.IsEnabled = item.Tracks.Length > 0;
         play.Click += (s, e) =>
         {
-            if (IsSource(SourceKey(item))) Toggle(s, e);
+            if (IsSource(SourceKey(item))) BarToggle(s, e);
             else PlayVisible(s, e);
         };
         var shuffle = BigIcon("\uE8B1", "Zufällig abspielen", () => ShuffleVisible(this, new RoutedEventArgs()));

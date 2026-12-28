@@ -17,7 +17,10 @@ public sealed partial class MainWindow
         : s.Portrait ? "artist:" + s.Name : "album:" + s.Name + "|" + s.Subtitle;
 
     private bool Playing => media != null && player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing;
-    private bool IsSource(string key) => playSource?.Key == key && queue.Current != null;
+    // Die Liste von hier läuft auf dem anderen Gerät.
+    private bool OursThere => mirror is { Active: true } there && queue.Items.Any(t => t.Id == there.Session.Track.Id);
+    private bool Sounding => Playing || OursThere && mirror is { Paused: false };
+    private bool IsSource(string key) => playSource?.Key == key && queue.Current != null && (mirror == null || OursThere);
 
     private void SetSource(string key, string name, Action? open)
     {
@@ -40,7 +43,7 @@ public sealed partial class MainWindow
 
     private void MarkSource()
     {
-        var playing = Playing;
+        var playing = Sounding;
         static void Show(FontIcon icon, TextBlock label, bool pause, string idle)
         {
             icon.Glyph = pause ? "\uF8AE" : "\uF5B0";
@@ -101,7 +104,7 @@ public sealed partial class MainWindow
     // Läuft mit dem Takt der Wiedergabe, zeichnet aber nur bei einem Wechsel neu.
     private void TrackState()
     {
-        var state = queue.Current?.Id + "|" + Playing + "|" + playSource?.Key;
+        var state = queue.Current?.Id + "|" + Sounding + "|" + playSource?.Key;
         if (state == marked) return;
         var changed = !marked.StartsWith(queue.Current?.Id + "|", StringComparison.Ordinal);
         marked = state;

@@ -135,6 +135,23 @@ var arrived = !clock.Expecting(tick.AddSeconds(25));
 clock.Update(Playing("a", false, "t3", 0), tick.AddSeconds(26));
 Check(arrived && clock.Session.Track.Id == "t3", "Danach gilt wieder die Meldung des Geräts");
 
+// Nur ein aktives Gerät bekommt, was man hier wählt: eines, das spielt oder beim Zeigen schon gespielt hat.
+var asleep = new RemoteClock(Playing("a", true), tick);
+var passive = !asleep.Active;
+asleep.Update(Playing("a", true, "t2"), tick.AddSeconds(5));
+passive &= !asleep.Active;
+asleep.Update(Playing("a", false, "t2"), tick.AddSeconds(10));
+asleep.Update(Playing("a", true, "t2"), tick.AddSeconds(20));
+Check(passive && asleep.Active && asleep.Paused, "Schon pausiert gezeigt bleibt inaktiv, während des Spiegelns pausiert bleibt aktiv");
+var woken = new RemoteClock(Playing("a", true), tick);
+var chosen = new RemoteClock(Playing("a", true), tick);
+chosen.Expect(Playing("a", false, "t9"), tick, TimeSpan.FromSeconds(15));
+Check(woken.Toggle(tick) == "play" && woken.Active && chosen.Active && chosen.Expecting(tick.AddSeconds(14)), "Von hier gestartet oder dorthin gewechselt ist aktiv");
+Check(Device.Mirrored([Playing("a", true)], null, false, idle: true)?.Id == "a" && Device.Mirrored([Playing("a", true), Playing("b", false)], null, false, idle: true)?.Id == "b"
+    && Device.Mirrored([], null, false, idle: true) == null, "Ohne eigenen Titel auch ein pausiertes Gerät zeigen");
+Check(new RemoteSong("stream-Lied|Wer", "Lied").SameSong(new("t7", "lied")) && new RemoteSong("t1", "A").SameSong(new("t1", "B"))
+    && !new RemoteSong("t1", "A").SameSong(new("t2", "B")), "Gleicher Titel auch unter anderer Kennung");
+
 using (var relay = new MediaRelay((_, _) => Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent([4, 5, 6]) { Headers = { ContentType = new("audio/mpeg") } } })))
 using (var listener = new HttpClient())
 {

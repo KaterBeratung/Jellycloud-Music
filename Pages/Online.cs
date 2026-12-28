@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         var tracks = rows.Select(StreamTrack).ToArray();
         queue.Set(tracks, tracks[start < 0 ? Random.Shared.Next(tracks.Length) : Math.Min(start, tracks.Length - 1)]);
         SetSource("online:" + source, source, reopen);
-        StartTrack(queue.Current!);
+        PlayChosen(queue.Current!);
     }
 
     private async Task Download(CatalogEntry[] rows, string what, string? playlist = null, string? cover = null,

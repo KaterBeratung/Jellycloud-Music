@@ -70,12 +70,19 @@ public sealed partial class MainWindow
         player.CommandManager.NextReceived += (_, args) =>
         {
             args.Handled = true;
-            ui.TryEnqueue(() => { if (!closed) Skip(1); });
+            ui.TryEnqueue(() => { if (!closed) BarSkip(1); });
         };
         player.CommandManager.PreviousReceived += (_, args) =>
         {
             args.Handled = true;
-            ui.TryEnqueue(() => { if (!closed) Skip(-1); });
+            ui.TryEnqueue(() => { if (!closed) BarSkip(-1); });
+        };
+        // Die Medientasten meinen, was die Leiste zeigt, auch wenn hier noch ein pausierter Titel geladen ist.
+        player.CommandManager.PlayReceived += (_, args) =>
+        {
+            if (mirror is not { Active: true }) return;
+            args.Handled = true;
+            ui.TryEnqueue(() => { if (!closed) BarToggle(this, new RoutedEventArgs()); });
         };
         timer.Tick += (_, _) => UpdatePlayer();
         UpdatePlayer();
@@ -126,7 +133,7 @@ public sealed partial class MainWindow
         var station = new Track("radio:live", title, artist, "Radio", 0);
         queue.Set([station], station);
         playSource = null;
-        StartTrack(station);
+        PlayChosen(station);
     }
 
     private void ResetPlayer()
@@ -159,7 +166,7 @@ public sealed partial class MainWindow
     private void SelectSong(object sender, ItemClickEventArgs e) => PlayFrom((Track)e.ClickedItem);
     private void PlayVisible(object sender, RoutedEventArgs e)
     {
-        if (IsSource(page=="Detail" && detail!=null ? SourceKey(detail) : "page:"+page)) { Toggle(sender,e); return; }
+        if (IsSource(page=="Detail" && detail!=null ? SourceKey(detail) : "page:"+page)) { BarToggle(sender,e); return; }
         if (visible.Length == 0) return;
         var tracks = Playable(visible);
         PlayFrom(tracks.Length == 0 ? visible[0] : tracks[queue.Shuffle ? Random.Shared.Next(tracks.Length) : 0]);
@@ -170,7 +177,7 @@ public sealed partial class MainWindow
         if(track.Podcast is {Filename:null}) {DownloadEpisode(track,true);return;}
         queue.Set(Playable(visible), track);
         SourceFromPage();
-        StartTrack(queue.Current ?? track);
+        PlayChosen(queue.Current ?? track);
     }
 
     private void ShuffleVisible(object sender, RoutedEventArgs e)
@@ -180,7 +187,7 @@ public sealed partial class MainWindow
         SetShuffle(true);
         queue.Set(tracks, tracks[Random.Shared.Next(tracks.Length)]);
         SourceFromPage();
-        StartTrack(queue.Current!);
+        PlayChosen(queue.Current!);
     }
 
     private void ShowCurrent(Track track)
@@ -204,9 +211,13 @@ public sealed partial class MainWindow
     private void Next(object sender, RoutedEventArgs e) => BarSkip(1);
     private void Previous(object sender, RoutedEventArgs e) => BarSkip(-1);
 
+    // Das Video, als das der Titel gerade spielen würde; null: nur Ton.
+    private MusicVideo? ClipFor(Track track) => videoMode && page == "Player" ? VideoOf(track) : track.Video;
+
     // at: Stelle, an der der Titel weiterläuft, etwa nach der Übernahme von einem anderen Gerät.
     private async void StartTrack(Track track, double at = 0)
     {
+        turn++;
         seekAfterOpen = at;
         // Auch wenn die Warteschlange älter ist als der Download: erst in der Mediathek nachsehen.
         if (track.Stream is { } wanted && Known(wanted) is { } here) track = queue.Replace(track, here);
@@ -244,7 +255,7 @@ public sealed partial class MainWindow
                 radio = station.OpenRadio();
                 media = MediaSource.CreateFromUri(radio.Address);
             }
-            else if ((videoMode && page == "Player" ? VideoOf(track) : track.Video) is { } show && server is { } host)
+            else if (ClipFor(track) is { } show && server is { } host)
             {
                 // Ohne Tongerät kann der Video-Player von Windows die App einfrieren, statt einen Fehler zu melden.
                 if (!HasSpeaker) { Message(Notice, NoSpeaker); ShowVideo(); return; }

@@ -160,7 +160,7 @@ public sealed partial class MainWindow
         {
             var file = row.Str("file");
             var local = library.FirstOrDefault(t => t.File == file);
-            void Play() { AddQueue(local!, true); if (queue.Current?.Id != local!.Id) Skip(1); }
+            void Play() => PlayNow(local!);
             var cover = kit.Cover(local, row.Str("title"), 44);
             kit.LinkedRow(card, row.Str("title", file), Under(Names(row.Str("artist")), row.Obj("watch").When("added_at"), library: true), local == null ? cover : Playable(cover, Play),
                 local == null ? null : () => { Play(); return Task.CompletedTask; });

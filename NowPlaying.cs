@@ -27,20 +27,27 @@ public sealed partial class MainWindow
     private void AddQueue(Track t,bool next)
     {
         queue.Insert(t,next);
-        if(queue.Current==null)StartTrack(queue.Pick(0));
+        if(queue.Current==null && mirror is not { Active: true })StartTrack(queue.Pick(0));
         else Message(Notice,(next?"Als Nächstes · ":"Zur Warteschlange hinzugefügt · ")+t.Title);
     }
     private void AddQueue(Track[] tracks,bool next)
     {
         if(tracks.Length==0)return;
         foreach(var t in next ? tracks.Reverse() : tracks) queue.Insert(t,next);
-        if(queue.Current==null)StartTrack(queue.Pick(0));
+        if(queue.Current==null && mirror is not { Active: true })StartTrack(queue.Pick(0));
         else
         {
             UpdatePlayer();
             Message(Notice,(next?"Als Nächstes · ":"Zur Warteschlange hinzugefügt · ")+(tracks.Length==1?tracks[0].Title:tracks.Length+" Titel"));
         }
         if(page=="Player")DisplayPlayer();
+    }
+    // Sofort spielen, ohne die Warteschlange zu ersetzen.
+    private void PlayNow(Track track)
+    {
+        queue.Insert(track,true);
+        if(queue.Current==null)PlayChosen(queue.Pick(0));
+        else if(queue.Current.Id!=track.Id && queue.Move(1,true) is { } next)PlayChosen(next);
     }
     private void QueueContext(UIElement sender,Microsoft.UI.Xaml.Input.ContextRequestedEventArgs e)
     {
@@ -67,7 +74,7 @@ public sealed partial class MainWindow
     private void PickQueue(object sender,ItemClickEventArgs e)
     {
         var i=queue.Items.ToList().FindIndex(t=>ReferenceEquals(t,e.ClickedItem));
-        if(i>=0)StartTrack(queue.Pick(i));
+        if(i>=0)PlayChosen(queue.Pick(i));
     }
 
     // Beim Überfahren des kleinen Covers: Pfeile zum Vergrößern, in der großen Ansicht zum Verkleinern.

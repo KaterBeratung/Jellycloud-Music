@@ -68,7 +68,7 @@ public sealed partial class MainWindow
         play.IsEnabled = item.Tracks.Length > 0;
         play.Click += (s, e) =>
         {
-            if (IsSource(SourceKey(item))) Toggle(s, e);
+            if (IsSource(SourceKey(item))) BarToggle(s, e);
             else PlayVisible(s, e);
         };
         var shuffle = BigIcon("\uE8B1", "Zufällig abspielen", () => ShuffleVisible(this, new RoutedEventArgs()));
@@ -100,7 +100,7 @@ public sealed partial class MainWindow
         panel.Children.Add(ListTools());
         Pin(item.Name, line, item.Tracks.Length == 0 ? null : () =>
         {
-            if (IsSource(SourceKey(item))) Toggle(this, new RoutedEventArgs());
+            if (IsSource(SourceKey(item))) BarToggle(this, new RoutedEventArgs());
             else PlayVisible(this, new RoutedEventArgs());
         });
         return panel;

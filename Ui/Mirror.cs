@@ -94,7 +94,7 @@ public sealed partial class MainWindow
             ShowMirror();
             return;
         }
-        if (Device.Mirrored(others, mirror?.Session.Id, pausedThere) is not { } session) { LeaveMirror(); return; }
+        if (Device.Mirrored(others, mirror?.Session.Id, pausedThere, queue.Current == null) is not { } session) { LeaveMirror(); return; }
         if (mirror?.Session.Id != session.Id)
         {
             var fresh = mirror == null;
@@ -134,6 +134,7 @@ public sealed partial class MainWindow
         ShowSpeaker();
         if (queue.Current is { } track) ShowCurrent(track);
         else ShowNothing();
+        marked = "";
         MarkSource();
         UpdateHeart();
         UpdatePlayer();
@@ -155,6 +156,14 @@ public sealed partial class MainWindow
                 ?? (song.Cover == null ? null : new Track(song.Id, song.Title, song.Artist, song.Album, 0) { CoverUrl = song.Cover }));
             Motion.Enter(NowText, 10);
             UpdateHeart();
+            // Die eigene Liste läuft mit, damit Markierung und Warteschlange zum Gehörten passen.
+            if (media == null && loading == null && queue.Current?.Id != song.Id
+                && queue.Items.ToList().FindIndex(t => t.Id == song.Id) is var row and >= 0)
+            {
+                queue.Pick(row);
+                MarkRows();
+                if (page == "Player") DisplayPlayer();
+            }
         }
         var now = DateTime.UtcNow;
         var position = clock.Position(now);
@@ -179,12 +188,13 @@ public sealed partial class MainWindow
         RemoteVolume.IsEnabled = MuteButton.IsEnabled = clock.Volume != null;
         ShowSpeakerLevel(clock.Volume ?? 1);
         NowQuality.Visibility = NowSource.Visibility = Visibility.Collapsed;
-        var where = "Wiedergabe über " + session.Name;
+        var where = (clock.Active ? "Wiedergabe über " : "Pausiert auf ") + session.Name;
         if (MirrorName.Text != where)
         {
             MirrorName.Text = where;
             Label(MirrorStrip, where + " · Geräte öffnen");
         }
+        TrackState();
     }
 
     private static string TitleOf(RemoteSong song) => song.Title.Length > 0 ? song.Title : "Unbekannter Titel";
@@ -194,6 +204,7 @@ public sealed partial class MainWindow
     private void BarToggle(object sender, RoutedEventArgs e)
     {
         if (mirror is not { } clock) { Toggle(sender, e); return; }
+        turn++;
         var action = clock.Toggle(DateTime.UtcNow);
         pausedThere = action == "pause";
         ShowMirror();
@@ -204,6 +215,7 @@ public sealed partial class MainWindow
     private void BarSkip(int step)
     {
         if (mirror == null) { Skip(step); return; }
+        turn++;
         Run(() => SendRemote((api, id) => api.Command(id, step > 0 ? "next" : "previous", lifetime.Token)));
     }
 
@@ -234,6 +246,72 @@ public sealed partial class MainWindow
             if (mirror == clock) LeaveMirror();
         }
         othersStale = true;
+    }
+
+    // ---------- Selbst Gewähltes ----------
+
+    // So lange darf ein pausiertes Gerät brauchen, bis es den geschickten Titel als spielend meldet.
+    private static readonly TimeSpan Answer = TimeSpan.FromSeconds(15);
+    // Zählt jedes Abspielen und jede Bedienung; wer noch auf das andere Gerät wartet, lässt es dann gut sein.
+    private int turn;
+
+    // Was man hier wählt, spielt auf dem anderen Gerät, solange die Musik dort ist. Die Warteschlange ist dafür
+    // schon gesetzt. Befehle anderer Geräte gehen nie hierüber, sonst reichte dieser PC sie weiter.
+    private void PlayChosen(Track track, double at = 0)
+    {
+        if (mirror is not { Active: true } clock || server is not { } api) { StartTrack(track, at); return; }
+        if (track.Stream is { } wanted && Known(wanted) is { } owned) track = queue.Replace(track, owned);
+        var (items, current) = SharedQueue();
+        if (current >= 0 && ClipFor(track) == null)
+        {
+            SendThere(api, clock, track, items.Select(RemoteSong.Of).ToArray(), current, at);
+            return;
+        }
+        // Radio, Podcasts und Videos lassen sich nicht übergeben: hier spielen und dort anhalten, damit nie zwei spielen.
+        StartTrack(track, at);
+        _ = Silence(api, clock.Session.Id);
+    }
+
+    private async void SendThere(Downtify api, RemoteClock clock, Track track, RemoteSong[] songs, int at, double position)
+    {
+        var target = clock.Session;
+        var paused = clock.Paused;
+        StopSource();
+        seekAfterOpen = position;
+        Adopt(target, songs, at, position, paused ? Answer : null);
+        var mine = turn;
+        ShowVideo();
+        MarkRows();
+        if (page == "Player") DisplayPlayer();
+        Message(Notice, "Spielt auf " + target.Name);
+        try
+        {
+            await api.Load(target.Id, songs, at, position, lifetime.Token);
+            if (!paused) return;
+            // Ein pausiertes iPhone im Hintergrund empfängt nichts: Meldet es den Titel nicht bald, spielt er hier.
+            for (var end = DateTime.UtcNow + Answer; DateTime.UtcNow < end;)
+            {
+                await Task.Delay(500, lifetime.Token);
+                if (mine != turn || api != server) return;
+                if (others.Any(s => s.Id == target.Id && !s.Paused && s.Track.SameSong(songs[at]))) return;
+                othersStale = true;
+            }
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { return; }
+        catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.Unauthorized) { HandleError(ex); return; }
+        catch (Exception) { /* Dann spielt er hier. */ }
+        if (mine != turn || api != server || closed) return;
+        _ = Silence(api, target.Id);
+        others = others.Where(s => s.Id != target.Id).ToArray();
+        StartTrack(track, position);
+        Message(Notice, $"„{target.Name}“ antwortet nicht, der Titel spielt hier.");
+    }
+
+    // Hält das andere Gerät an, ohne dass ein Fehlschlag stört: Ist es weg, spielt es auch nicht.
+    private async Task Silence(Downtify api, string id)
+    {
+        try { await api.Command(id, "pause", lifetime.Token); }
+        catch (Exception) { }
     }
 
     // ---------- Wechseln zwischen den Geräten ----------
@@ -274,12 +352,13 @@ public sealed partial class MainWindow
     }
 
     // Nach dem Senden zeigt die Leiste sofort das Ziel, nicht erst nach dessen Meldung.
-    private void Adopt(PlayerSession target, RemoteSong[] songs, int at, double position)
+    private void Adopt(PlayerSession target, RemoteSong[] songs, int at, double position, TimeSpan? wait = null)
     {
+        turn++;
         var now = DateTime.UtcNow;
         var fresh = mirror == null;
         mirror = new(target, now);
-        mirror.Expect(target with { Track = songs[at], Position = position, Paused = false, Queue = songs, Index = at }, now);
+        mirror.Expect(target with { Track = songs[at], Position = position, Paused = false, Queue = songs, Index = at }, now, wait);
         pausedThere = false;
         othersStale = true;
         if (fresh) EnterMirror();

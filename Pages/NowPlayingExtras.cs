@@ -94,7 +94,7 @@ public sealed partial class MainWindow
         {
             queue.Set(tracks, track);
             SetSource("similar", "Empfehlungen", null);
-            StartTrack(queue.Current!);
+            PlayChosen(queue.Current!);
         }
         grid.Children.Add(Playable(new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(10), Child = Picture(track, track.Key) }, Play));
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
@@ -135,7 +135,9 @@ public sealed partial class MainWindow
         var first = running ? queue.Current! : track;
         queue.Set([first, .. tracks], first, keepOrder: true);
         SetSource("radio:" + track.Id, "Titel-Radio · " + track.Title, null);
-        if (!running || media == null) StartTrack(first);
+        // Läuft er auf dem anderen Gerät, bekommt es die neue Liste an derselben Stelle.
+        var at = mirror is { Active: true } there && there.Session.Track.Id == first.Id ? there.Position(DateTime.UtcNow) : 0;
+        if (mirror is { Active: true } || !running || media == null) PlayChosen(first, at);
         else if (page == "Player") DisplayPlayer();
     }
 
@@ -163,7 +165,7 @@ public sealed partial class MainWindow
         Random.Shared.Shuffle(tracks);
         queue.Set(tracks, tracks[0], keepOrder: true);
         SetSource("artistradio:" + artist, "Künstler-Radio · " + artist, null);
-        StartTrack(queue.Current!);
+        PlayChosen(queue.Current!);
     }
 
     private void ShowCreditsPane(Track track)

@@ -147,7 +147,7 @@ public sealed partial class MainWindow
                     var track = Music.EpisodeTrack(record, episode);
                     queue.Set([track], track, keepOrder: true);
                     SetSource("show:" + id, name, () => Open(PodcastView(id)));
-                    StartTrack(track);
+                    PlayChosen(track);
                     return Task.CompletedTask;
                 }) : kit.Icon("\uE896", "Laden", async () =>
                 {

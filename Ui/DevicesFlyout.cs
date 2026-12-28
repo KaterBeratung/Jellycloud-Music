@@ -179,9 +179,10 @@ public sealed partial class MainWindow
                 paused = !window.LocalPlays;
             }
             whereIcon.Glyph = source != null ? DeviceGlyph(KindOf(source)) : DeviceGlyph(DeviceKind.Computer);
-            where.Text = source != null ? "Wiedergabe über " + source.Name : "Dieser PC";
+            var active = source == null || (window.mirror is { } shown && shown.Session.Id == source.Id ? shown.Active : !source.Paused);
+            where.Text = source == null ? "Dieser PC" : (active ? "Wiedergabe über " : "Pausiert auf ") + source.Name;
             song.Text = title.Length == 0 ? "Gerade läuft nichts"
-                : string.Join("  ·  ", new[] { title, artist, paused ? "Pausiert" : "" }.Where(x => x.Length > 0));
+                : string.Join("  ·  ", new[] { title, artist, paused && active ? "Pausiert" : "" }.Where(x => x.Length > 0));
 
             // Was sich übergeben lässt, hängt davon ab, was wo läuft.
             string? blocked = null;

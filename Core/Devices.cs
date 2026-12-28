@@ -30,6 +30,9 @@ public sealed record RemoteSong(string Id, string Title, string Artist = "", str
         return song;
     }
 
+    // Derselbe Titel, auch wenn das andere Gerät ihn unter eigener Kennung führt, etwa aus der Mediathek.
+    public bool SameSong(RemoteSong other) => Id == other.Id || Title.Equals(other.Title, StringComparison.OrdinalIgnoreCase);
+
     // Ein gestreamter Titel als Katalogtreffer; null, wenn es keiner ist. Ohne Video-ID sucht die Wiedergabe ihn im Katalog.
     public CatalogEntry? Entry()
     {
@@ -71,16 +74,19 @@ public sealed class RemoteClock
     public PlayerSession Session { get; private set; }
     public bool Paused { get; private set; }
     public double? Volume { get; private set; }
+    // Aktiv ist ein Gerät, das spielt oder beim Zeigen schon gespielt hat; nur dorthin geht, was man hier wählt.
+    public bool Active { get; private set; }
 
     // Gerade dorthin gewechselt: next gilt sofort, der alte Stand des Geräts zählt nicht mehr.
-    public void Expect(PlayerSession next, DateTime now)
+    public void Expect(PlayerSession next, DateTime now, TimeSpan? wait = null)
     {
         Session = next;
         Paused = false;
+        Active = true;
         (at, seen) = (next.Position, now);
         holdState = holdPosition = now + Hold;
         // Gestreamtes muss das Gerät erst holen, bis dahin meldet es noch den alten Titel.
-        expected = now + TimeSpan.FromSeconds(10);
+        expected = now + (wait ?? TimeSpan.FromSeconds(10));
     }
 
     // Das Gerät hat den erwarteten Titel noch nicht gemeldet.
@@ -94,6 +100,7 @@ public sealed class RemoteClock
         var changed = Session.Track.Id != next.Track.Id;
         Session = next;
         if (now >= holdState) Paused = next.Paused;
+        Active |= !Paused;
         if (changed || now >= holdPosition) (at, seen) = (next.Position, now);
         if (next.Volume == null || now >= holdVolume) Volume = next.Volume;
     }
@@ -109,6 +116,7 @@ public sealed class RemoteClock
     {
         (at, seen) = (Position(now), now);
         Paused = !Paused;
+        Active = true;
         holdState = now + Hold;
         return Paused ? "pause" : "play";
     }
@@ -157,11 +165,12 @@ public static class Device
 
     // Welches andere Gerät die Player-Leiste zeigt, während hier nichts läuft: eines, das spielt. Das bisherige
     // bleibt, auch pausiert, solange es sich meldet und kein anderes spielt, oder wenn es von hier angehalten wurde.
-    public static PlayerSession? Mirrored(IReadOnlyList<PlayerSession> others, string? current, bool pausedHere)
+    // Ist hier gar nichts geladen (idle), zeigt sie auch ein schon pausiertes.
+    public static PlayerSession? Mirrored(IReadOnlyList<PlayerSession> others, string? current, bool pausedHere, bool idle = false)
     {
         var kept = others.FirstOrDefault(s => s.Id == current);
         if (kept != null && (!kept.Paused || pausedHere)) return kept;
-        return others.FirstOrDefault(s => !s.Paused) ?? kept;
+        return others.FirstOrDefault(s => !s.Paused) ?? kept ?? (idle ? others.FirstOrDefault() : null);
     }
 
     // Die Warteschlange eines anderen Geräts samt Stelle darin. Der Server behält die zuletzt gemeldete; sie zählt
