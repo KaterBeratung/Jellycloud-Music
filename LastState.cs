@@ -72,7 +72,7 @@ public sealed partial class MainWindow
                 ShowCapabilities();
                 Reindex();
                 RefreshView();
-                if (missed && queue.Current is { } current) ShowCover(Artwork, current);
+                if (missed && mirror == null && queue.Current is { } current) ShowCover(Artwork, current);
             }
             if (api.SignedIn)
             {

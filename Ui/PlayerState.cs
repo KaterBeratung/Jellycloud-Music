@@ -60,7 +60,7 @@ public sealed partial class MainWindow
             Round(icon, headPlay, here && page == "Detail");
         // In der mitlaufenden Kopfzeile zeigt der Knopf bei Alben und Playlists denselben Zustand.
         Round(PinnedPlayIcon, PinnedPlay, here && page == "Detail");
-        NowSource.Visibility = V(playSource != null && queue.Current != null);
+        NowSource.Visibility = V(mirror == null && playSource != null && queue.Current != null);
         NowSource.Content = playSource is { } source ? "♪ " + source.Name : "";
         HighlightSidebar();
     }
@@ -82,17 +82,18 @@ public sealed partial class MainWindow
         if (settings.Shuffle != on) { settings.Shuffle = on; SaveSettings(); }
     }
 
-    private void ShowSpeaker()
+    private void ShowSpeaker() => ShowSpeakerLevel(player.IsMuted ? 0 : player.Volume);
+
+    private void ShowSpeakerLevel(double level)
     {
-        var level = player.IsMuted ? 0 : player.Volume;
         Speaker.Glyph = level <= 0 ? "\uE74F" : level < .34 ? "\uE993" : level < .67 ? "\uE994" : "\uE995";
     }
 
     private void UpdateHeart()
     {
-        heartId = queue.Current?.Id;
+        heartId = Shown?.Id;
         CurrentHeart.IsEnabled = false;
-        if (queue.Current is not { } track) CurrentHeart.IsActive = false;
+        if (Shown is not { } track) CurrentHeart.IsActive = false;
         else Heart(CurrentHeart, track);
         ShowTaskbar();
     }
@@ -110,6 +111,6 @@ public sealed partial class MainWindow
 
     private void CurrentMenu(object sender, RoutedEventArgs e)
     {
-        if (queue.Current is { } track) ShowSongMenu(track, (FrameworkElement)sender);
+        if (Shown is { } track) ShowSongMenu(track, (FrameworkElement)sender);
     }
 }

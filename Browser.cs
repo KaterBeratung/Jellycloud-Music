@@ -244,10 +244,10 @@ public sealed partial class MainWindow
         else if (e.Key==VirtualKey.Left && Held(VirtualKey.Menu)) Back(sender,e);
         else if (e.Key==VirtualKey.F && control) OpenSearch(sender,e);
         else if ((int)e.Key==188 && control) OpenSettings(sender,e); // Strg+Komma
-        else if (e.Key==VirtualKey.Right && control && !typing) Skip(1);
-        else if (e.Key==VirtualKey.Left && control && !typing) Skip(-1);
+        else if (e.Key==VirtualKey.Right && control && !typing) BarSkip(1);
+        else if (e.Key==VirtualKey.Left && control && !typing) BarSkip(-1);
         else if (e.Key==VirtualKey.Space && !typing && focused is not (Microsoft.UI.Xaml.Controls.Primitives.ButtonBase
-            or ToggleSwitch or MenuFlyoutItem)) Toggle(sender,e);
+            or ToggleSwitch or MenuFlyoutItem)) BarToggle(sender,e);
         else return;
         e.Handled=true;
     }

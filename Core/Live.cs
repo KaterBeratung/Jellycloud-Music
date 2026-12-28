@@ -47,7 +47,7 @@ public sealed class ActivityPace
 
 // Nachricht vom Server: Änderungen an der Mediathek oder ein Befehl zur Fernsteuerung.
 public sealed record ServerEvent(string Type, string? Player = null, string? Action = null,
-    double? Position = null, double? Level = null, string[]? Queue = null, int Index = 0)
+    double? Position = null, double? Level = null, RemoteSong[]? Queue = null, int Index = 0)
 {
     public static ServerEvent? Parse(ReadOnlyMemory<byte> data)
     {
@@ -63,15 +63,19 @@ public sealed record ServerEvent(string Type, string? Player = null, string? Act
             // Fortschritt von Serveraufträgen kommt ohne "type".
             var type = Text(root, "type");
             if (type == null) return Text(root, "status") is { } status ? new("download", Action: status) : null;
-            string[]? ids = null;
+            RemoteSong[]? songs = null;
             var index = 0;
             if (root.TryGetProperty("queue", out var queue) && queue.ValueKind == JsonValueKind.Object)
             {
                 if (queue.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
-                    ids = items.EnumerateArray().Select(i => i.ValueKind == JsonValueKind.Object ? Text(i, "track_id") ?? "" : "").ToArray();
+                    songs = items.EnumerateArray().Select(RemoteSong.From).ToArray();
                 index = (int)(Number(queue, "index") ?? 0);
             }
-            return new(type, Text(root, "player"), Text(root, "action"), Number(root, "position"), Number(root, "level"), ids, index);
+            // Der Stand eines Players nennt ihn als session.id, sein Ende als id.
+            var player = type != "playback_state" ? Text(root, "player")
+                : root.TryGetProperty("session", out var session) && session.ValueKind == JsonValueKind.Object ? Text(session, "id")
+                : Text(root, "id");
+            return new(type, player, Text(root, "action"), Number(root, "position"), Number(root, "level"), songs, index);
         }
         catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException) { return null; }
     }
@@ -84,18 +88,17 @@ public sealed partial class Downtify
 {
     public Task ReportPlayback(string player, NowState now, CancellationToken ct, bool withQueue = true)
     {
-        static object Song(Track t) => new { trackId = t.Id, title = t.Title, artist = t.Artist, album = t.Album, duration = Math.Round(t.Duration) };
         var body = new Dictionary<string, object>
         {
             ["player"] = player,
             ["state"] = now.State,
-            ["track"] = now.Track is { } playing && now.State != "stopped" ? Song(playing) : new { },
+            ["track"] = now.Track is { } playing && now.State != "stopped" ? RemoteSong.Of(playing).Item() : new { },
             ["position"] = Math.Round(now.Position),
             ["volume"] = Math.Round(Math.Clamp(now.Volume, 0, 1), 2),
             ["device_name"] = DeviceName
         };
         // Eine leere Liste räumt die alte weg, etwa beim Radio.
-        if (withQueue && now.State != "stopped") body["queue"] = new { items = now.Queue.Select(Song).ToArray(), index = now.Index };
+        if (withQueue && now.State != "stopped") body["queue"] = new { items = now.Queue.Select(t => RemoteSong.Of(t).Item()).ToArray(), index = now.Index };
         return Write("api/activity/playback", body, ct);
     }
 
@@ -120,6 +123,8 @@ public sealed partial class Downtify
 
     [GeneratedRegex("^[A-Za-z0-9_-]{11}$")]
     private static partial Regex VideoIdPattern();
+
+    public static bool IsVideoId(string value) => VideoIdPattern().IsMatch(value);
 
     public static string? VideoIdOf(CatalogEntry entry)
     {

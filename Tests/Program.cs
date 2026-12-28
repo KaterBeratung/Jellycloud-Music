@@ -50,7 +50,7 @@ Check(trashed.Length == 250 && trashed[^1].Str("id") == "x249" && trashInfo.Int(
 await api.RestoreTrash(trashed.Select(i => i.Str("id")).ToArray(), default);
 Check(handler.Restored.SequenceEqual([200, 50]), "Alle wiederherstellen in Paketen zu 200");
 var players = await api.Players("me", default);
-Check(players is [{ Id: "dev2:other", Name: "Max iPhone", TrackId: "t2", Paused: true, Position: 12.5, Volume: 0.4, Queue: ["t1", "t2"] }]
+Check(players is [{ Id: "dev2:other", Name: "Max iPhone", Track: { Id: "t2", Title: "B" }, Paused: true, Position: 12.5, Volume: 0.4, Queue: [{ Id: "t1" }, { Id: "t2" }], Index: 1 }]
     && handler.Cookie == null && handler.Bearer == "Bearer test-key", "Andere Geräte mit dem Geräteschlüssel lesen, ohne die eigene Wiedergabe");
 
 var signedIn = JsonDocument.Parse(handler.Device).RootElement;
@@ -60,7 +60,7 @@ await api.Command("dev2:other", "seek", default, position: 30.4);
 Check(Command() is var seeked && seeked.Str("action") == "seek" && seeked.Num("position") == 30 && !seeked.Has("level") && handler.Cookie == null && handler.Path.EndsWith("/api/playback/command"), "Spulen auf einem anderen Gerät, ohne Passwort");
 await api.Command("dev2:other", "volume", default, level: 1.7);
 Check(Command().Num("level") == 1 && !Command().Has("position"), "Lautstärke zwischen 0 und 1");
-await api.Load("dev2:other", ["t1", "t2"], 1, 42.6, default);
+await api.Load("dev2:other", [new("t1", "A"), new("", "Unbekannt"), new("t2", "B")], 2, 42.6, default);
 Check(Command() is var loaded && loaded.Str("action") == "load" && loaded.Num("position") == 43 && loaded.Obj("queue").Int("index") == 1
     && loaded.Obj("queue").Items("items").Select(i => i.Str("track_id")).SequenceEqual(["t1", "t2"]), "Eigenen Titel samt Warteschlange dort abspielen");
 await api.Transfer("dev2:other", default);
@@ -90,6 +90,50 @@ Check(Device.KindOf("d1:a", "Windows · KI-WIN") == DeviceKind.Computer && Devic
 var long_ = Enumerable.Range(0, 900).ToArray();
 var (window, at) = Device.QueueWindow(long_, 700);
 Check(window.Length == 500 && window[at] == 700 && Device.QueueWindow(long_, 3) is ({ Length: 500 }, 3) && Device.QueueWindow(long_, 899) is (var tail, var end) && tail[end] == 899, "Lange Warteschlange rund um den laufenden Titel kürzen");
+
+// Gestreamte Titel wandern mit allem, was zum Abspielen nötig ist, zwischen den Geräten.
+var mixSong = new Track("stream-abcdefghijk", "Lied", "Wer, Gast", "Platte", 200.4) { CoverUrl = "https://bild.invalid/c.jpg" };
+var item = RemoteSong.Of(mixSong).Item();
+Check(item["track_id"] is "stream-abcdefghijk" && item["title"] is "Lied" && item["artist"] is "Wer, Gast" && item["album"] is "Platte" && item["duration"] is 200.0
+    && item["cover"] is "https://bild.invalid/c.jpg" && !RemoteSong.Of(mixSong with { CoverUrl = "file:///c:/x.jpg" }).Item().ContainsKey("cover"), "Gestreamten Titel samt Cover-Adresse melden");
+var got = RemoteSong.From(JsonDocument.Parse("""{"track_id":"stream-abcdefghijk","title":"Lied","artist":"Wer, Gast","album":"Platte","duration":200,"cover":"https://bild.invalid/c.jpg"}""").RootElement);
+Check(got.Entry()?.ToTrack() is { Id: "stream-abcdefghijk", Title: "Lied", Artist: "Wer, Gast", Album: "Platte", Duration: 200, CoverUrl: "https://bild.invalid/c.jpg", InLibrary: false } video
+    && Downtify.VideoIdOf(video.Stream!) == "abcdefghijk", "Gestreamten Titel mit Videokennung empfangen");
+var named = new RemoteSong("stream-Lied|Wer, Gast", "Lied", "Wer, Gast").Entry();
+Check(named != null && Downtify.VideoIdOf(named) == null && named.ToTrack().Id == "stream-Lied|Wer, Gast"
+    && new RemoteSong("t1", "A").Entry() == null && new RemoteSong("stream-x", "").Entry() == null
+    && RemoteSong.From(JsonDocument.Parse("""{"cover":"http://unsicher.invalid/c.jpg"}""").RootElement).Cover == null, "Ohne Videokennung über den Katalog suchen, fremde Kennungen nicht");
+
+RemoteSong[] reported = [new("t1", "A"), new("weg", "B"), new("stream-abcdefghijk", "C")];
+string? Known(RemoteSong s) => s.Id == "weg" ? null : s.Id;
+Check(Device.Received(reported, 2, Known) is (["t1", "stream-abcdefghijk"], "stream-abcdefghijk", true)
+    && Device.Received(reported, 1, Known) is (_, "stream-abcdefghijk", false)
+    && Device.Received([reported[1]], 0, Known) is ([], null, false), "Unbekanntes überspringen, Stelle nur beim gemeinten Titel");
+
+PlayerSession Playing(string id, bool paused, string track = "t1", double at = 10) =>
+    new(id, id, new(track, "A", Duration: 100), at, paused, 0.5, [new("t0", "0"), new(track, "A")], 1);
+Check(Device.Mirrored([Playing("a", true), Playing("b", false)], null, false)?.Id == "b" && Device.Mirrored([Playing("a", true)], null, false) == null
+    && Device.Mirrored([Playing("a", true)], "a", false)?.Id == "a" && Device.Mirrored([Playing("a", true), Playing("b", false)], "a", false)?.Id == "b"
+    && Device.Mirrored([Playing("a", true), Playing("b", false)], "a", true)?.Id == "a", "Gespiegeltes Gerät wählen");
+Check(Device.QueueOf(Playing("a", false)) is ([{ Id: "t0" }, { Id: "t1", Duration: 100 }], 1)
+    && Device.QueueOf(Playing("a", false) with { Index = 0 }) is (_, 1)
+    && Device.QueueOf(Playing("a", false) with { Track = new("stream-neu", "Neu") }) is ([{ Id: "stream-neu" }], 0), "Veraltete Warteschlange nicht übernehmen");
+
+var tick = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+var clock = new RemoteClock(Playing("a", false), tick);
+Check(clock.Position(tick.AddSeconds(5)) == 15 && clock.Position(tick.AddSeconds(500)) == 100, "Position läuft zwischen zwei Meldungen weiter");
+Check(clock.Toggle(tick.AddSeconds(5)) == "pause" && clock.Position(tick.AddSeconds(8)) == 15, "Angehalten bleibt die Stelle stehen");
+clock.Update(Playing("a", false), tick.AddSeconds(6));
+var held = clock.Paused;
+clock.Update(Playing("a", false, "t2", 3), tick.AddSeconds(7));
+Check(held && clock.Session.Track.Id == "t2" && clock.Position(tick.AddSeconds(7)) == 3, "Alte Meldung kurz nach der Bedienung nicht zurückspringen, neuer Titel sofort");
+clock.Expect(Playing("a", false, "t9", 42), tick.AddSeconds(20));
+clock.Update(Playing("a", true, "t2", 3), tick.AddSeconds(23));
+Check(clock.Expecting(tick.AddSeconds(23)) && clock.Session.Track.Id == "t9" && !clock.Paused && clock.Position(tick.AddSeconds(23)) == 45, "Nach dem Wechsel zählt das Gesendete, bis das Gerät es meldet");
+clock.Update(Playing("a", false, "t9", 44), tick.AddSeconds(25));
+var arrived = !clock.Expecting(tick.AddSeconds(25));
+clock.Update(Playing("a", false, "t3", 0), tick.AddSeconds(26));
+Check(arrived && clock.Session.Track.Id == "t3", "Danach gilt wieder die Meldung des Geräts");
 
 using (var relay = new MediaRelay((_, _) => Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent([4, 5, 6]) { Headers = { ContentType = new("audio/mpeg") } } })))
 using (var listener = new HttpClient())
@@ -182,7 +226,9 @@ finally { File.Delete(prefs); }
 
 ServerEvent? Read(string json)=>ServerEvent.Parse(System.Text.Encoding.UTF8.GetBytes(json));
 var command=Read("""{"type":"playback_command","player":"dev1:me","action":"load","position":12.5,"queue":{"items":[{"track_id":"t1"},{"track_id":"t2"}],"index":1}}""")!;
-Check(command.IsFor("me") && !command.IsFor("you") && command.Position==12.5 && command.Index==1 && command.Queue is ["t1","t2"],"Fernsteuerungsbefehl lesen");
+Check(command.IsFor("me") && !command.IsFor("you") && command.Position==12.5 && command.Index==1 && command.Queue is [{Id:"t1"},{Id:"t2"}],"Fernsteuerungsbefehl lesen");
+var told=Read("""{"type":"playback_state","session":{"id":"dev2:phone","paused":false}}""")!;
+Check(told.IsFor("phone") && !told.IsFor("me") && Read("""{"type":"playback_state","id":"dev1:me","stopped":true}""")!.IsFor("me"),"Stand eines anderen Players von der eigenen Meldung unterscheiden");
 var pace=new ActivityPace(); var t0=new DateTime(2026,1,1,12,0,0,DateTimeKind.Utc);
 bool Due(string state,double at,double after)=>pace.Due(new(state,mixed[0],at,1),t0.AddSeconds(after));
 Check(Due("playing",0,0) && !Due("playing",1,1) && Due("playing",30,30),"Laufende Wiedergabe alle 30 Sekunden melden");
@@ -243,6 +289,13 @@ using(var live=new Downtify(host,net))
     Check(!net.Body.Contains("\"queue\""),"Herzschlag ohne Warteschlange");
     await live.ReportPlayback("me",new("stopped",mixed[0],0,0),default);
     Check(net.Body.Contains("\"track\":{}") && !net.Body.Contains("\"queue\""),"Gestoppt ohne Titel melden");
+    var onAir=new Track("stream-abcdefghijk","Lied","Wer","Platte",200){CoverUrl="https://bild.invalid/c.jpg"};
+    await live.ReportPlayback("me",new("playing",onAir,1,1){Queue=[mixed[0],onAir],Index=1},default);
+    var report=JsonDocument.Parse(net.Body).RootElement;
+    Check(report.Obj("track").Str("cover")=="https://bild.invalid/c.jpg" && report.Obj("queue").Int("index")==1
+        && report.Obj("queue").Items("items").Select(i=>i.Str("track_id")).SequenceEqual(["a","stream-abcdefghijk"]),"Warteschlange mit gestreamten Titeln melden");
+    await live.ReportPlayback("me",new("playing",mixed[0],1,1),default);
+    Check(JsonDocument.Parse(net.Body).RootElement.Obj("queue") is var emptied && emptied.Int("index")==-1 && emptied.Items("items").Count()==0,"Nicht übertragbare Wiedergabe löscht die alte Warteschlange");
     var audio=await live.StreamedAudioAsync("abcdefghijk",200.4,default);
     Check(audio.Type=="audio/mp4" && net.Query=="?video_id=abcdefghijk&duration=200","Titel ohne Download streamen");
     await Reject<InvalidDataException>(() => live.StreamedAudioAsync("../etc",0,default), "Ungültige Videokennung abweisen");
@@ -660,7 +713,7 @@ if (args.Contains("--fixture"))
     Check(true, "Aktivität an Testserver gemeldet");
     var others = await client.Players("test-player", ct);
     Check(others is [{ Name: "iPhone · Testhandy", Volume: 0.6 }, { Name: "Firefox on Windows", Volume: null }], "Geräte vom Testserver");
-    await client.Load(others[0].Id, ["t1", "t2"], 1, 9, ct);
+    await client.Load(others[0].Id, [new("t1", "Abendrot"), new("t2", "Wellen")], 1, 9, ct);
     Check(await client.SyncDeviceName(null, ct) == "Windows · Testgerät", "Eigener Name vom Testserver");
     var fileName = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".wav");
     try

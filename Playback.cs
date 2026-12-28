@@ -104,6 +104,7 @@ public sealed partial class MainWindow
     {
         loading?.Cancel();
         loading = null;
+        pausing = false;
         timer.Stop();
         player.Pause();
         player.Source = null;
@@ -133,11 +134,18 @@ public sealed partial class MainWindow
         StopSource();
         queue.Set([]);
         playSource = null;
+        others = [];
+        LeaveMirror();
+        ShowNothing();
+        UpdatePlayer();
+    }
+
+    private void ShowNothing()
+    {
         SongTitle.Content = "Keine Wiedergabe";
         NowArtist.Content = "";
         ShowQuality(null);
         ShowCover(Artwork, null);
-        UpdatePlayer();
     }
 
     private void ShutdownPlayer()
@@ -177,6 +185,8 @@ public sealed partial class MainWindow
 
     private void ShowCurrent(Track track)
     {
+        // Die Leiste zeigt gerade ein anderes Gerät.
+        if (mirror != null) return;
         SongTitle.Content = track.Title;
         NowArtist.Content = track.Artist;
         ShowQuality(track);
@@ -191,16 +201,20 @@ public sealed partial class MainWindow
         if (queue.Move(step, true) is { } track) StartTrack(track);
     }
 
-    private void Next(object sender, RoutedEventArgs e) => Skip(1);
-    private void Previous(object sender, RoutedEventArgs e) => Skip(-1);
+    private void Next(object sender, RoutedEventArgs e) => BarSkip(1);
+    private void Previous(object sender, RoutedEventArgs e) => BarSkip(-1);
 
-    private async void StartTrack(Track track)
+    // at: Stelle, an der der Titel weiterläuft, etwa nach der Übernahme von einem anderen Gerät.
+    private async void StartTrack(Track track, double at = 0)
     {
+        seekAfterOpen = at;
         // Auch wenn die Warteschlange älter ist als der Download: erst in der Mediathek nachsehen.
         if (track.Stream is { } wanted && Known(wanted) is { } here) track = queue.Replace(track, here);
         StopSource();
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         loading = request;
+        // Wer hier etwas startet, sieht wieder die eigene Leiste.
+        LeaveMirror();
         BeginReport();
         var ct = request.Token;
         ShowCurrent(track);
@@ -331,11 +345,11 @@ public sealed partial class MainWindow
         if (loading != null) { StopSource(); UpdatePlayer(); return; }
         if (media == null)
         {
-            if (queue.Current is { } track) StartTrack(track);
+            if (queue.Current is { } track) StartTrack(track, seekAfterOpen);
             else if(queue.Items.Count>0)StartTrack(queue.Pick(0)); else PlayVisible(sender, e);
         }
         else if (player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) player.Pause();
-        else player.Play();
+        else { pausing = false; player.Play(); }
         UpdatePlayer();
     }
 
@@ -346,7 +360,16 @@ public sealed partial class MainWindow
         if (VideoBox.Visibility == Visibility.Visible) UpdateVideoWait();
         var position = media == null ? 0 : session.Position.TotalSeconds;
         Observe(position,duration);
-        if (queue.Current?.Id != heartId) UpdateHeart();
+        if (mirror != null && LocalPlays) { LeaveMirror(); return; }
+        if (Shown?.Id != heartId) UpdateHeart();
+        if (mirror != null)
+        {
+            ShowMirror();
+            TrackState();
+            ShowTaskbar();
+            ShowDiscord();
+            return;
+        }
         ExpandButton.IsEnabled=QueueButton.IsEnabled=queue.Current!=null;
         PreviousButton.IsEnabled=NextButton.IsEnabled=queue.Items.Count>0;
         updating = true;
@@ -368,12 +391,21 @@ public sealed partial class MainWindow
 
     private void Seek(object sender, RangeBaseValueChangedEventArgs e)
     {
-        if (!updating && media != null && player.PlaybackSession.CanSeek)
+        if (updating) return;
+        if (mirror is { } clock)
+        {
+            clock.Seek(e.NewValue, DateTime.UtcNow);
+            Elapsed.Text = Track.Clock(e.NewValue);
+            remoteSeek.Stop();
+            remoteSeek.Start();
+        }
+        else if (media != null && player.PlaybackSession.CanSeek)
             player.PlaybackSession.Position = TimeSpan.FromSeconds(e.NewValue);
     }
 
     private void Mute(object sender, RoutedEventArgs e)
     {
+        if (mirror != null) { MuteThere(); return; }
         player.IsMuted = !player.IsMuted;
         ShowSpeaker();
     }
@@ -382,6 +414,7 @@ public sealed partial class MainWindow
     {
         player.Volume = e.NewValue / 100;
         player.IsMuted = false;
-        if (Speaker != null) ShowSpeaker();
+        // Kommt die Lautstärke als Befehl, während die Leiste ein anderes Gerät zeigt, bleibt dessen Zeichen stehen.
+        if (Speaker != null && mirror == null) ShowSpeaker();
     }
 }

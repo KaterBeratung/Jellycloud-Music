@@ -15,17 +15,17 @@ public sealed partial class MainWindow
             if (closed) return;
             switch (button)
             {
-                case TaskbarButton.Like: if (queue.Current is { Stream: null }) LikeCurrent(this, new RoutedEventArgs()); break;
-                case TaskbarButton.Previous: Skip(-1); break;
-                case TaskbarButton.Play: Toggle(this, new RoutedEventArgs()); break;
-                case TaskbarButton.Next: Skip(1); break;
+                case TaskbarButton.Like: if (Shown is { Stream: null }) LikeCurrent(this, new RoutedEventArgs()); break;
+                case TaskbarButton.Previous: BarSkip(-1); break;
+                case TaskbarButton.Play: BarToggle(this, new RoutedEventArgs()); break;
+                case TaskbarButton.Next: BarSkip(1); break;
             }
         }));
     }
 
     private void ShowTaskbar() => taskbar?.Show(new TaskbarState(
-        Playing: media != null && Playing, Ready: queue.Current != null, Skip: queue.Items.Count > 0,
-        Liked: CurrentHeart.IsActive, Likeable: queue.Current is { InLibrary: true, Stream: null }));
+        Playing: mirror is { } there ? !there.Paused : media != null && Playing, Ready: mirror != null || queue.Current != null,
+        Skip: mirror != null || queue.Items.Count > 0, Liked: CurrentHeart.IsActive, Likeable: Shown is { InLibrary: true, Stream: null }));
 }
 
 internal enum TaskbarButton { Like = 1, Previous, Play, Next }

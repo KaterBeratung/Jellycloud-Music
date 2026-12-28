@@ -5,9 +5,126 @@ namespace JellycloudMusic.Core;
 
 public enum DeviceKind { Computer, Phone, Tablet, Browser, Other }
 
+// Ein Titel, wie ihn die Geräte einander melden. Gestreamte heißen "stream-" + Video-ID oder "stream-Titel|Künstler";
+// sie liegen nicht in der Mediathek und bringen deshalb alles mit, was zum Abspielen nötig ist.
+public sealed record RemoteSong(string Id, string Title, string Artist = "", string Album = "", double Duration = 0, string? Cover = null)
+{
+    public const string Streamed = "stream-";
+
+    public static RemoteSong From(JsonElement track) => new(track.Str("track_id"), track.Str("title"), track.Str("artist"),
+        track.Str("album"), track.Num("duration"),
+        track.Str("cover") is var cover && cover.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? cover : null);
+
+    // Ein Titel dieser App, wie sie ihn meldet.
+    public static RemoteSong Of(Track track) => new(track.Id, track.Title, track.Artist, track.Album, track.Duration,
+        track.CoverUrl is { } cover && cover.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? cover : null);
+
+    // So geht er an den Server.
+    public Dictionary<string, object> Item()
+    {
+        var song = new Dictionary<string, object>
+        {
+            ["track_id"] = Id, ["title"] = Title, ["artist"] = Artist, ["album"] = Album, ["duration"] = Math.Round(Duration)
+        };
+        if (Cover != null) song["cover"] = Cover;
+        return song;
+    }
+
+    // Ein gestreamter Titel als Katalogtreffer; null, wenn es keiner ist. Ohne Video-ID sucht die Wiedergabe ihn im Katalog.
+    public CatalogEntry? Entry()
+    {
+        if (!Id.StartsWith(Streamed, StringComparison.Ordinal) || Title.Length == 0) return null;
+        var data = new Dictionary<string, object>
+        {
+            ["name"] = Title, ["artists"] = Artist.Split(", ", StringSplitOptions.RemoveEmptyEntries),
+            ["album_name"] = Album, ["duration"] = Duration
+        };
+        if (Cover != null) data["cover_url"] = Cover;
+        var video = Id[Streamed.Length..];
+        if (Downtify.IsVideoId(video))
+        {
+            data["song_id"] = video;
+            data["url"] = "https://music.youtube.com/watch?v=" + video;
+        }
+        return new(JsonSerializer.SerializeToElement(data));
+    }
+}
+
 // Ein anderer Player desselben Kontos, wie ihn api/playback/sessions nennt. Volume nur, wenn das Gerät eine meldet.
-public sealed record PlayerSession(string Id, string Name, string TrackId, string Title, string Artist,
-    double Duration, double Position, bool Paused, double? Volume, string[] Queue);
+public sealed record PlayerSession(string Id, string Name, RemoteSong Track, double Position, bool Paused,
+    double? Volume, RemoteSong[] Queue, int Index = -1);
+
+// Was ein anderes Gerät gerade tut, mit der Uhr, die zwischen zwei Meldungen weiterläuft.
+public sealed class RemoteClock
+{
+    // Kurz nach einer Bedienung zählt, was hier eingestellt wurde; das Gerät meldet es erst danach.
+    private static readonly TimeSpan Hold = TimeSpan.FromSeconds(4);
+    private DateTime seen, holdState, holdPosition, holdVolume, expected;
+    private double at;
+
+    public RemoteClock(PlayerSession session, DateTime now)
+    {
+        Session = session;
+        Update(session, now);
+    }
+
+    public PlayerSession Session { get; private set; }
+    public bool Paused { get; private set; }
+    public double? Volume { get; private set; }
+
+    // Gerade dorthin gewechselt: next gilt sofort, der alte Stand des Geräts zählt nicht mehr.
+    public void Expect(PlayerSession next, DateTime now)
+    {
+        Session = next;
+        Paused = false;
+        (at, seen) = (next.Position, now);
+        holdState = holdPosition = now + Hold;
+        // Gestreamtes muss das Gerät erst holen, bis dahin meldet es noch den alten Titel.
+        expected = now + TimeSpan.FromSeconds(10);
+    }
+
+    // Das Gerät hat den erwarteten Titel noch nicht gemeldet.
+    public bool Expecting(DateTime now) => now < expected;
+
+    public void Update(PlayerSession next, DateTime now)
+    {
+        if (Expecting(now) && next.Track.Id != Session.Track.Id) return;
+        expected = default;
+        // Ein anderer Titel gilt sofort, auch kurz nach dem Spulen.
+        var changed = Session.Track.Id != next.Track.Id;
+        Session = next;
+        if (now >= holdState) Paused = next.Paused;
+        if (changed || now >= holdPosition) (at, seen) = (next.Position, now);
+        if (next.Volume == null || now >= holdVolume) Volume = next.Volume;
+    }
+
+    public double Position(DateTime now)
+    {
+        var value = at + (Paused ? 0 : (now - seen).TotalSeconds);
+        return Session.Track.Duration > 0 ? Math.Min(value, Session.Track.Duration) : value;
+    }
+
+    // Hält die Uhr an oder lässt sie weiterlaufen, ohne auf die Antwort zu warten; nennt den Befehl dafür.
+    public string Toggle(DateTime now)
+    {
+        (at, seen) = (Position(now), now);
+        Paused = !Paused;
+        holdState = now + Hold;
+        return Paused ? "pause" : "play";
+    }
+
+    public void Seek(double to, DateTime now)
+    {
+        (at, seen) = (Math.Max(0, to), now);
+        holdPosition = now + Hold;
+    }
+
+    public void SetVolume(double level, DateTime now)
+    {
+        Volume = Math.Clamp(level, 0, 1);
+        holdVolume = now + Hold;
+    }
+}
 
 // Namen und Art der Geräte.
 public static class Device
@@ -36,6 +153,39 @@ public static class Device
         if (Is("ios") || Is("android") || Says("iPhone") || Says("Android")) return DeviceKind.Phone;
         if (Is("windows") || Is("macos") || Is("linux") || Says("Windows") || Says("Mac") || Says("Linux")) return DeviceKind.Computer;
         return Says("iOS") ? DeviceKind.Phone : DeviceKind.Other;
+    }
+
+    // Welches andere Gerät die Player-Leiste zeigt, während hier nichts läuft: eines, das spielt. Das bisherige
+    // bleibt, auch pausiert, solange es sich meldet und kein anderes spielt, oder wenn es von hier angehalten wurde.
+    public static PlayerSession? Mirrored(IReadOnlyList<PlayerSession> others, string? current, bool pausedHere)
+    {
+        var kept = others.FirstOrDefault(s => s.Id == current);
+        if (kept != null && (!kept.Paused || pausedHere)) return kept;
+        return others.FirstOrDefault(s => !s.Paused) ?? kept;
+    }
+
+    // Die Warteschlange eines anderen Geräts samt Stelle darin. Der Server behält die zuletzt gemeldete; sie zählt
+    // nur, wenn der laufende Titel darin steht, sonst gibt es nur diesen.
+    public static (RemoteSong[] Songs, int Index) QueueOf(PlayerSession session)
+    {
+        var (songs, at) = (session.Queue, session.Index);
+        if (at < 0 || at >= songs.Length || songs[at].Id != session.Track.Id) at = Array.FindIndex(songs, s => s.Id == session.Track.Id);
+        if (at < 0) return ([session.Track], 0);
+        // Zum laufenden Titel meldet das Gerät mehr, als in seiner Warteschlange stehen muss.
+        var items = songs.ToArray();
+        items[at] = session.Track;
+        return (items, at);
+    }
+
+    // Was sich aus einer gemeldeten Warteschlange hier abspielen lässt; Unbekanntes fällt weg. Beginnt beim Eintrag
+    // index, sonst beim nächsten abspielbaren; exact sagt, ob es der gemeinte ist, seine Stelle also noch gilt.
+    public static (T[] Items, T? Start, bool Exact) Received<T>(IReadOnlyList<RemoteSong> songs, int index, Func<RemoteSong, T?> resolve)
+        where T : class
+    {
+        var found = songs.Select(resolve).ToArray();
+        if (index < 0 || index >= found.Length) index = 0;
+        var start = found.Skip(index).FirstOrDefault(t => t != null) ?? found.Take(index).LastOrDefault(t => t != null);
+        return (found.OfType<T>().ToArray(), start, start != null && ReferenceEquals(start, found[index]));
     }
 
     // Der Server behält höchstens 500 Titel rund um den laufenden.
@@ -70,14 +220,10 @@ public sealed partial class Downtify
     public async Task<PlayerSession[]> Players(string player, CancellationToken ct) =>
         (await AsDevice(HttpMethod.Get, "api/playback/sessions?player=" + Q(player), null, ct)).Items()
             .Where(s => !s.Bool("current") && !s.Str("id").EndsWith(":" + player, StringComparison.Ordinal))
-            .Select(s =>
-            {
-                var track = s.Obj("track");
-                return new PlayerSession(s.Str("id"), s.Str("client", "Gerät"), track.Str("track_id"), track.Str("title", "Unbekannter Titel"),
-                    track.Str("artist"), track.Num("duration"), s.Num("position"), s.Bool("paused"),
-                    s.Has("volume") ? Math.Clamp(s.Num("volume"), 0, 1) : null,
-                    s.Obj("queue").Items("items").Select(i => i.Str("track_id")).Where(i => i.Length > 0).ToArray());
-            }).Where(s => s.Id.Length > 0).ToArray();
+            .Select(s => new PlayerSession(s.Str("id"), s.Str("client", "Gerät"), RemoteSong.From(s.Obj("track")),
+                s.Num("position"), s.Bool("paused"), s.Has("volume") ? Math.Clamp(s.Num("volume"), 0, 1) : null,
+                s.Obj("queue").Items("items").Select(RemoteSong.From).ToArray(), s.Obj("queue").Int("index", -1)))
+            .Where(s => s.Id.Length > 0).ToArray();
 
     // play, pause, next, previous; seek mit position, volume mit level (0 bis 1).
     public Task Command(string id, string action, CancellationToken ct, double? position = null, double? level = null)
@@ -89,14 +235,16 @@ public sealed partial class Downtify
     }
 
     // Das andere Gerät spielt diese Titel ab, beginnend bei index an der Stelle position.
-    public Task Load(string id, IReadOnlyList<string> trackIds, int index, double position, CancellationToken ct)
+    public Task Load(string id, IReadOnlyList<RemoteSong> songs, int index, double position, CancellationToken ct)
     {
-        var (items, at) = Device.QueueWindow(trackIds, index);
+        // Ohne Kennung, etwa eine dem Server unbekannte Datei, kann das Gerät einen Eintrag nicht finden.
+        var known = songs.Where(s => s.Id.Length > 0).ToArray();
+        var (items, at) = Device.QueueWindow(known, songs.Take(index).Count(s => s.Id.Length > 0));
         return AsDevice(HttpMethod.Post, "api/playback/command", new
         {
             id,
             action = "load",
-            queue = new { items = items.Select(t => new { trackId = t }).ToArray(), index = at },
+            queue = new { items = items.Select(s => s.Item()).ToArray(), index = at },
             position = Math.Round(Math.Max(0, position))
         }, ct);
     }

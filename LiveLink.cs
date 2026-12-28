@@ -13,7 +13,11 @@ public sealed partial class MainWindow
     private bool libraryStale, listsStale, refreshing;
     private DateTime staleSince;
 
-    private void InitLive() => activity.Tick += (_, _) => { ReportActivity(); ApplyChanges(); };
+    private void InitLive()
+    {
+        activity.Tick += (_, _) => { ReportActivity(); ApplyChanges(); WatchOthers(); };
+        InitMirror();
+    }
 
     private void StartLive()
     {
@@ -23,6 +27,7 @@ public sealed partial class MainWindow
         activity.Start();
         Listen(api, live.Token);
         knownName = null;
+        othersStale = true;
         _ = SyncDeviceName(api);
     }
 
@@ -33,6 +38,8 @@ public sealed partial class MainWindow
         live?.Cancel();
         live = null;
         libraryStale = listsStale = false;
+        others = [];
+        LeaveMirror();
         if (pace.Idle || server is not { } api) return;
         pace.Reset();
         var player = settings.PlayerId;
@@ -80,7 +87,7 @@ public sealed partial class MainWindow
             var started = DateTime.UtcNow;
             try
             {
-                if (connectedBefore) Changed(library: true, lists: true);
+                if (connectedBefore) { Changed(library: true, lists: true); othersStale = true; }
                 connectedBefore = true;
                 await api.Events(settings.PlayerId, value => DispatcherQueue.TryEnqueue(() =>
                 { if (!ct.IsCancellationRequested && server == api) Handle(value); }), ct);
@@ -106,8 +113,11 @@ public sealed partial class MainWindow
         switch (value.Type)
         {
             case "library_changed": Changed(library: true); break;
-            // Ein Gerät hat sich gemeldet: die offene Geräteliste holt den Stand gleich.
-            case "playback_state": devicesChanged = true; break;
+            // Ein Gerät hat sich gemeldet: Die offene Geräteliste und die gespiegelte Leiste holen den Stand gleich.
+            case "playback_state":
+                devicesChanged = true;
+                if (!value.IsFor(settings.PlayerId)) othersStale = true;
+                break;
             case "playlists_changed":
             case "likes":
             case "podcasts": Changed(lists: true); break;
@@ -130,15 +140,8 @@ public sealed partial class MainWindow
             case "seek" when value.Position is { } to && media != null && player.PlaybackSession.CanSeek:
                 player.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, to)); break;
             case "volume" when value.Level is { } level: Volume.Value = Math.Clamp(level, 0, 1) * 100; break;
-            case "load" when value.Queue is { Length: > 0 } ids:
-                var tracks = Music.Resolve(ids, index);
-                if (tracks.Length == 0) break;
-                var wanted = value.Index >= 0 && value.Index < ids.Length ? ids[value.Index] : null;
-                var first = tracks.FirstOrDefault(t => t.Id == wanted) ?? tracks[0];
-                queue.Set(tracks, first, keepOrder: true);
-                playSource = null;
-                seekAfterOpen = value.Position ?? 0;
-                StartTrack(first);
+            case "load" when value.Queue is { Length: > 0 } songs:
+                PlayRemote(songs, value.Index, value.Position ?? 0);
                 break;
         }
     }

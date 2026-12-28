@@ -113,7 +113,7 @@
     <Button x:Name="StartChange" Content="Anmeldung ändern" HorizontalAlignment="Center" Foreground="{StaticResource Accent}" Style="{StaticResource TextBlockButtonStyle}" Click="ChangeLogin"/>
    </StackPanel>
   </Grid>
-  <Grid x:Name="Library" Background="Transparent" Grid.Row="1" ColumnDefinitions="Auto,*" RowDefinitions="10,Auto,*,Auto" Visibility="Collapsed">
+  <Grid x:Name="Library" Background="Transparent" Grid.Row="1" ColumnDefinitions="Auto,*" RowDefinitions="10,Auto,*,Auto,Auto" Visibility="Collapsed">
    <Border x:Name="NavShell" Grid.RowSpan="3" Width="218" Margin="8,4,0,0" CornerRadius="20" Background="{StaticResource SideBrush}" BorderBrush="#13FFFFFF" BorderThickness="1">
     <Grid RowDefinitions="*,Auto" Padding="10,10,4,8">
      <!-- Rechts bleibt ein Streifen für die Scrollleiste frei, sonst liegt sie über den Knöpfen. -->
@@ -478,7 +478,7 @@
      <StackPanel x:Name="Transport" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
       <local:StateButton x:Name="Shuffle" Glyph="&#xE8B1;" Style="{StaticResource IconButton}" AutomationProperties.Name="Zufallswiedergabe aus" ToolTipService.ToolTip="Zufallswiedergabe aus" Click="ShuffleClick"/>
       <Button x:Name="PreviousButton" Click="Previous" Style="{StaticResource IconButton}" AutomationProperties.Name="Zurück" ToolTipService.ToolTip="Zurück"><FontIcon Glyph="&#xE892;"/></Button>
-      <Button x:Name="ToggleButton" Click="Toggle" Style="{StaticResource IconButton}" Width="44" Height="44" CornerRadius="22" Background="White" Foreground="#14141C" AutomationProperties.Name="Wiedergabe oder Pause" ToolTipService.ToolTip="Wiedergabe oder Pause"><FontIcon x:Name="PlayIcon" Glyph="&#xF5B0;" Margin="2,0,0,0"/></Button>
+      <Button x:Name="ToggleButton" Click="BarToggle" Style="{StaticResource IconButton}" Width="44" Height="44" CornerRadius="22" Background="White" Foreground="#14141C" AutomationProperties.Name="Wiedergabe oder Pause" ToolTipService.ToolTip="Wiedergabe oder Pause"><FontIcon x:Name="PlayIcon" Glyph="&#xF5B0;" Margin="2,0,0,0"/></Button>
       <Button x:Name="NextButton" Click="Next" Style="{StaticResource IconButton}" AutomationProperties.Name="Weiter" ToolTipService.ToolTip="Weiter"><FontIcon Glyph="&#xE893;"/></Button>
       <local:StateButton x:Name="Repeat" Glyph="&#xE8EE;" Style="{StaticResource IconButton}" AutomationProperties.Name="Wiederholung aus" ToolTipService.ToolTip="Wiederholung aus" Click="RepeatClick"/>
      </StackPanel>
@@ -493,10 +493,16 @@
       <Grid HorizontalAlignment="Right" ColumnDefinitions="40,*" x:Name="SoundPanel" Width="174">
        <Button x:Name="MuteButton" Click="Mute" Style="{StaticResource IconButton}" AutomationProperties.Name="Ton umschalten" ToolTipService.ToolTip="Ton umschalten"><FontIcon x:Name="Speaker" Glyph="&#xE767;" FontSize="17"/></Button>
        <Slider Grid.Column="1" x:Name="Volume" HorizontalAlignment="Stretch" Minimum="0" Maximum="100" Value="70" ValueChanged="VolumeChanged" AutomationProperties.Name="Lautstärke" VerticalAlignment="Center"/>
+       <!-- Steht an seiner Stelle, während die Leiste ein anderes Gerät zeigt; die eigene Lautstärke bleibt unberührt. -->
+       <Slider Grid.Column="1" x:Name="RemoteVolume" Visibility="Collapsed" HorizontalAlignment="Stretch" Minimum="0" Maximum="100" ValueChanged="RemoteVolumeChanged" AutomationProperties.Name="Lautstärke auf dem anderen Gerät" VerticalAlignment="Center"/>
       </Grid>
      </StackPanel>
     </Grid>
    </Border>
+   <!-- Streifen unter der Leiste, solange sie ein anderes Gerät zeigt. -->
+   <local:PillButton x:Name="MirrorStrip" Grid.Row="4" Grid.ColumnSpan="2" Visibility="Collapsed" Style="{StaticResource Pill}" Margin="8,-4,8,8" Height="30" MinHeight="0" Padding="16,0" CornerRadius="10" BorderThickness="0" Background="{StaticResource Accent}" Foreground="#151127" HorizontalAlignment="Stretch" HorizontalContentAlignment="Right" Click="ShowDevices">
+    <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE767;" FontSize="14"/><TextBlock x:Name="MirrorName" FontSize="13" FontWeight="SemiBold"/></StackPanel>
+   </local:PillButton>
   </Grid>
    <!-- Musikvideo im Vollbild über allem. -->
   <Grid x:Name="FullVideo" Grid.RowSpan="2" Background="Black" Visibility="Collapsed">

@@ -219,7 +219,7 @@ public sealed partial class MainWindow
     }
     private void LikeCurrent(object sender,RoutedEventArgs e)
     {
-        if(queue.Current is not { } t)return;
+        if(Shown is not { } t)return;
         if(t.Stream is { } entry) Run(()=>Download([entry],entry.Name),CurrentHeart);
         else ToggleLike(t);
     }

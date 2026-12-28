@@ -7,7 +7,8 @@ using Microsoft.UI.Xaml.Media;
 
 namespace JellycloudMusic;
 
-// „Geräte“ in der Player-Leiste: dieses Gerät und die anderen Player des Kontos, mit Fernsteuerung.
+// „Geräte“ in der Player-Leiste: wo die Musik gerade ist, und darunter die Geräte, zu denen sie mit einem Klick
+// wechselt. Bedient wird ein anderes Gerät in der gespiegelten Player-Leiste.
 public sealed partial class MainWindow
 {
     // So heißt dieses Gerät gerade beim Server; das sehen die anderen.
@@ -50,26 +51,14 @@ public sealed partial class MainWindow
         _ => "\uE7F5"
     };
 
-    // Die Warteschlange, die ein anderes Gerät übernehmen kann: nur Titel der Mediathek. Index -1, wenn der laufende keiner ist.
+    // Die Warteschlange, die ein anderes Gerät übernehmen kann: Titel der Mediathek und gestreamte, ohne Radio,
+    // Podcasts und Videos. Index -1, wenn der laufende nicht dazugehört.
     private (Track[] Items, int Index) SharedQueue()
     {
-        if (queue.Current is not { } current || !index.ContainsKey(current.Id)) return ([], -1);
-        var mine = queue.Items.Where(t => index.ContainsKey(t.Id)).ToArray();
-        return Device.QueueWindow(mine, queue.Items.Take(queue.Index).Count(t => index.ContainsKey(t.Id)));
-    }
-
-    // Die Wiedergabe eines anderen Geräts hier fortsetzen; dort wird dann pausiert.
-    private async Task TakeOver(Downtify api, PlayerSession session, double position)
-    {
-        var ids = session.Queue.Contains(session.TrackId) ? session.Queue : [session.TrackId];
-        var tracks = Music.Resolve(ids, index);
-        var first = tracks.FirstOrDefault(t => t.Id == session.TrackId);
-        if (first == null) { Message(Notice, "Der Titel liegt nicht in dieser Mediathek."); return; }
-        queue.Set(tracks, first, keepOrder: true);
-        playSource = null;
-        seekAfterOpen = position;
-        StartTrack(queue.Current!);
-        await api.Transfer(session.Id, lifetime.Token);
+        bool Shareable(Track t) => t.Stream != null || index.ContainsKey(t.Id);
+        if (queue.Current is not { } current || !Shareable(current)) return ([], -1);
+        var mine = queue.Items.Where(Shareable).ToArray();
+        return Device.QueueWindow(mine, queue.Items.Take(queue.Index).Count(Shareable));
     }
 
     private sealed class DevicesList
@@ -77,32 +66,37 @@ public sealed partial class MainWindow
         private readonly MainWindow window;
         private readonly Downtify? api;
         private readonly Flyout flyout;
-        private readonly StackPanel others = new() { Spacing = 10 };
+        private readonly FontIcon whereIcon = new() { FontSize = 26, VerticalAlignment = VerticalAlignment.Center };
+        private readonly TextBlock where = new() { FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.Bold, TextWrapping = TextWrapping.Wrap };
+        private readonly TextBlock song = new() { FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
+        private readonly TextBlock heading = new() { Text = "Wechseln zu", FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(2, 4, 0, -6) };
+        private readonly StackPanel rows = new() { Spacing = 4 };
+        private readonly Dictionary<string, Row> known = new();
         private readonly TextBlock status = Muted("");
-        private readonly TextBlock ownName = new() { FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
-        private readonly TextBlock ownSong = Muted("");
+        private readonly TextBlock own = Muted("");
         private readonly TextBlock renameNote = Muted("");
-        private readonly Dictionary<string, Card> cards = new();
-        private readonly Grid editor = Columns(new GridLength(1, GridUnitType.Star), GridLength.Auto);
+        private readonly Grid editor = new() { ColumnSpacing = 8, Visibility = Visibility.Collapsed };
         private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
         private Dictionary<string, string> platforms = new();
+        private PlayerSession[] sessions = [];
         private DateTime polled;
-        private bool polling, closed;
+        private bool polling, asked, switching, closed;
 
         public DevicesList(MainWindow window)
         {
             this.window = window;
             api = window.server;
-            var content = new StackPanel { Width = 360, Spacing = 12, Padding = new Thickness(0, 0, 12, 0) };
+            var content = new StackPanel { Width = 320, Spacing = 12, Padding = new Thickness(0, 0, 12, 0) };
             content.Children.Add(new TextBlock { Text = "Geräte", FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.Bold });
-            content.Children.Add(Own());
-            if (api != null && !window.settings.LiveActivity) content.Children.Add(Off());
-            content.Children.Add(others);
+            content.Children.Add(Current());
+            content.Children.Add(heading);
+            content.Children.Add(rows);
             content.Children.Add(status);
-            status.Text = api == null ? "Andere Geräte erscheinen, sobald du mit deinem Server verbunden bist." : "Suche andere Geräte …";
+            if (api != null && !window.settings.LiveActivity) content.Children.Add(Off());
+            content.Children.Add(Footer());
             var scroll = new ScrollViewer { Content = content, MaxHeight = Math.Max(240, window.Root.ActualHeight - 170) };
             var style = new Style(typeof(FlyoutPresenter));
-            style.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, 440.0));
+            style.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, 400.0));
             style.Setters.Add(new Setter(FrameworkElement.MaxHeightProperty, 2000.0));
             style.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(20)));
             style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(18, 16, 6, 16)));
@@ -113,7 +107,9 @@ public sealed partial class MainWindow
 
         public void Open(FrameworkElement at)
         {
-            UpdateOwn();
+            // Was die gespiegelte Leiste schon weiß, steht sofort da.
+            sessions = window.others;
+            Draw();
             flyout.ShowAt(at);
             timer.Start();
             Start();
@@ -125,7 +121,6 @@ public sealed partial class MainWindow
         {
             if (api == null) return;
             await window.SyncDeviceName(api);
-            UpdateOwn();
             try { platforms = await api.DevicePlatforms(window.lifetime.Token); }
             catch (Exception) { /* Ohne Liste richtet sich das Zeichen nach dem Namen. */ }
             await Poll();
@@ -135,71 +130,166 @@ public sealed partial class MainWindow
         {
             // Nach dem Abmelden gehört die Liste zu niemandem mehr.
             if (window.server != api) { Close(); return; }
-            UpdateOwn();
-            foreach (var card in cards.Values) card.Advance();
+            Draw();
             var age = DateTime.UtcNow - polled;
             if (window.devicesChanged && age > TimeSpan.FromSeconds(1) || age > TimeSpan.FromSeconds(4)) _ = Poll();
         }
 
         private async Task Poll()
         {
-            if (api == null || polling || closed || window.closed) return;
+            if (api == null || polling || switching || closed || window.closed) return;
             polling = true;
             window.devicesChanged = false;
             try
             {
-                var sessions = await api.Players(window.settings.PlayerId, window.lifetime.Token);
-                if (closed || window.server != api) return;
-                Show(sessions);
+                var found = await api.Players(window.settings.PlayerId, window.lifetime.Token);
+                if (closed || switching || window.server != api) return;
+                sessions = found;
+                asked = true;
+                polled = DateTime.UtcNow;
+                // Die Leiste dahinter zeigt denselben Stand.
+                if (!window.LocalPlays) { window.others = found; window.ChooseMirror(); }
+                Draw();
             }
             catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             { Close(); window.HandleError(ex); }
-            catch (Exception ex) when (!closed) { status.Text = window.Describe(ex); status.Visibility = Visibility.Visible; }
+            catch (Exception ex) when (!closed) { status.Text = window.Describe(ex); status.Visibility = Visibility.Visible; polled = DateTime.UtcNow; }
             catch (Exception) { }
-            finally { polling = false; polled = DateTime.UtcNow; }
+            finally { polling = false; }
         }
 
-        // Bestehende Karten werden nur aufgefrischt, damit kein Regler unter den Fingern springt.
-        private void Show(PlayerSession[] sessions)
+        private DeviceKind KindOf(PlayerSession s) => Device.KindOf(s.Id, s.Name, platforms.GetValueOrDefault(s.Id.Split(':')[0], ""));
+
+        // Oben das Gerät mit der Musik, darunter alle anderen. Vorhandene Zeilen bleiben stehen, damit nichts springt.
+        private void Draw()
         {
-            foreach (var gone in cards.Keys.Except(sessions.Select(s => s.Id)).ToArray())
+            if (switching) return;
+            var source = window.Elsewhere(sessions);
+            string title, artist;
+            var paused = false;
+            if (source != null)
             {
-                others.Children.Remove(cards[gone].Root);
-                cards.Remove(gone);
+                (title, artist) = (TitleOf(source.Track), source.Track.Artist);
+                paused = window.mirror is { } clock && clock.Session.Id == source.Id ? clock.Paused : source.Paused;
             }
-            foreach (var session in sessions)
+            else
             {
-                if (!cards.TryGetValue(session.Id, out var card))
+                var track = window.queue.Current;
+                (title, artist) = (track?.Title ?? "", track?.Artist ?? "");
+                paused = !window.LocalPlays;
+            }
+            whereIcon.Glyph = source != null ? DeviceGlyph(KindOf(source)) : DeviceGlyph(DeviceKind.Computer);
+            where.Text = source != null ? "Wiedergabe über " + source.Name : "Dieser PC";
+            song.Text = title.Length == 0 ? "Gerade läuft nichts"
+                : string.Join("  ·  ", new[] { title, artist, paused ? "Pausiert" : "" }.Where(x => x.Length > 0));
+
+            // Was sich übergeben lässt, hängt davon ab, was wo läuft.
+            string? blocked = null;
+            var streamed = false;
+            if (source != null)
+            {
+                if (!window.index.ContainsKey(source.Track.Id) && !source.Track.Id.StartsWith(RemoteSong.Streamed, StringComparison.Ordinal))
+                    blocked = "Radio, Podcasts und Videos lassen sich nicht übergeben.";
+                streamed = !window.index.ContainsKey(source.Track.Id);
+            }
+            else
+            {
+                var (items, current) = window.SharedQueue();
+                if (current < 0) blocked = window.queue.Current == null ? "Starte erst etwas, dann kannst du es auf ein anderes Gerät geben."
+                    : "Radio, Podcasts und Videos lassen sich nicht übergeben.";
+                else streamed = items[current].Stream != null;
+            }
+
+            var targets = sessions.Where(s => s.Id != source?.Id).Select(s => (Key: s.Id, Session: (PlayerSession?)s)).ToList();
+            if (source != null) targets.Insert(0, ("", null));
+            foreach (var gone in known.Keys.Except(targets.Select(t => t.Key)).ToArray())
+            {
+                rows.Children.Remove(known[gone].Root);
+                known.Remove(gone);
+            }
+            for (var i = 0; i < targets.Count; i++)
+            {
+                var (key, session) = targets[i];
+                if (!known.TryGetValue(key, out var row))
                 {
-                    cards[session.Id] = card = new Card(this, session.Id);
-                    others.Children.Add(card.Root);
+                    known[key] = row = new Row(this, key);
+                    rows.Children.Insert(Math.Min(i, rows.Children.Count), row.Root);
                 }
-                card.Update(session);
+                // Der Browser-Player von Downtify übernimmt nur Titel der Mediathek.
+                var browser = session != null && streamed && KindOf(session) == DeviceKind.Browser;
+                row.Show(session == null ? DeviceGlyph(DeviceKind.Computer) : DeviceGlyph(KindOf(session)),
+                    session?.Name ?? "Dieser PC", browser ? "Nur Titel aus der Mediathek" : "", blocked == null && !browser);
             }
-            status.Text = "Gerade ist kein anderes Gerät aktiv. Starte dort etwas, dann erscheint es hier.";
-            status.Visibility = V(sessions.Length == 0);
+            heading.Visibility = V(targets.Count > 0);
+            var empty = api == null ? "Andere Geräte erscheinen, sobald du mit deinem Server verbunden bist."
+                : !asked && sessions.Length == 0 ? "Suche andere Geräte …"
+                : sessions.Length == 0 ? "Gerade ist kein anderes Gerät aktiv." : blocked ?? "";
+            status.Text = empty;
+            status.Visibility = V(empty.Length > 0);
+            UpdateOwn();
         }
 
-        private UIElement Own()
+        private async Task Switch(string key)
         {
-            var panel = new StackPanel { Spacing = 8 };
-            var head = new Grid { ColumnSpacing = 12 };
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.ColumnDefinitions.Add(new ColumnDefinition());
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var accent = (Brush)Application.Current.Resources["Accent"];
-            head.Children.Add(new FontIcon { Glyph = DeviceGlyph(DeviceKind.Computer), FontSize = 26, Foreground = accent, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 0, 0) });
-            var text = new StackPanel { Spacing = 1 };
-            text.Children.Add(new TextBlock { Text = "Dieses Gerät", FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = accent });
-            text.Children.Add(ownName);
-            text.Children.Add(ownSong);
-            Grid.SetColumn(text, 1);
-            head.Children.Add(text);
+            if (api == null || switching) return;
+            var source = window.Elsewhere(sessions);
+            var target = key.Length == 0 ? null : sessions.FirstOrDefault(s => s.Id == key);
+            if (key.Length > 0 && target == null) return;
+            var position = source == null ? 0
+                : window.mirror is { } clock && clock.Session.Id == source.Id ? clock.Position(DateTime.UtcNow)
+                : source.Position + (source.Paused ? 0 : (DateTime.UtcNow - polled).TotalSeconds);
+            switching = true;
+            var row = known[key];
+            row.Busy(true);
+            try
+            {
+                if (await window.SwitchTo(api, source, position, target)) Close();
+            }
+            catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound)
+            {
+                window.Message(window.Notice, $"„{target?.Name}“ ist nicht mehr verbunden.");
+                polled = default;
+            }
+            finally
+            {
+                switching = false;
+                row.Busy(false);
+            }
+        }
 
-            var box = new TextBox { MaxLength = Device.NameLimit, Text = window.MyDeviceName, PlaceholderText = Device.DefaultName(Environment.MachineName) };
+        // Das Gerät, auf dem die Musik gerade ist, hervorgehoben in der Akzentfarbe.
+        private Border Current()
+        {
+            var ink = Ink(21, 17, 39);
+            whereIcon.Foreground = where.Foreground = song.Foreground = ink;
+            var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(where);
+            text.Children.Add(song);
+            var grid = new Grid { ColumnSpacing = 14 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.Children.Add(whereIcon);
+            Grid.SetColumn(text, 1);
+            grid.Children.Add(text);
+            return new Border
+            {
+                Background = (Brush)Application.Current.Resources["Accent"], CornerRadius = new CornerRadius(16),
+                Padding = new Thickness(16, 14, 16, 14), Child = grid
+            };
+        }
+
+        // Klein unten: wann Geräte erscheinen, und unauffällig der eigene Name.
+        private StackPanel Footer()
+        {
+            var panel = new StackPanel { Spacing = 6 };
+            var hint = Muted("Geräte erscheinen, sobald dort Musik läuft oder vor Kurzem pausiert wurde.");
+            hint.FontSize = 12;
+            panel.Children.Add(hint);
+
+            var box = new TextBox { MaxLength = Device.NameLimit, PlaceholderText = Device.DefaultName(Environment.MachineName) };
             AutomationProperties.SetName(box, "Name dieses Geräts");
-            editor.ColumnSpacing = 8;
-            editor.Visibility = Visibility.Collapsed;
+            editor.ColumnDefinitions.Add(new ColumnDefinition());
+            editor.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             editor.Children.Add(box);
             async Task Save()
             {
@@ -216,36 +306,40 @@ public sealed partial class MainWindow
                 }
                 UpdateOwn();
             }
-            var save = Pill("Speichern", null, Save);
+            var save = Pill("Speichern", Save);
             Grid.SetColumn(save, 1);
             editor.Children.Add(save);
             box.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; window.Run(Save); } };
 
-            var rename = Icon("\uE70F", "Name ändern", () =>
+            own.FontSize = renameNote.FontSize = 12;
+            own.VerticalAlignment = VerticalAlignment.Center;
+            own.TextTrimming = TextTrimming.CharacterEllipsis;
+            own.TextWrapping = TextWrapping.NoWrap;
+            var rename = new HyperlinkButton { Content = "Umbenennen", FontSize = 12, Padding = new Thickness(6, 2, 6, 2) };
+            AutomationProperties.SetName(rename, "Diesen PC umbenennen");
+            rename.Click += (_, _) =>
             {
                 box.Text = window.settings.DeviceRenamePending ? window.MyDeviceName : window.knownName ?? window.MyDeviceName;
                 editor.Visibility = V(editor.Visibility != Visibility.Visible);
                 UpdateOwn();
                 if (editor.Visibility == Visibility.Visible) box.Focus(FocusState.Programmatic);
-                return Task.CompletedTask;
-            });
-            rename.VerticalAlignment = VerticalAlignment.Top;
-            Grid.SetColumn(rename, 2);
-            head.Children.Add(rename);
-
-            panel.Children.Add(head);
+            };
+            var line = new Grid { ColumnSpacing = 6 };
+            line.ColumnDefinitions.Add(new ColumnDefinition());
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.Children.Add(own);
+            Grid.SetColumn(rename, 1);
+            line.Children.Add(rename);
+            panel.Children.Add(line);
             panel.Children.Add(editor);
             panel.Children.Add(renameNote);
-            return Frame(panel);
+            return panel;
         }
 
         private void UpdateOwn()
         {
             var shown = api == null ? window.MyDeviceName : window.knownName ?? window.MyDeviceName;
-            ownName.Text = shown;
-            var state = window.CurrentState();
-            ownSong.Text = state.Track is not { } track || state.State == "stopped" ? "Gerade läuft nichts"
-                : $"{(state.State == "playing" ? "Läuft" : "Pausiert")}: {Line(track.Title, track.Artist)}";
+            own.Text = "Dieser PC heißt „" + shown + "“";
             // Ohne Passwort darf die App den Namen beim Server nicht ändern.
             var later = api != null && !api.SignedIn;
             var waiting = (window.settings.DeviceRenamePending || shown == Device.OldName) && shown != window.MyDeviceName;
@@ -254,256 +348,81 @@ public sealed partial class MainWindow
             renameNote.Visibility = V(renameNote.Text.Length > 0 && (waiting || editor.Visibility == Visibility.Visible));
         }
 
-        private UIElement Off()
+        private StackPanel Off()
         {
             var panel = new StackPanel { Spacing = 8 };
             panel.Children.Add(Muted("„Live-Aktivität und Fernsteuerung“ ist aus: Andere Geräte sehen diesen PC nicht und können ihn nicht steuern."));
-            panel.Children.Add(Pill("Einschalten", null, () =>
+            panel.Children.Add(Pill("Einschalten", () =>
             {
                 window.settings.LiveActivity = true;
                 window.LiveSwitch.IsOn = true;
                 window.SaveSettings();
-                others.DispatcherQueue.TryEnqueue(() => panel.Visibility = Visibility.Collapsed);
+                panel.DispatcherQueue.TryEnqueue(() => panel.Visibility = Visibility.Collapsed);
                 return Task.CompletedTask;
             }));
             return panel;
         }
 
-        // Ein anderes Gerät mit allem, was sich dort bedienen lässt.
-        private sealed class Card
+        // Eine Zeile unter „Wechseln zu“: ein Klick genügt.
+        private sealed class Row
         {
-            private readonly DevicesList list;
-            private readonly string id;
-            private readonly FontIcon icon = new() { FontSize = 26, VerticalAlignment = VerticalAlignment.Center };
-            private readonly TextBlock name = new() { FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-            private readonly TextBlock title = new() { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-            private readonly TextBlock detail = Muted("");
-            private readonly TextBlock elapsed = Muted(""), total = Muted("");
-            private readonly Slider position = new() { Minimum = 0, Maximum = 1, IsThumbToolTipEnabled = false };
-            private readonly Slider volume = new() { Minimum = 0, Maximum = 100, VerticalAlignment = VerticalAlignment.Center };
-            private readonly Grid volumeRow;
-            private readonly Button toggle, send;
-            private readonly DispatcherTimer seek = new() { Interval = TimeSpan.FromMilliseconds(350) };
-            private readonly DispatcherTimer louder = new() { Interval = TimeSpan.FromMilliseconds(350) };
-            private PlayerSession? session;
-            // Kurz nach einer Bedienung zählt, was hier eingestellt wurde; das Gerät meldet es erst danach.
-            private DateTime seen, holdState, holdPosition, holdVolume;
-            private double at;
-            private bool paused, updating;
+            private readonly FontIcon icon = new() { FontSize = 20 };
+            private readonly TextBlock name = new() { FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+            private readonly TextBlock note = Muted("");
+            private readonly ProgressRing ring = new() { Width = 18, Height = 18, MinWidth = 0, MinHeight = 0, IsActive = false, Visibility = Visibility.Collapsed };
 
-            public Border Root { get; }
+            public Button Root { get; }
 
-            public Card(DevicesList list, string id)
+            public Row(DevicesList list, string key)
             {
-                this.list = list;
-                this.id = id;
-                var panel = new StackPanel { Spacing = 8 };
-
-                var head = Columns(GridLength.Auto, new GridLength(1, GridUnitType.Star));
-                head.ColumnSpacing = 12;
-                head.Children.Add(icon);
-                Grid.SetColumn(name, 1);
-                head.Children.Add(name);
-                panel.Children.Add(head);
-
-                var song = new StackPanel();
-                song.Children.Add(title);
-                song.Children.Add(detail);
-                panel.Children.Add(song);
-
-                var time = Columns(GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto);
-                time.ColumnSpacing = 10;
-                elapsed.VerticalAlignment = total.VerticalAlignment = VerticalAlignment.Center;
-                elapsed.FontSize = total.FontSize = 12;
-                Grid.SetColumn(position, 1);
-                Grid.SetColumn(total, 2);
-                time.Children.Add(elapsed);
-                time.Children.Add(position);
-                time.Children.Add(total);
-                panel.Children.Add(time);
-
-                var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center };
-                toggle = list.Icon("\uF5B0", "Wiedergabe", () =>
+                var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                text.Children.Add(name);
+                text.Children.Add(note);
+                var grid = new Grid { ColumnSpacing = 14 };
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.ColumnDefinitions.Add(new ColumnDefinition());
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.Children.Add(icon);
+                Grid.SetColumn(text, 1);
+                grid.Children.Add(text);
+                Grid.SetColumn(ring, 2);
+                grid.Children.Add(ring);
+                Root = new Button
                 {
-                    var action = paused ? "play" : "pause";
-                    // Die Uhr hält an oder läuft weiter, ohne auf die Antwort zu warten.
-                    at = Now;
-                    seen = DateTime.UtcNow;
-                    paused = !paused;
-                    holdState = DateTime.UtcNow.AddSeconds(4);
-                    Draw();
-                    return Send(api => api.Command(id, action, list.window.lifetime.Token));
-                });
-                buttons.Children.Add(list.Icon("\uE892", "Zurück", () => Send(api => api.Command(id, "previous", list.window.lifetime.Token))));
-                buttons.Children.Add(toggle);
-                buttons.Children.Add(list.Icon("\uE893", "Weiter", () => Send(api => api.Command(id, "next", list.window.lifetime.Token))));
-                panel.Children.Add(buttons);
-
-                volumeRow = Columns(GridLength.Auto, new GridLength(1, GridUnitType.Star));
-                volumeRow.ColumnSpacing = 12;
-                volumeRow.Children.Add(new FontIcon { Glyph = "\uE767", FontSize = 16, VerticalAlignment = VerticalAlignment.Center });
-                Grid.SetColumn(volume, 1);
-                volumeRow.Children.Add(volume);
-                panel.Children.Add(volumeRow);
-
-                var actions = new WrapPanel();
-                send = list.Pill("Meinen Titel dort abspielen", "\uE72A", Hand);
-                actions.Children.Add(send);
-                actions.Children.Add(list.Pill("Hier weiterhören", "\uE896", () =>
-                    list.api is { } api && session is { } now ? list.window.TakeOver(api, now, Now) : Task.CompletedTask));
-                panel.Children.Add(actions);
-                Root = Frame(panel);
-
-                position.ValueChanged += (_, e) =>
-                {
-                    if (updating) return;
-                    at = e.NewValue;
-                    seen = DateTime.UtcNow;
-                    holdPosition = DateTime.UtcNow.AddSeconds(4);
-                    elapsed.Text = Track.Clock(at);
-                    seek.Stop();
-                    seek.Start();
+                    Content = grid, MinHeight = 48, Padding = new Thickness(14, 8, 14, 8), CornerRadius = new CornerRadius(14),
+                    Background = Ink(255, 255, 255, 14), BorderThickness = new Thickness(0),
+                    HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
                 };
-                seek.Tick += (_, _) =>
-                {
-                    seek.Stop();
-                    var to = position.Value;
-                    list.window.Run(() => Send(api => api.Command(id, "seek", list.window.lifetime.Token, position: to)));
-                };
-                volume.ValueChanged += (_, _) =>
-                {
-                    if (updating) return;
-                    holdVolume = DateTime.UtcNow.AddSeconds(4);
-                    louder.Stop();
-                    louder.Start();
-                };
-                louder.Tick += (_, _) =>
-                {
-                    louder.Stop();
-                    var level = volume.Value / 100;
-                    list.window.Run(() => Send(api => api.Command(id, "volume", list.window.lifetime.Token, level: level)));
-                };
+                Root.Click += (_, _) => list.window.Run(() => list.Switch(key));
             }
 
-            private double Now
+            public void Show(string glyph, string label, string hint, bool enabled)
             {
-                get
-                {
-                    var value = at + (paused || session == null ? 0 : (DateTime.UtcNow - seen).TotalSeconds);
-                    return session is { Duration: > 0 } s ? Math.Min(value, s.Duration) : value;
-                }
+                icon.Glyph = glyph;
+                name.Text = label;
+                note.Text = hint;
+                note.Visibility = V(hint.Length > 0);
+                Root.IsEnabled = enabled;
+                AutomationProperties.SetName(Root, "Zu " + label + " wechseln");
             }
 
-            public void Update(PlayerSession next)
+            public void Busy(bool on)
             {
-                // Ein anderer Titel gilt sofort, auch kurz nach dem Spulen.
-                var changed = session?.TrackId != next.TrackId;
-                session = next;
-                var now = DateTime.UtcNow;
-                if (now >= holdState) paused = next.Paused;
-                if (changed || now >= holdPosition) { at = next.Position; seen = now; }
-                var platform = list.platforms.GetValueOrDefault(next.Id.Split(':')[0], "");
-                icon.Glyph = DeviceGlyph(Device.KindOf(next.Id, next.Name, platform));
-                name.Text = next.Name;
-                title.Text = next.Title;
-                updating = true;
-                position.IsEnabled = next.Duration > 0;
-                position.Maximum = Math.Max(1, next.Duration);
-                total.Text = Track.Clock(next.Duration);
-                if (next.Volume is { } level && now >= holdVolume) volume.Value = level * 100;
-                updating = false;
-                volumeRow.Visibility = V(next.Volume != null);
-                AutomationProperties.SetName(position, "Position auf " + next.Name);
-                AutomationProperties.SetName(volume, "Lautstärke auf " + next.Name);
-                var shared = list.window.SharedQueue().Index >= 0;
-                send.IsEnabled = shared;
-                ToolTipService.SetToolTip(send, shared ? null : "Geht mit einem Titel aus der Mediathek");
-                Draw();
-            }
-
-            public void Advance() => Draw();
-
-            private void Draw()
-            {
-                if (session is not { } s) return;
-                detail.Text = string.Join("  ·  ", new[] { s.Artist, paused ? "Pausiert" : "Läuft" }.Where(x => x.Length > 0));
-                ((FontIcon)toggle.Content).Glyph = paused ? "\uF5B0" : "\uF8AE";
-                AutomationProperties.SetName(toggle, paused ? "Fortsetzen" : "Anhalten");
-                ToolTipService.SetToolTip(toggle, paused ? "Fortsetzen" : "Anhalten");
-                if (seek.IsEnabled) return;
-                var value = Now;
-                updating = true;
-                position.Value = value;
-                updating = false;
-                elapsed.Text = Track.Clock(value);
-            }
-
-            private async Task Send(Func<Downtify, Task> command)
-            {
-                if (list.api is not { } api) return;
-                try { await command(api); }
-                catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound)
-                { list.window.Message(list.window.Notice, $"„{session?.Name}“ ist nicht mehr verbunden."); }
-                list.window.devicesChanged = true;
-            }
-
-            // Den laufenden Titel samt Warteschlange dort abspielen und hier pausieren.
-            private async Task Hand()
-            {
-                var window = list.window;
-                var (items, current) = window.SharedQueue();
-                if (current < 0) return;
-                var from = window.media == null ? 0 : window.player.PlaybackSession.Position.TotalSeconds;
-                await Send(async api =>
-                {
-                    await api.Load(id, items.Select(t => t.Id).ToArray(), current, from, window.lifetime.Token);
-                    if (window.loading != null) window.StopSource();
-                    else window.player.Pause();
-                    window.UpdatePlayer();
-                });
+                ring.IsActive = on;
+                ring.Visibility = V(on);
             }
         }
-
-        private static Border Frame(UIElement child) => new()
-        {
-            Background = Ink(255, 255, 255, 14), CornerRadius = new CornerRadius(18), Padding = new Thickness(14, 12, 14, 12), Child = child
-        };
 
         private static TextBlock Muted(string text) => new()
         {
             Text = text, FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)Application.Current.Resources["Muted"]
         };
 
-        private static Grid Columns(params GridLength[] widths)
+        private Button Pill(string label, Func<Task> action)
         {
-            var grid = new Grid();
-            foreach (var width in widths) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-            return grid;
-        }
-
-        private static string Line(string title, string artist) => artist.Length == 0 ? title : title + " – " + artist;
-
-        private Button Icon(string glyph, string label, Func<Task> action)
-        {
-            var button = new Button
-            {
-                Content = new FontIcon { Glyph = glyph, FontSize = 16 }, Style = (Style)Application.Current.Resources["IconButton"],
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            AutomationProperties.SetName(button, label);
-            ToolTipService.SetToolTip(button, label);
-            button.Click += (_, _) => window.Run(action);
-            return button.Press(1.12f, .9f);
-        }
-
-        private Button Pill(string label, string? glyph, Func<Task> action)
-        {
-            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            if (glyph != null) content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 14 });
-            content.Children.Add(new TextBlock { Text = label });
             var button = new PillButton
             {
-                Content = content, Style = (Style)Application.Current.Resources["Pill"], Padding = new Thickness(16, 0, 16, 0),
+                Content = label, Style = (Style)Application.Current.Resources["Pill"], Padding = new Thickness(16, 0, 16, 0),
                 MinHeight = 36, Height = 36, HorizontalAlignment = HorizontalAlignment.Left
             };
             AutomationProperties.SetName(button, label);

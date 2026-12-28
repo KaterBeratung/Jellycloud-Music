@@ -16,7 +16,7 @@ const episode={id:1,title:"Im Studio",filename:"Podcasts/Studio/Test.wav",durati
 const sockets=new Set(), activity=[], commands=[];
 // Zwei andere Geräte: ein iPhone mit Lautstärke und ein Browser ohne.
 const players=[
- {id:"dev2:phone",player:"phone",client:"iPhone · Testhandy",track:{track_id:"t2",title:"Wellen",artist:"Studio Nord",duration:24},paused:false,position:7,volume:0.6,queue:{items:[{track_id:"t1"},{track_id:"t2"},{track_id:"t3"}],index:1},current:false},
+ {id:"dev2:phone",player:"phone",client:"iPhone · Testhandy",track:{track_id:"t2",title:"Wellen",artist:"Studio Nord",duration:24},paused:false,position:7,volume:0.6,queue:{items:[{track_id:"t1",title:"Abendrot",artist:"Studio Nord",duration:24},{track_id:"t2",title:"Wellen",artist:"Studio Nord",duration:24},{track_id:"t3",title:"Stadtlichter",artist:"Orion",duration:24}],index:1},current:false},
  {id:":tab",player:"tab",client:"Firefox on Windows",track:{track_id:"t5",title:"Panorama",artist:"Mira",duration:24},paused:true,position:12,queue:null,current:false}
 ];
 const server=http.createServer(async(req,res)=>{
@@ -81,7 +81,22 @@ const server=http.createServer(async(req,res)=>{
  if(path==="/api/activity/playback"){activity.push(body);return send({ok:true})}
  if(path==="/api/auth/status")return send({signed_in:true,via:"device",device:{id:"dev1",name:"Windows · Testgerät"}});
  if(path==="/api/playback/sessions")return send(players);
- if(path==="/api/playback/command"||path==="/api/playback/transfer"){commands.push({path,...body});return send({ok:true})}
+ if(path==="/api/playback/command"||path==="/api/playback/transfer"){
+  commands.push({path,...body});
+  // Die Geräte folgen den Befehlen, damit ein Wechsel zu sehen ist.
+  const player=players.find(p=>p.id===body.id);
+  if(player){
+   if(path.endsWith("/transfer")||body.action==="pause")player.paused=true;
+   if(body.action==="play")player.paused=false;
+   if(body.action==="seek")player.position=body.position;
+   if(body.action==="volume")player.volume=body.level;
+   if(body.action==="load"){
+    const item=body.queue.items[body.queue.index], known=tracks.find(t=>t.id===item.track_id);
+    Object.assign(player,{track:{...item,title:item.title||known?.title},queue:body.queue,position:body.position,paused:false});
+   }
+  }
+  return send({ok:true});
+ }
  if(path==="/api/stream/file"){res.setHeader("Content-Type","audio/wav");res.setHeader("Content-Length",wav.length);return res.end(wav)}
  if(path==="/api/download/batch"){
   jobs.push({song:body.songs[0],status:"done",progress:100});return send({count:1});

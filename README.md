@@ -45,9 +45,9 @@ Solange die App verbunden ist, meldet sie an Downtify, was läuft oder pausiert 
 
 ## Geräte
 
-„Geräte“ in der Player-Leiste zeigt, was mit deinem Konto anderswo läuft, ohne Verwaltung und ohne Passwort. Bei jedem Gerät stehen Name, Titel und Position; du kannst dort anhalten, fortsetzen, vor- und zurückspringen, spulen und, wenn das Gerät eine meldet, die Lautstärke regeln. „Meinen Titel dort abspielen“ gibt Titel und Warteschlange hinüber und pausiert hier, „Hier weiterhören“ holt sie her. Diese App lässt sich genauso fernsteuern, auch pausiert (bis 30 Minuten nach dem Anhalten), solange „Live-Aktivität und Fernsteuerung“ eingeschaltet ist.
+Spielt hier nichts und läuft mit deinem Konto anderswo Musik, zeigt die Player-Leiste diesen Titel mit einem Streifen „Wiedergabe über …“. Wiedergabe, Pause, Titelwechsel, Spulen und, wenn das Gerät eine meldet, die Lautstärke wirken dann auf das andere Gerät. „Geräte“ in der Player-Leiste (oder ein Klick auf den Streifen) zeigt, wo die Musik gerade ist, und darunter die anderen Geräte: Ein Klick, und sie läuft dort an derselben Stelle weiter, mit „Dieser PC“ holst du sie her. Das geht mit Titeln der Mediathek und mit gestreamten (Mixe, Top 100, Suche), ohne Verwaltung und ohne Passwort; an den Browser-Player nur mit Titeln der Mediathek. Diese App lässt sich genauso fernsteuern, auch pausiert (bis 30 Minuten nach dem Anhalten), solange „Live-Aktivität und Fernsteuerung“ eingeschaltet ist.
 
-Die App meldet sich als „Windows · Rechnername“ an; oben in der Liste lässt sich der Name ändern (bis 40 Zeichen). Sofort auf den Server übertragen wird er nur nach einer Anmeldung mit Passwort, sonst gilt er ab der nächsten Anmeldung.
+Die App meldet sich als „Windows · Rechnername“ an; unten in der Liste lässt sich der Name ändern (bis 40 Zeichen). Sofort auf den Server übertragen wird er nur nach einer Anmeldung mit Passwort, sonst gilt er ab der nächsten Anmeldung.
 
 ## Verwaltung
 

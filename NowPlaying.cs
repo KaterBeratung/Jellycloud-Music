@@ -73,6 +73,8 @@ public sealed partial class MainWindow
     // Beim Überfahren des kleinen Covers: Pfeile zum Vergrößern, in der großen Ansicht zum Verkleinern.
     private void ShowExpandHint(object sender,RoutedEventArgs e)
     {
+        // Gespiegelt öffnet das Cover die Geräteliste.
+        if(mirror!=null)return;
         ExpandGlyph.Glyph=page=="Player" ? "\uE73F" : "\uE740";
         ExpandHint.Opacity=1;
         Motion.Scale(ExpandGlyph,1,220);
@@ -91,6 +93,7 @@ public sealed partial class MainWindow
 
     private void QueueView(object sender,RoutedEventArgs e)
     {
+        if(mirror!=null && !(page=="Player" && ReferenceEquals(sender,ExpandButton))){ShowDevices(ExpandButton,e);return;}
         if(queue.Current==null)return;
         // Der Knopf in der Leiste schließt die große Ansicht wieder, das Cover auch.
         if(page=="Player" && ReferenceEquals(sender,ExpandButton)){Back(sender,e);HideExpandHint(sender,e);return;}

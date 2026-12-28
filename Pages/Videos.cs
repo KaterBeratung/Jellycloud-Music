@@ -64,8 +64,7 @@ public sealed partial class MainWindow
     {
         if (queue.Current is not { } track) return;
         videoMode = on;
-        if (media != null) seekAfterOpen = player.PlaybackSession.Position.TotalSeconds;
-        StartTrack(track);
+        StartTrack(track, media != null ? player.PlaybackSession.Position.TotalSeconds : 0);
     }
 
     private void ToggleVideo(object sender, RoutedEventArgs e) => SwitchVideo(clip == null && preparing == null);
