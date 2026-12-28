@@ -1,10 +1,7 @@
-Neue Mixe, Gerätewechsel mit einem Klick und eine Anzeige für Discord.
+Die Knöpfe behalten beim Überfahren ihre Farbe, und was du hier startest, spielt auf dem Gerät, das gerade läuft.
 
-- „Für dich gemixt“ auf der Startseite: Mix der Woche, Release Radar und bis zu sechs Mixtapes
-- Top 100 Deutschland, Top 100 Global und Genre-Mixe mit eigenen Covern; über „+“ kommt dein eigenes Genre dazu
-- Die Wiedergabe wechselst du jetzt mit einem Klick direkt in der Player-Leiste
-- Spielt ein anderes Gerät, zeigt die Leiste seinen Titel mit „Wiedergabe über …“, und du steuerst es von hier
-- Beim Wechsel gehen auch gestreamte Titel mit (Mixe, Top 100, Suche); am iPhone braucht es dafür die neue App-Version
-- Dein PC heißt für die anderen Geräte jetzt „Windows · Rechnername“; umbenennen kannst du ihn in der Geräteliste
-- Auf Wunsch zeigt Discord mit Cover, was du hörst („Einstellungen“, „Wiedergabe“, voreingestellt aus)
-- Die Info-Seite hat kein Impressum mehr
+- Play-Knöpfe auf Alben, Playlists, Mixen und Künstlern werden beim Überfahren nicht mehr durchsichtig, der Update-Knopf oben nicht mehr grau
+- Die gewählte Seite in der Seitenleiste, die Reiter im großen Player und die Filter folgen jetzt deiner Akzentfarbe, ebenso einige Stellen, die noch blau oder lavendel waren
+- Spielt gerade ein anderes Gerät, starten ein hier gewählter Titel, ein Album, eine Playlist oder ein Mix dort
+- Der Streifen „Wiedergabe über …“ sieht beim Überfahren gleich aus, ragt nicht mehr aus dem Fenster und zeigt kurze Gerätenamen
+- Einstellungen wie die Anzeige auf Discord bleiben erhalten, auch wenn die App zweimal offen war
