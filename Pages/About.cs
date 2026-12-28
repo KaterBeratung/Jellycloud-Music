@@ -7,7 +7,7 @@ using Microsoft.UI.Xaml.Media;
 
 namespace JellycloudMusic;
 
-// Unten in den Einstellungen: Info mit Version, Datenschutz, Lizenzen und Impressum. Alles geht auch ohne Server.
+// Unten in den Einstellungen: Info mit Version, Datenschutz und Lizenzen. Alles geht auch ohne Server.
 public sealed partial class MainWindow
 {
     private const string PrivacyPage = "https://jellycloud.de/datenschutz/music/";
@@ -23,7 +23,7 @@ public sealed partial class MainWindow
     {
         AboutArea.Children.Clear();
         var kit = new PageKit(this, AboutArea, null, lifetime.Token);
-        NavRow(kit, kit.Card(), "\uE946", "Info", "Version, Datenschutz, Lizenzen, Impressum", InfoView);
+        NavRow(kit, kit.Card(), "\uE946", "Info", "Version, Datenschutz, Lizenzen", InfoView);
     }
 
     // Eine Zeile, die auf eine Unterseite führt.
@@ -51,14 +51,6 @@ public sealed partial class MainWindow
         page.Row(card, "Jellycloud Music", "Version " + AppVersion, icon);
         NavRow(page, card, "\uE72E", "Datenschutz", "Was die App speichert und wohin sie sich verbindet", PrivacyView);
         NavRow(page, card, "\uE8A5", "Lizenzen", "Enthaltene Bausteine und Marken", LicensesView);
-
-        page.Heading("Impressum");
-        var imprint = page.Card();
-        imprint.Padding = new Thickness(0, 6, 0, 6);
-        imprint.Spacing = 10;
-        imprint.Children.Add(new TextBlock { Text = "Angaben nach § 5 DDG", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        imprint.Children.Add(Prose("Alexander Schulze\nAm Tyrol 3\n58675 Hemer"));
-        imprint.Children.Add(Prose("E-Mail: info@jellycloud.de"));
         return Task.CompletedTask;
     }, NeedsServer: false);
 
