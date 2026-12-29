@@ -471,11 +471,11 @@
    </Border>
    <Border Grid.Row="3" Grid.ColumnSpan="2" Margin="8" CornerRadius="20" Background="{StaticResource BarBrush}" BorderThickness="1" BorderBrush="#18FFFFFF" Padding="14,8,14,8" Tapped="BarTapped">
     <Grid x:Name="PlayerBar" ColumnDefinitions="*,1.5*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16">
-     <Grid x:Name="NowBlock" Grid.RowSpan="2" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
-      <Button x:Name="ExpandButton" Click="QueueView" AutomationProperties.Name="Großer Player" ToolTipService.ToolTip="Großer Player" Background="Transparent" BorderThickness="0" Padding="0" CornerRadius="12" PointerEntered="ShowExpandHint" PointerExited="HideExpandHint" GotFocus="ShowExpandHint" LostFocus="HideExpandHint">
+     <Grid x:Name="NowBlock" Grid.RowSpan="2" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center" Background="Transparent" PointerWheelChanged="BarSwipe">
+      <Button x:Name="ExpandButton" Click="QueueView" AutomationProperties.Name="Großer Player" ToolTipService.ToolTip="Großer Player" Background="Transparent" BorderThickness="0" Padding="0" CornerRadius="12" PointerEntered="ShowExpandHint" PointerExited="HideExpandHint" GotFocus="ShowExpandHint" LostFocus="HideExpandHint" ContextRequested="CurrentContext">
        <Border Background="#282737" CornerRadius="12" Width="58" Height="58"><Grid><FontIcon Glyph="&#xE8D6;" Foreground="{StaticResource Accent}"/><Image x:Name="Artwork" Stretch="UniformToFill"/><Grid x:Name="ExpandHint" Background="#8C000000" Opacity="0" IsHitTestVisible="False"><FontIcon x:Name="ExpandGlyph" Glyph="&#xE740;" FontSize="20" Foreground="White"/></Grid></Grid></Border>
       </Button>
-      <StackPanel x:Name="NowText" Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+      <StackPanel x:Name="NowText" Grid.Column="1" VerticalAlignment="Center" Spacing="1" Background="Transparent" ContextRequested="CurrentContext">
        <Grid ColumnDefinitions="Auto,*">
         <PathIcon x:Name="NowSpark" Visibility="Collapsed" Data="M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z" Foreground="{StaticResource Accent}" Margin="0,0,6,0" VerticalAlignment="Center" AutomationProperties.Name="Vorschlag"/>
         <local:LinkButton x:Name="SongTitle" Grid.Column="1" Content="Keine Wiedergabe" Style="{StaticResource Link}" FontSize="14" FontWeight="SemiBold" Foreground="#F5F5F7" Click="CurrentAlbum"/>

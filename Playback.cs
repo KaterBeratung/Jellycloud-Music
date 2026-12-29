@@ -20,6 +20,10 @@ public sealed partial class MainWindow
     private MediaRelay? radio;
     private bool updating;
     private double seekAfterOpen;
+    // Geladen wird, ohne loszuspielen: Wer pausiert weiterschaltet, bleibt pausiert.
+    private bool hold;
+    // Der letzte Titel ließ sich nicht abspielen; „Weiter“ versucht den nächsten dann wieder mit Ton.
+    private bool broke;
 
     private const string NoSpeaker = "Kein Audioausgabegerät gefunden. Verbinde Lautsprecher oder Kopfhörer und starte die Wiedergabe erneut.";
     private static bool HasSpeaker => !string.IsNullOrEmpty(Windows.Media.Devices.MediaDevice.GetDefaultAudioRenderId(Windows.Media.Devices.AudioDeviceRole.Default));
@@ -59,6 +63,7 @@ public sealed partial class MainWindow
         {
             if (closed || media == null) return;
             StopSource();
+            broke = true;
             ShowVideo();
             Message(Notice, !HasSpeaker
                 ? NoSpeaker
@@ -212,8 +217,14 @@ public sealed partial class MainWindow
     {
         // Auch wer am Ende weiterklickt, bekommt Neues statt wieder den ersten Titel.
         if (step > 0 && repeatMode == 0 && settings.KeepPlaying && queue.Current is { Podcast: null } && queue.Index == queue.Items.Count - 1) Extend();
-        if (queue.Move(step, true) is { } track) StartTrack(track);
+        var paused = Resting;
+        if (queue.Move(step, true) is { } track) StartTrack(track, paused: paused);
     }
+
+    // Steht die Wiedergabe gerade, und soll sie das nach einem Titelwechsel auch?
+    private bool Resting => loading != null ? hold : media == null ? !broke
+        : player.PlaybackSession.PlaybackState is not (MediaPlaybackState.Playing or MediaPlaybackState.Buffering)
+            && (hold || player.PlaybackSession.PlaybackState == MediaPlaybackState.Paused);
 
     private void Next(object sender, RoutedEventArgs e) => BarSkip(1);
     private void Previous(object sender, RoutedEventArgs e) => BarSkip(-1);
@@ -222,9 +233,11 @@ public sealed partial class MainWindow
     private MusicVideo? ClipFor(Track track) => videoMode && page == "Player" ? VideoOf(track) : track.Video;
 
     // at: Stelle, an der der Titel weiterläuft, etwa nach der Übernahme von einem anderen Gerät.
-    private async void StartTrack(Track track, double at = 0)
+    private async void StartTrack(Track track, double at = 0, bool paused = false)
     {
         turn++;
+        hold = paused;
+        broke = false;
         seekAfterOpen = at;
         // Auch wenn die Warteschlange älter ist als der Download: erst in der Mediathek nachsehen.
         if (track.Stream is { } wanted && Known(wanted) is { } here) track = queue.Replace(track, here);
@@ -319,7 +332,7 @@ public sealed partial class MainWindow
             info.MusicProperties.AlbumTitle = track.Album;
             item.ApplyDisplayProperties(info);
             player.Source = item;
-            player.Play();
+            if (!hold) player.Play();
             timer.Start();
             ShowSystemCover(item, track);
         }
@@ -327,6 +340,7 @@ public sealed partial class MainWindow
         {
             if (ct.IsCancellationRequested) return;
             StopSource();
+            broke = true;
             ShowVideo();
             HandleError(ex);
         }
@@ -360,14 +374,15 @@ public sealed partial class MainWindow
 
     private void Toggle(object sender, RoutedEventArgs e)
     {
-        if (loading != null) { StopSource(); UpdatePlayer(); return; }
+        // Beim pausierten Weiterschalten heißt ein Druck während des Ladens: doch gleich abspielen.
+        if (loading != null) { if (hold) hold = false; else StopSource(); UpdatePlayer(); return; }
         if (media == null)
         {
             if (queue.Current is { } track) StartTrack(track, seekAfterOpen);
             else if(queue.Items.Count>0)StartTrack(queue.Pick(0)); else PlayVisible(sender, e);
         }
         else if (player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) player.Pause();
-        else { pausing = false; player.Play(); }
+        else { pausing = hold = false; player.Play(); }
         UpdatePlayer();
     }
 
@@ -399,7 +414,7 @@ public sealed partial class MainWindow
         Elapsed.Text = Track.Clock(position);
         Total.Text = Track.Clock(duration);
         var shown = PlayIcon.Glyph;
-        PlayIcon.Glyph = loading != null ? "\uE71A" : media != null &&
+        PlayIcon.Glyph = loading != null && !hold ? "\uE71A" : media != null &&
             session.PlaybackState == MediaPlaybackState.Playing ? "\uF8AE" : "\uF5B0";
         PlayIcon.Margin = new Thickness(PlayIcon.Glyph == "\uF5B0" ? 2 : 0, 0, 0, 0);
         if (shown != PlayIcon.Glyph) Motion.Pop(PlayIcon);

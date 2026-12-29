@@ -27,7 +27,8 @@ public sealed partial class MainWindow
         {
             var paused = player.PlaybackSession.PlaybackState == MediaPlaybackState.Paused;
             if (paused) pausing = false;
-            return loading != null || media != null && !paused && !pausing;
+            return loading != null || media != null && !paused && !pausing
+                && (!hold || player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing);
         }
     }
 

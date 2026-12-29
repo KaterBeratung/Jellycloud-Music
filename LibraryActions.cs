@@ -126,30 +126,39 @@ public sealed partial class MainWindow
         e.Handled=true;
         ShowSongMenu(t,container);
     }
-    private void ShowSongMenu(Track t,FrameworkElement anchor)
+    // current: das Menü des laufenden Titels. Ihn reiht man nicht noch einmal ein; dafür stehen Album und
+    // Künstler mit Namen da.
+    private void ShowSongMenu(Track t,FrameworkElement anchor,bool current=false,Windows.Foundation.Point? at=null)
     {
         var fly=new MenuFlyout();
         void Item(string label,string glyph,Action action)=>fly.Items.Add(Entry(label,glyph,action));
+        void Under(string label,string name,string glyph,Action action)=>fly.Items.Add(current?Named(label,name,glyph,action):Entry(label,glyph,action));
+        // Ein Radiosender ist kein Titel der Mediathek: kein Speichern, keine Playlist, keine Angaben zur Datei.
+        var station=t.Id=="radio:live";
+        var own=t.InLibrary && !station;
         if(t.Podcast is {Filename:null})
             Item("Folge auf den Server laden",Icons.ToServer,()=>DownloadEpisode(t,false));
-        else
+        else if(!current)
         {
             Item("Als Nächstes spielen","\uE893",()=>AddQueue(t,true));
             Item("Zur Warteschlange hinzufügen","\uE8FD",()=>AddQueue(t,false));
         }
-        if(t.Podcast==null && t.Artist.Length>0) Item("Link zum Teilen kopieren","\uE72D",()=>Run(()=>ShareTrack(t)));
+        if(t.Podcast==null && !station && t.Artist.Length>0) Item("Link zum Teilen kopieren","\uE72D",()=>Run(()=>ShareTrack(t)));
+        if(current && queue.Current?.Id==t.Id) Item("Angaben zum Titel","\uE946",ShowFacts);
+        if(current && t.Podcast!=null) Item("Zur Sendung","\uE8D6",()=>OpenArtist(t,anchor));
         if(t.Stream is {} entry && server!=null)
         {
             if(HasHeart(t)) Item(Liked(t)?"Aus Favoriten entfernen":"Zu Favoriten hinzufügen",Liked(t)?"\uEB52":"\uEB51",()=>ToggleHeart(t));
             fly.Items.Add(ServerItem(entry,true));
-            Item("Zum Künstler","\uE77B",()=>OpenArtist(t,anchor));
+            if(current && t.Album.Length>0) Under("Zum Album",t.Album,"\uE93C",()=>OpenAlbum(t));
+            Under("Zum Künstler",t.Artist,"\uE77B",()=>OpenArtist(t,anchor));
         }
-        if(t.InLibrary && server is {LibraryOnly:false})
+        if(own && server is {LibraryOnly:false})
         {
             if(VideoOf(t)!=null) Item("Musikvideo ansehen","\uE714",()=>ShowVideoOf(t));
             else Item("Musikvideo suchen","\uE714",()=>Open(VideoSearchView(t.Artist+" "+t.Title)));
         }
-        if(t.InLibrary)
+        if(own)
         {
             if(HasHeart(t)) Item(likes.Contains(t.Id)?"Aus Favoriten entfernen":"Zu Favoriten hinzufügen",likes.Contains(t.Id)?"\uEB52":"\uEB51",()=>ToggleLike(t));
             var choices=playlists.Where(p=>p.Writable).ToArray();
@@ -164,8 +173,8 @@ public sealed partial class MainWindow
                 }
                 fly.Items.Add(sub);
             }
-            if(detail?.List is {Writable:true} current)
-                Item("Aus dieser Playlist entfernen","\uE738",async()=>await ChangeList(current.Name,t,true));
+            if(!current && detail?.List is {Writable:true} open)
+                Item("Aus dieser Playlist entfernen","\uE738",async()=>await ChangeList(open.Name,t,true));
             if(server!=null && offline!=null)
                 {
                 var kept=offline.Find(t)!=null;
@@ -175,12 +184,51 @@ public sealed partial class MainWindow
                 fly.Items.Add(item);
             }
             fly.Items.Add(new MenuFlyoutSeparator());
-            if(FindAlbum(t)!=null) Item("Zum Album","\uE93C",()=>OpenAlbum(t));
-            Item("Zum Künstler","\uE77B",()=>OpenArtist(t,anchor));
+            if(FindAlbum(t)!=null) Under("Zum Album",t.Album,"\uE93C",()=>OpenAlbum(t));
+            Under("Zum Künstler",t.Artist,"\uE77B",()=>OpenArtist(t,anchor));
         }
         if(ShowInPlaylist(t) is {} shown) fly.Items.Add(shown);
-        ExtendSongMenu(t,fly.Items);
-        fly.ShowAt(anchor);
+        if(!station) ExtendSongMenu(t,fly.Items);
+        if(fly.Items.Count==0)return;
+        if(at is { } point) fly.ShowAt(anchor,new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions{Position=point});
+        else fly.ShowAt(anchor);
+    }
+
+    // Die Angaben zum laufenden Titel stehen im großen Player.
+    private void ShowFacts()
+    {
+        playerTab=3;
+        if(page=="Player")DisplayPlayer(); else Go("Player",remember:true);
+    }
+
+    // Menüzeile mit dem Namen klein darunter. Das kann der Standardeintrag nicht, deshalb bekommt sein Textfeld
+    // beim Erscheinen eine zweite Zeile.
+    private static MenuFlyoutItem Named(string label,string name,string glyph,Action action)
+    {
+        var item=Entry(label,glyph,action);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item,label+" · "+name);
+        item.Loaded+=(_,_)=>
+        {
+            if(Field(item) is not { } text)return;
+            text.MaxWidth=280;
+            text.TextTrimming=TextTrimming.CharacterEllipsis;
+            text.Inlines.Clear();
+            text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run{Text=label});
+            text.Inlines.Add(new Microsoft.UI.Xaml.Documents.LineBreak());
+            text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run{Text=name,FontSize=12,Foreground=(Brush)Application.Current.Resources["Muted"]});
+        };
+        return item;
+
+        static TextBlock? Field(DependencyObject root)
+        {
+            for(var i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)
+            {
+                var child=VisualTreeHelper.GetChild(root,i);
+                if(child is TextBlock {Name:"TextBlock"} found)return found;
+                if(Field(child) is { } deeper)return deeper;
+            }
+            return null;
+        }
     }
 
     // „Auf den Server laden“ im Menü, mit dem Stand: unterwegs oder schon dort.

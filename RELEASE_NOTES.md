@@ -1,7 +1,6 @@
-Das Herz steht jetzt bei jedem Titel, und Playlists bekommen ein Suchfeld.
+Die Leiste unten kann mehr, und Pause bleibt Pause.
 
-- Auch Titel, die noch nicht auf deinem Server liegen, haben ein Herz: Ein Klick lädt den Titel auf den Server, und sobald er dort ist, wird er Favorit
-- „Auf diesem PC speichern“ (Pfeil) und „Auf den Server laden“ (Wolke) sehen jetzt verschieden aus
-- Playlists ohne eigenes Bild zeigen die Cover von vier Alben
-- Auf Album- und Playlist-Seiten gibt es ein Feld „Suchen“ (Strg+F)
-- Ein Knopf neben „Abspielen“ speichert das Album oder die Playlist auf diesen PC
+- Ein Rechtsklick auf Cover, Titel oder Künstler in der Leiste öffnet das Menü des laufenden Titels, mit den Namen von Album und Künstler und mit „Angaben zum Titel“
+- Weiter und Zurück lassen eine angehaltene Wiedergabe angehalten, auch über die Medientasten
+- Touchpad: Mit zwei Fingern seitwärts über dem Titel wischen springt zum nächsten oder vorigen Titel
+- Im „…“-Menü der Leiste gibt es „Als Nächstes spielen“ und „Zur Warteschlange“ nicht mehr, der Titel läuft ja schon

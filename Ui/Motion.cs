@@ -61,15 +61,25 @@ public static class Motion
         visual.StartAnimation("Scale", bounce);
     }
 
+    // Seitlich versetzt, solange eine Geste daran zieht.
+    public static void Shift(UIElement element, float x)
+    {
+        if (!On) return;
+        ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.StopAnimation("Translation.X");
+        visual.Properties.InsertVector3("Translation", new Vector3(x, 0, 0));
+    }
+
     // Einmaliges Hereingleiten beim Wechseln von Seite, Reiter oder Titel.
-    public static void Enter(UIElement element, float fromY = 14, int milliseconds = 260, float fromX = 0)
+    public static void Enter(UIElement element, float fromY = 14, int milliseconds = 260, float fromX = 0, bool fade = true)
     {
         if (!On) return;
         ElementCompositionPreview.SetIsTranslationEnabled(element, true);
         var visual = ElementCompositionPreview.GetElementVisual(element);
         visual.StartAnimation("Translation.X", Value(visual.Compositor, 0, milliseconds, fromX));
         visual.StartAnimation("Translation.Y", Value(visual.Compositor, 0, milliseconds, fromY));
-        visual.StartAnimation("Opacity", Value(visual.Compositor, 1, milliseconds, 0));
+        if (fade) visual.StartAnimation("Opacity", Value(visual.Compositor, 1, milliseconds, 0));
     }
 
     public static void FadeIn(UIElement element, int milliseconds = 280)

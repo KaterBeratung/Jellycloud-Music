@@ -1,6 +1,7 @@
 using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Windows.Media.Playback;
 
 namespace JellycloudMusic;
@@ -120,6 +121,14 @@ public sealed partial class MainWindow
 
     private void CurrentMenu(object sender, RoutedEventArgs e)
     {
-        if (Shown is { } track) ShowSongMenu(track, (FrameworkElement)sender);
+        if (Shown is { } track) ShowSongMenu(track, (FrameworkElement)sender, current: true);
+    }
+
+    // Rechtsklick (oder langer Druck, Umschalt+F10) auf Cover, Titel oder Künstler in der Leiste.
+    private void CurrentContext(UIElement sender, ContextRequestedEventArgs e)
+    {
+        if (Shown is not { } track) return;
+        e.Handled = true;
+        ShowSongMenu(track, (FrameworkElement)sender, current: true, at: e.TryGetPosition(sender, out var point) ? point : null);
     }
 }
