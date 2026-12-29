@@ -40,13 +40,17 @@ public sealed partial class MainWindow
         if (server is not { } api) return;
         var found = (await api.Get("api/artists/search?query=" + Downtify.Q(name), lifetime.Token)).Items();
         if (found.Length == 0) { Message(Notice, "Kein passender Künstler gefunden · " + name); return; }
-        var match = found.FirstOrDefault(a => a.Str("name").Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (match.ValueKind == JsonValueKind.Undefined)
+        // Von selbst nur, wenn es genau einen dieses Namens gibt und er genau so geschrieben ist. Sonst würde
+        // Downtify womöglich die Titel eines anderen laden.
+        var same = Music.Namesakes(found, name, a => a.Str("name"));
+        var match = same.FirstOrDefault();
+        if (same.Length != 1 || match.Str("name") != name)
         {
-            var options = found.Select((a, i) => (i.ToString(), a.Str("name"))).ToArray();
+            var offered = same.Length > 0 ? same : found;
+            var options = offered.Select((a, i) => (i.ToString(), a.Str("name"))).ToArray();
             var choice = await Ask("Welcher Künstler?", "Weiter", new Input("Treffer", "0", Options: options));
             if (choice == null) return;
-            match = found[int.Parse(choice[0])];
+            match = offered[int.Parse(choice[0])];
         }
         var url = match.Str("url");
         if (url.Length == 0) url = "https://music.youtube.com/channel/" + match.Str("artist_id");

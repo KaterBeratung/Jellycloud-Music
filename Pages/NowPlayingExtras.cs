@@ -147,7 +147,7 @@ public sealed partial class MainWindow
         if (server is { LibraryOnly: false } api)
         {
             var found = await api.Get($"api/finder/search?query={Downtify.Q(artist)}&limit=10", lifetime.Token);
-            var id = found.Items("artists").FirstOrDefault(a => a.Str("name").Equals(artist, StringComparison.OrdinalIgnoreCase)).Str("artist_id");
+            var id = Music.Namesakes(found.Items("artists"), artist, a => a.Str("name")).FirstOrDefault().Str("artist_id");
             if (id.Length > 0)
             {
                 var data = await api.Get($"api/finder/artist?artist_id={Downtify.Q(id)}&lang=de", lifetime.Token);

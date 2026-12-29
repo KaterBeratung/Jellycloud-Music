@@ -326,6 +326,9 @@ Check(sorted.Length==2 && sorted[0].Tracks[0].Id=="t3","Albumgruppierung und Tit
 var shared=Music.Artists([tracks[0] with {Id="s1",Artist="A"},tracks[0] with {Id="s2",Artist="B"},tracks[0] with {Id="s3",Artist="A, B"}]);
 Check(shared.Single(a=>a.Name=="A").Tracks.Length==2 && shared.Single(a=>a.Name=="B").Tracks.Length==2 && shared.Single(a=>a.Name=="A, B").Tracks.Length==1,
     "Gemeinsame Titel stehen bei jedem Künstler");
+string[] spelled=["Umbrella","Umbrellas","UMBRELLA"];
+Check(Music.Namesakes(spelled,"UMBRELLA",x=>x) is ["UMBRELLA","Umbrella"] && Music.Namesakes(spelled,"umbrella",x=>x) is ["Umbrella","UMBRELLA"]
+    && Music.Namesakes(spelled,"Regen",x=>x).Length==0,"Gleichnamige Künstler: die exakte Schreibweise zuerst");
 var repeated=Music.Resolve(["t1","t2","t1"],tracks.ToDictionary(t=>t.Id));
 queue.Set(repeated,repeated[2]);
 Check(queue.Index==2,"Zweites Vorkommen startet an der richtigen Position");

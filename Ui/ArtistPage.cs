@@ -29,7 +29,7 @@ public sealed partial class MainWindow
             if (key == null)
             {
                 var found = await kit.Api.Get($"api/finder/search?query={Downtify.Q(name)}&limit=10", kit.Ct);
-                var match = found.Items("artists").FirstOrDefault(a => a.Str("name").Equals(name, StringComparison.OrdinalIgnoreCase));
+                var match = Music.Namesakes(found.Items("artists"), name, a => a.Str("name")).FirstOrDefault();
                 key = match.Str("artist_id");
             }
             if (key.Length == 0)
@@ -180,7 +180,7 @@ public sealed partial class MainWindow
             try
             {
                 var found = await api.Get($"api/finder/search?query={Downtify.Q(name)}&limit=5", lifetime.Token);
-                var match = found.Items("artists").FirstOrDefault(a => a.Str("name").Equals(name, StringComparison.OrdinalIgnoreCase));
+                var match = Music.Namesakes(found.Items("artists"), name, a => a.Str("name")).FirstOrDefault();
                 address = match.Str("cover_url", match.Str("picture_url"));
             }
             // Ohne Foto bleibt das eigene Cover stehen.

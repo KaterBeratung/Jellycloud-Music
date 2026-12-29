@@ -38,6 +38,11 @@ public static class Music
             .OrderBy(a => a.Name).ToArray();
     }
 
+    // Die Treffer dieses Namens, die exakte Schreibweise zuerst: „UMBRELLA“ ist oft ein anderer als „Umbrella“.
+    public static T[] Namesakes<T>(IEnumerable<T> found, string name, Func<T, string> nameOf) => found
+        .Where(x => nameOf(x).Equals(name, StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(x => nameOf(x) == name).ToArray();
+
     public static Track[] Resolve(IEnumerable<string> ids, Dictionary<string,Track> index) =>
         ids.Where(index.ContainsKey).Select(id => index[id] with {}).ToArray();
 
