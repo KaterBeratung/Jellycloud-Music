@@ -535,6 +535,24 @@ using(var found=JsonDocument.Parse("""{"data":[{"title":"Lied (Live)","artist":{
 var song=Entry("""{"name":"Lied","artists":["Wer"],"song_id":"abcdefghijk","duration":200,"album_name":"Platte","cover_url":"https://bild.invalid/c.jpg"}""");
 Check(Downtify.VideoIdOf(song)=="abcdefghijk" && Downtify.VideoIdOf(Entry("""{"name":"x","song_id":"4uLU6hMCjMI75M1A2tKUQC"}"""))==null,"Videokennung erkennen");
 Check(song.ToTrack() is {InLibrary:false,Album:"Platte",Duration:200,CoverUrl:"https://bild.invalid/c.jpg"} && Entry("""{"name":"x","cover_url":"file:///c:/x"}""").Cover==null,"Katalogtitel als Wiedergabetitel");
+// Welcher Treffer der Suche derselbe Titel ist; "|" trennt Künstler.
+CatalogEntry Hit(string name,string artists,double duration,string id="aaaaaaaaaaa")=>new(JsonSerializer.SerializeToElement(new{name,artists=artists.Split('|'),duration,song_id=id}));
+var sought=Entry("""{"name":"Vermissen","artists":["Juju"],"duration":161,"url":"https://open.spotify.com/track/x"}""");
+Check(SongMatch.Find(sought,[Hit("Live Bitch","Juju",162),Hit("Vermissen","PLUMA.V",161),Hit("Vermissen (Nachtigaller Remix)","Juju",164),
+    Hit("Vermissen (feat. Henning May)","Juju|Henning May",162,"bbbbbbbbbbb")]) is {} right && Downtify.VideoIdOf(right)=="bbbbbbbbbbb"
+    && SongMatch.Find(sought,[Hit("Live Bitch","Juju",162),Hit("Vermissen","PLUMA.V",161)])==null,"Falsches Lied mit passender Länge abweisen");
+Check(SongMatch.Find(sought,[Hit("Vermissen","Juju",191)])!=null && SongMatch.Find(sought,[Hit("Vermissen","Juju",192)])==null
+    && SongMatch.Find(sought,[Hit("Vermissen (Video)","Juju",171)])!=null && SongMatch.Find(sought,[Hit("Vermissen - Video","Juju",172)])==null
+    && SongMatch.Find(sought,[Hit("Vermissen","Juju",161,"deezer-1")])==null,"Genauer Titel bis 30, ähnlicher bis 10 Sekunden, nur mit Videokennung");
+Check(SongMatch.Find(sought,[Hit("Vermissen (Video)","Juju",161,"aaaaaaaaaaa"),Hit("Vermissen","Juju",180,"bbbbbbbbbbb"),Hit("Vermissen","Juju",165,"ccccccccccc"),Hit("Vermissen","Juju",157,"ddddddddddd")]) is {} best
+    && Downtify.VideoIdOf(best)=="ccccccccccc","Genauer Titel vor ähnlichem, dann nähere Länge, dann Reihenfolge");
+Check(SongMatch.Find(Hit("Iris","The Goo Goo Dolls",200,"x"),[Hit("Iris","Goo Goo Dolls",201)])!=null
+    && SongMatch.Find(Hit("Lied (Acoustic)","Wer",200,"x"),[Hit("Lied","Wer",200)])==null
+    && SongMatch.Find(Hit("(Intro)","Wer",200,"x"),[Hit("(Outro)","Wer",200)])==null,"Führendes „The“ zählt nicht, andere Fassungen schon");
+Check(sought.ToTrack().Id=="stream-https://open.spotify.com/track/x"
+    && Entry("""{"name":"Vermissen","artists":["Juju"],"song_id":"deezer-7"}""").ToTrack().Id=="stream-deezer-7"
+    && new RemoteSong(sought.ToTrack().Id,"Vermissen","Juju").Entry()!.ToTrack().Id==sought.ToTrack().Id
+    && new RemoteSong("stream-deezer-7","Vermissen","Juju").Entry()!.ToTrack().Id=="stream-deezer-7","Jede Veröffentlichung hat ihre eigene Kennung");
 var owned=new SongIndex([
     new Track("1","Lied (Remastered 2011)","Wer, Gast","Best of",200) {Bitrate=128000},
     new Track("2","Lied","Wer","Platte",200) {Bitrate=96000},

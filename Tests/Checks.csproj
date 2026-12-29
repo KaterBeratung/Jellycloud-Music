@@ -19,6 +19,7 @@
   <Compile Include="../Core/MediaRelay.cs" />
   <Compile Include="../Core/Videos.cs" />
   <Compile Include="../Core/SongIndex.cs" />
+  <Compile Include="../Core/SongMatch.cs" />
   <Compile Include="../Core/Deezer.cs" />
     <Compile Include="../Core/Sharing.cs" />
     <Compile Include="../Core/LibraryCache.cs" />

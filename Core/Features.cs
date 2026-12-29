@@ -45,8 +45,10 @@ public sealed record CatalogEntry(JsonElement Data)
     public string? Cover => (Field("cover_url") ?? Field("cover")) is { } url && url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? url : null;
     private string? Field(string name) => Data.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-    // Als Titel für die Wiedergabe, ohne dass er in der Mediathek liegt.
-    public Track ToTrack() => new("stream-" + (Downtify.VideoIdOf(this) ?? Name + "|" + By), Name, By, Album, Duration, Codec: "Stream")
+    // Als Titel für die Wiedergabe, ohne dass er in der Mediathek liegt. Die Kennung nennt genau diese Zeile:
+    // Zwei Veröffentlichungen desselben Lieds teilen sich sonst ein Cover.
+    public Track ToTrack() => new("stream-" + (Downtify.VideoIdOf(this) ?? (Field("url") is { Length: > 0 } url ? url
+        : Field("song_id") is { Length: > 0 } id ? id : Name + "|" + By)), Name, By, Album, Duration, Codec: "Stream")
     { Stream = this, CoverUrl = Cover };
 }
 

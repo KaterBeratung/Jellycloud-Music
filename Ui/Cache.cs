@@ -32,7 +32,8 @@ public sealed partial class MainWindow
         if (server?.Current is not { } now || track.Id == "radio:live" || track.Podcast != null || track.Video != null
             || track.LocalPath != null) return null;
         var account = now.ServerId + "\n" + now.User;
-        if (track.Stream is { } entry) return (account, "online\n" + WishBook.KeyOf(entry), "");
+        // „online2“: Was früher nur nach der Länge gesucht und vielleicht falsch geladen wurde, läuft so nicht weiter.
+        if (track.Stream is { } entry) return (account, "online2\n" + WishBook.KeyOf(entry), "");
         // Größe und Bitrate, wie die Mediathek sie jetzt nennt; die Warteschlange kann älter sein.
         var current = index.GetValueOrDefault(track.Id) ?? track;
         return (account, "library\n" + track.Id, FormattableString.Invariant($"{current.Size}|{current.Bitrate}"));

@@ -5,7 +5,7 @@ namespace JellycloudMusic.Core;
 
 public enum DeviceKind { Computer, Phone, Tablet, Browser, Other }
 
-// Ein Titel, wie ihn die Geräte einander melden. Gestreamte heißen "stream-" + Video-ID oder "stream-Titel|Künstler";
+// Ein Titel, wie ihn die Geräte einander melden. Gestreamte heißen "stream-" + Video-ID, Adresse oder Kennung der Zeile;
 // sie liegen nicht in der Mediathek und bringen deshalb alles mit, was zum Abspielen nötig ist.
 public sealed record RemoteSong(string Id, string Title, string Artist = "", string Album = "", double Duration = 0, string? Cover = null)
 {
@@ -43,12 +43,15 @@ public sealed record RemoteSong(string Id, string Title, string Artist = "", str
             ["album_name"] = Album, ["duration"] = Duration
         };
         if (Cover != null) data["cover_url"] = Cover;
-        var video = Id[Streamed.Length..];
-        if (Downtify.IsVideoId(video))
+        var rest = Id[Streamed.Length..];
+        if (Downtify.IsVideoId(rest))
         {
-            data["song_id"] = video;
-            data["url"] = "https://music.youtube.com/watch?v=" + video;
+            data["song_id"] = rest;
+            data["url"] = "https://music.youtube.com/watch?v=" + rest;
         }
+        // Sonst steht dort die Adresse oder Kennung der Zeile; sie bleibt, damit der Titel hier genauso heißt.
+        else if (rest.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) data["url"] = rest;
+        else if (!rest.Contains('|')) data["song_id"] = rest;
         return new(JsonSerializer.SerializeToElement(data));
     }
 }

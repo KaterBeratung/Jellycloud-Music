@@ -53,7 +53,7 @@ public sealed partial class SongIndex
         return sound.ToString();
     }
 
-    private static (string Lead, HashSet<string> All) Credits(IReadOnlyList<string> artists)
+    internal static (string Lead, HashSet<string> All) Credits(IReadOnlyList<string> artists)
     {
         var names = artists.SelectMany(a => Separator().Split(a)).Select(Fold).Where(x => x.Length > 0).ToArray();
         return (names.FirstOrDefault() ?? "", names.ToHashSet());

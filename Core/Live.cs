@@ -151,16 +151,20 @@ public sealed partial class Downtify
     // Gefundene Kennungen gelten bis zum Abmelden: Beim Vorausholen und beim Abspielen dieselbe, ohne neue Suche.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> videos = new(StringComparer.Ordinal);
 
-    // Katalogtreffer ohne Videokennung: nach Titel suchen und den Treffer mit passender Länge nehmen.
+    // Katalogtreffer ohne Videokennung: suchen und nur nehmen, was nach Titel und Künstler derselbe Titel ist.
     public async Task<string> ResolveVideo(CatalogEntry entry, CancellationToken ct)
     {
         if (VideoIdOf(entry) is { } direct) return direct;
         var key = WishBook.KeyOf(entry);
         if (videos.TryGetValue(key, out var found)) return found;
-        var matches = await SearchCatalog((entry.By + " " + entry.Name).Trim(), ct);
-        return videos[key] = matches.Where(m => entry.Duration <= 0 || Math.Abs(m.Duration - entry.Duration) <= 10)
-            .Select(VideoIdOf).FirstOrDefault(id => id != null)
-            ?? throw new InvalidDataException("Für diesen Titel gibt es keine abspielbare Quelle. Lade ihn auf den Server.");
+        var query = (entry.By + " " + entry.Name).Trim();
+        var match = SongMatch.Find(entry, await SearchCatalog(query, ct));
+        // Zweiter Versuch nur mit dem ersten Künstler und dem Titel ohne Zusätze.
+        var lead = entry.Artists.FirstOrDefault()?.Split(',', ';')[0].Trim() ?? "";
+        var shorter = (lead + " " + SongMatch.Plain(entry.Name)).Trim();
+        if (match == null && shorter.Length > 0 && shorter != query) match = SongMatch.Find(entry, await SearchCatalog(shorter, ct));
+        return videos[key] = match != null ? VideoIdOf(match)!
+            : throw new InvalidDataException("Für diesen Titel gibt es keine abspielbare Quelle. Lade ihn auf den Server.");
     }
 
     // Läuft, bis die Verbindung endet oder abgebrochen wird.
