@@ -149,7 +149,7 @@ public sealed partial class MainWindow
                     SetSource("show:" + id, name, () => Open(PodcastView(id)));
                     PlayChosen(track);
                     return Task.CompletedTask;
-                }) : kit.Icon("\uE896", "Laden", async () =>
+                }) : kit.Icon(Icons.ToServer, Icons.ServerText, async () =>
                 {
                     Message(Notice, "Folge wird geladen · " + episode.Title);
                     await kit.Api.Post($"api/podcasts/episodes/{episode.Id}/download", new { }, kit.Ct);

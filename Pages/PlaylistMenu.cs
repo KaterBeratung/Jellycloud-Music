@@ -11,7 +11,7 @@ public sealed partial class MainWindow
     private static MenuFlyoutItem Entry(string label, string? glyph, Action run)
     {
         var item = new MenuFlyoutItem { Text = label };
-        if (glyph != null) item.Icon = new FontIcon { Glyph = glyph };
+        if (glyph != null) item.Icon = Icons.Make(glyph);
         item.Click += (_, _) => run();
         return item;
     }
@@ -35,7 +35,7 @@ public sealed partial class MainWindow
         if (item.Mix != null)
         {
             if (server is { LibraryOnly: false } && item.Tracks.Any(t => t.Stream != null))
-                items.Add(MenuItem("Neue Songs als Playlist laden", () => DownloadFresh(item), "\uE896"));
+                items.Add(MenuItem("Neue Songs als Playlist laden", () => DownloadFresh(item), Icons.ToServer));
             return;
         }
         if (list != null)

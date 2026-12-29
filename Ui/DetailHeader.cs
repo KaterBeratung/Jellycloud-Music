@@ -75,7 +75,7 @@ public sealed partial class MainWindow
         shuffle.IsEnabled = item.Tracks.Length > 0;
         line.Children.Add(ActionRow(play, shuffle));
         if (item.Mix != null && server is { LibraryOnly: false } && item.Tracks.Any(t => t.Stream != null))
-            line.Children.Add(new PageKit(this, panel, server, lifetime.Token).Button("Neue Songs als Playlist laden", () => DownloadFresh(item), "\uE896"));
+            line.Children.Add(new PageKit(this, panel, server, lifetime.Token).Button("Neue Songs als Playlist laden", () => DownloadFresh(item), Icons.ToServer));
         // Links nur Abspielen und Shuffle, rechts wenige Symbole. Alles Weitere steckt unter „Mehr“.
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right };
         foreach (var action in HeadActions(item)) actions.Children.Add(action);
@@ -155,7 +155,7 @@ public sealed partial class MainWindow
     private Button Action(string glyph, string label, Action<Button> run)
     {
         var content = new StackPanel { Spacing = 5, MinWidth = 58 };
-        content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 18 });
+        content.Children.Add(Icons.Make(glyph, 18));
         content.Children.Add(new TextBlock { Text = label, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
         var button = new Button
         {
@@ -165,6 +165,22 @@ public sealed partial class MainWindow
         Label(button, label);
         button.Click += (_, _) => run(button);
         return button.Press(1.08f, .93f);
+    }
+
+    // Ganze Liste auf diesen PC: Pfeil, Ring beim Speichern, gefüllter Kreis, wenn alles da ist.
+    private Button OfflineAction(Shelf item)
+    {
+        var button = Action(Icons.ToPc, "Offline", _ => Run(() => StoreAll(item)));
+        var content = (StackPanel)button.Content;
+        Follow(button, () =>
+        {
+            var own = item.Tracks.Where(t => t.InLibrary).ToArray();
+            var all = offline is { } cache && own.Length > 0 && own.All(t => cache.Find(t) != null);
+            var busy = !all && own.Any(t => saving.Contains(t.Id));
+            content.Children[0] = busy ? Icons.Ring(18) : all ? SavedMark(18) : Icons.Make(Icons.ToPc, 18);
+            Label(button, busy ? "Wird auf diesem PC gespeichert …" : all ? "Auf diesem PC gespeichert" : Icons.PcText);
+        });
+        return button;
     }
 
     private IEnumerable<Button> HeadActions(Shelf item)
@@ -191,7 +207,7 @@ public sealed partial class MainWindow
                 yield return Action("\uE774", "Online", _ => Run(() => FindAlbumOnline(item)));
         }
         if (server != null && offline != null && item.Podcast == null && item.Tracks.Length > 0)
-            yield return Action("\uE896", "Offline", _ => Run(() => StoreAll(item)));
+            yield return OfflineAction(item);
         yield return Action("\uE712", "Mehr", button => ShelfMenu(item, button));
     }
 

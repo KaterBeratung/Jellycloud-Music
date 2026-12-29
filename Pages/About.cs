@@ -28,7 +28,7 @@ public sealed partial class MainWindow
 
     // Eine Zeile, die auf eine Unterseite führt.
     private void NavRow(PageKit kit, StackPanel card, string glyph, string title, string subtitle, Func<View> page) =>
-        kit.Row(card, title, subtitle, new FontIcon { Glyph = glyph, FontSize = 18, Width = 34 }, () => { Open(page()); return Task.CompletedTask; },
+        kit.Row(card, title, subtitle, new Border { Width = 34, Child = Icons.Make(glyph, 18) }, () => { Open(page()); return Task.CompletedTask; },
             new FontIcon { Glyph = "\uE76C", FontSize = 12 });
 
     // Lesetext bleibt schmal und steht bündig unter dem Zurück-Knopf.

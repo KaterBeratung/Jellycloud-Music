@@ -87,7 +87,7 @@ public sealed partial class MainWindow
                 var id = batch.Str("spotify_playlist_id");
                 kit.Row(card, batch.Str("playlist_name"), $"{batch.Int("downloaded_count")} von {batch.Int("expected_count")} geladen", null, null,
                     kit.Button("Fehlende laden", () => Change(() => kit.Api.Post("api/playlists/incomplete/download-missing",
-                        new Dictionary<string, object> { ["spotify_playlist_id"] = id }, kit.Ct))),
+                        new Dictionary<string, object> { ["spotify_playlist_id"] = id }, kit.Ct)), Icons.ToServer),
                     kit.Menu(("Vorhandene verknüpfen", () => Change(() => kit.Api.Post("api/playlists/batches/" + Downtify.Q(id) + "/link-existing", null, kit.Ct))),
                         ("Mit Dateien löschen", async () =>
                         {

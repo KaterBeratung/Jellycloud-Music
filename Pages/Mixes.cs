@@ -316,7 +316,7 @@ public sealed partial class MainWindow
         kit.Actions(
             kit.Play(() => PlayEntries(rows, 0, name, Again)),
             kit.Shuffle(() => { SetShuffle(true); PlayEntries(rows, -1, name, Again); }),
-            kit.Button("Als Playlist laden", () => Download(rows, name, name, cover.Length > 0 ? cover : null, url), "\uE896"));
+            kit.Button("Als Playlist laden", () => Download(rows, name, name, cover.Length > 0 ? cover : null, url), Icons.ToServer));
         OnlineSongs(kit, rows, name, Again, numbered: true);
     });
 
@@ -343,7 +343,7 @@ public sealed partial class MainWindow
         kit.Actions(
             kit.Play(() => PlayEntries(rows, 0, name, Again)),
             kit.Shuffle(() => { SetShuffle(true); PlayEntries(rows, -1, name, Again); }),
-            kit.Button("Als Playlist laden", () => Download(rows, Dated(name), Dated(name)), "\uE896"));
+            kit.Button("Als Playlist laden", () => Download(rows, Dated(name), Dated(name)), Icons.ToServer));
         OnlineSongs(kit, rows, name, Again);
     });
 

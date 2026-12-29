@@ -176,11 +176,12 @@ public sealed partial class MainWindow
             {
                 var load = new Button
                 {
-                    Content = new FontIcon { Glyph = "\uE896", FontSize = 14 }, Width = 34, Height = 34, Padding = new Thickness(0),
+                    Content = Icons.Make(Icons.ToServer, 14), Width = 34, Height = 34, Padding = new Thickness(0),
                     CornerRadius = new CornerRadius(17), BorderThickness = new Thickness(0), Background = Ink(10, 10, 14, 200)
                 };
-                Label(load, hit.File != null ? "Video zu deinem Titel speichern" : "Titel mit Video auf den Server laden");
-                load.Click += (_, _) => Run(() => SaveVideo(hit), load);
+                Label(load, Icons.ServerText + (hit.File != null ? " · Video zu deinem Titel" : " · Titel mit Video"));
+                // Nur die Wolke lädt; dreht der Ring oder steht schon das Zeichen da, gibt es nichts zu tun.
+                load.Click += (_, _) => { if (load.Content is PathIcon) Run(() => SaveVideo(hit, load), load); };
                 corner = load;
             }
             var seconds = hit.Duration > 0 ? " · " + Track.Clock(hit.Duration) : "";
@@ -197,25 +198,46 @@ public sealed partial class MainWindow
     }
 
     // Gehört das Video zu einem Titel der Mediathek, kommt es daneben; sonst lädt der Server Titel und Video zusammen.
-    private async Task SaveVideo(VideoHit hit)
+    private async Task SaveVideo(VideoHit hit, Button load)
     {
         if (server is not { } api) return;
-        if (hit.File is { } file)
+        var (cloud, label) = (load.Content, Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(load));
+        void Show(object content, string text) { load.Content = content; Label(load, text); }
+        void Busy() => Show(Icons.Ring(14), "Wird auf den Server geladen …");
+        void There() => Show(ServerMark(26, onCover: true), "Auf deinem Server");
+        Busy();
+        var done = false;
+        try
         {
-            Message(Notice, "Musikvideo wird geladen · " + hit.Title);
-            try { await api.Post("api/music-video/download", new { file, video_id = hit.VideoId }, lifetime.Token); }
-            catch (OperationCanceledException) when (!lifetime.IsCancellationRequested)
+            if (hit.File is { } file)
             {
-                Message(Notice, "Der Server lädt das Video noch. Es erscheint danach unter „Musikvideos“.");
+                Message(Notice, "Musikvideo wird auf den Server geladen · " + hit.Title);
+                try { await api.Post("api/music-video/download", new { file, video_id = hit.VideoId }, lifetime.Token); }
+                catch (OperationCanceledException) when (!lifetime.IsCancellationRequested)
+                {
+                    Message(Notice, "Der Server lädt das Video noch. Es erscheint danach unter „Musikvideos“.");
+                    return;
+                }
+                There();
+                done = true;
+                await LoadVideos(api, lifetime.Token);
+                Message(Notice, "Musikvideo auf dem Server gespeichert · " + hit.Title);
                 return;
             }
-            await LoadVideos(api, lifetime.Token);
-            Message(Notice, "Musikvideo gespeichert · " + hit.Title);
-            return;
+            var artists = string.Concat(hit.Artists.Select(a => "&artist=" + Downtify.Q(a)));
+            var row = await api.Get($"api/music-video/song?title={Downtify.Q(hit.SongTitle)}{artists}&duration={(int)hit.Duration}&video_id={hit.VideoId}", lifetime.Token);
+            var entry = new CatalogEntry(row);
+            await Download([entry], hit.SongTitle);
+            if (!Sending(entry) && !Arrived(entry)) return;
+            done = true;
+            Follow(load, () =>
+            {
+                if (Arrived(entry)) There();
+                else if (Sending(entry)) Busy();
+                else Show(cloud, label);
+            });
         }
-        var artists = string.Concat(hit.Artists.Select(a => "&artist=" + Downtify.Q(a)));
-        var row = await api.Get($"api/music-video/song?title={Downtify.Q(hit.SongTitle)}{artists}&duration={(int)hit.Duration}&video_id={hit.VideoId}", lifetime.Token);
-        await Download([new CatalogEntry(row)], hit.SongTitle);
+        finally { if (!done) Show(cloud, label); }
     }
 
     private UIElement VideoSearchBox(string query)

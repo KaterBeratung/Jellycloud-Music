@@ -16,12 +16,19 @@ public sealed partial class MainWindow
             Width = size, Height = size, CornerRadius = new CornerRadius(size / 2),
             Background = (Brush)Application.Current.Resources["Accent"],
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Child = new FontIcon { Glyph = "\uE73E", FontSize = size * .5, Foreground = Ink(21, 17, 39) }
+            Child = ServerGlyph(size)
         };
         // Auf hellen Covern hebt ein dunkler Ring den Haken ab.
         if (onCover) { mark.BorderThickness = new Thickness(2); mark.BorderBrush = Ink(12, 12, 16, 210); }
         Label(mark, "Auf deinem Server");
         return mark;
+    }
+
+    private static IconElement ServerGlyph(double size)
+    {
+        var icon = Icons.Make(Icons.OnServer, size * .7);
+        icon.Foreground = Ink(21, 17, 39);
+        return icon;
     }
 
     // Setzt Format und Bitrate vor eine Unterzeile, wenn der Titel auf dem Server liegt.
@@ -55,7 +62,7 @@ public sealed partial class MainWindow
     private string Info(Track track, bool year = true) => string.Join(" · ",
         new[] { track.Quality, year && settings.ShowReleased && track.InLibrary ? track.Year : "" }.Where(x => x.Length > 0));
 
-    // Lokale Kopie auf diesem PC: in Akzentfarbe, wenn sie da ist. Ein Klick speichert oder entfernt sie.
+    // Lokale Kopie auf diesem PC: Pfeil, Ring beim Speichern, gefüllter Kreis, wenn sie da ist. Ein Klick speichert oder entfernt sie.
     private void Saved(StateButton button, Track track, bool wanted)
     {
         var possible = wanted && server != null && offline != null && track.InLibrary && track.LocalPath == null;
@@ -63,8 +70,8 @@ public sealed partial class MainWindow
         button.Opacity = possible ? 1 : 0;
         button.IsEnabled = possible;
         button.IsActive = possible && offline!.Find(track) != null;
-        var label = button.IsActive ? "Lokale Kopie entfernen" : "Auf diesem PC speichern";
-        Label(button, label);
+        button.Busy = possible && !button.IsActive && saving.Contains(track.Id);
+        Label(button, button.IsActive ? "Auf diesem PC gespeichert · Kopie entfernen" : button.Busy ? "Wird auf diesem PC gespeichert …" : Icons.PcText);
     }
 
     private void RowSaveClick(object sender, RoutedEventArgs e)
@@ -87,7 +94,7 @@ public sealed partial class MainWindow
         Option("Erscheinungsdatum", settings.ShowReleased, on => settings.ShowReleased = on);
         Option("Album", settings.ShowAlbum, on => settings.ShowAlbum = on);
         Option("Hinzugefügt am", settings.ShowAdded, on => settings.ShowAdded = on);
-        Option("Download-Knopf", settings.ShowDownload, on => settings.ShowDownload = on);
+        Option("Knopf „Auf diesem PC speichern“", settings.ShowDownload, on => settings.ShowDownload = on);
         var button = new DropDownButton
         {
             Content = "ANZEIGE", Flyout = menu, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,

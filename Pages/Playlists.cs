@@ -195,28 +195,28 @@ public sealed partial class MainWindow
         if (name == null) return;
         var result = await api.Post("api/download/csv", new Dictionary<string, object>
         { ["csv"] = csv, ["playlist_name"] = name, ["generate_m3u"] = true }, lifetime.Token);
-        Message(Notice, result.Int("count") + " Titel werden geladen · " + name);
+        Message(Notice, result.Int("count") + " Titel werden auf den Server geladen · " + name);
     }
 
     private async Task StoreAll(Shelf item)
     {
         if (offline is not { } cache || server is not { } api) return;
         var missing = item.Tracks.Where(t => t.InLibrary && cache.Find(t) == null).DistinctBy(t => t.Id).ToArray();
-        if (missing.Length == 0) { Message(Notice, "Alles ist schon offline verfügbar."); return; }
-        if (!await Confirm($"{missing.Length} Titel offline speichern?", item.Name, "Speichern")) return;
+        if (missing.Length == 0) { Message(Notice, "Alles ist schon auf diesem PC gespeichert."); return; }
+        if (!await Confirm($"{missing.Length} Titel auf diesem PC speichern?", item.Name, "Speichern")) return;
         for (var i = 0; i < missing.Length; i++)
         {
             if (api != server) return;
             if (!saving.Add(missing[i].Id)) continue;
             try
             {
-                Message(Notice, $"Wird offline gespeichert · {i + 1} von {missing.Length}");
+                Message(Notice, $"Wird auf diesem PC gespeichert · {i + 1} von {missing.Length}");
+                ShowLoads();
                 await cache.Save(api, missing[i], lifetime.Token);
             }
-            finally { saving.Remove(missing[i].Id); }
+            finally { saving.Remove(missing[i].Id); ShowLoads(); }
         }
-        MarkRows();
         ShowSideGroups();
-        Message(Notice, "Offline verfügbar · " + item.Name);
+        Message(Notice, "Auf diesem PC gespeichert · " + item.Name);
     }
 }

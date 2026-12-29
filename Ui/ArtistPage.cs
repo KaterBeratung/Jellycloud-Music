@@ -63,7 +63,7 @@ public sealed partial class MainWindow
             var extra = new List<(string, Func<Task>)>
             {
                 ("Künstler-Radio", () => ArtistRadio(title)),
-                ("Alles laden", () => DownloadReleases(title, releases.Select(a => a.Str("url")).Where(u => u.Length > 0).ToArray()))
+                ("Alles auf den Server laden", () => DownloadReleases(title, releases.Select(a => a.Str("url")).Where(u => u.Length > 0).ToArray()))
             };
             var actionRow = kit.Add(ActionRow(play, shuffle, watch, kit.Menu(extra.ToArray())));
             if (FindArtist(title) is { Tracks.Length: > 0 } local) kit.Add(OnServerRow(kit, local));
@@ -353,11 +353,14 @@ public sealed partial class MainWindow
             Place(button, column);
             return button.Press(1.14f, .9f);
         }
+        Action<bool>? over = null;
         if (known != null) Place(ServerMark(), 5);
         else
         {
-            var load = Small("\uE896", "Auf den Server laden", 5);
-            load.Click += (_, _) => Run(() => Download([entry], entry.Name), load);
+            var load = ServerButton(entry, 15, quiet: true);
+            load.Button.Width = load.Button.Height = 36;
+            Place(load.Button, 5);
+            over = load.Over;
         }
         var menu = new MenuFlyout();
         foreach (var (label, action) in EntryMenu(entry))
@@ -369,7 +372,7 @@ public sealed partial class MainWindow
         Small("\uE712", "Titeloptionen", 6).Flyout = menu;
 
         Hover.Whole(grid, Play);
-        void Show(bool on) { foreach (var element in hidden) element.Opacity = on ? 1 : 0; }
+        void Show(bool on) { foreach (var element in hidden) element.Opacity = on ? 1 : 0; over?.Invoke(on); }
         grid.PointerEntered += (_, _) => Show(true);
         grid.PointerExited += (_, _) => Show(false);
         grid.GotFocus += (_, _) => Show(true);

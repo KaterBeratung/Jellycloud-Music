@@ -42,8 +42,9 @@ public sealed partial class MainWindow
         if (link != null) body["playlist_url"] = link;
         var result = await api.Post("api/download/batch", body, lifetime.Token);
         var count = result.Int("count", rows.Length);
+        if (count > 0) Sent(rows);
         Message(Notice, count > 0
-            ? (count == 1 ? "Wird geladen · " + what : $"{count} Titel werden geladen · " + what) + " · Fortschritt unter „Downloads“"
+            ? (count == 1 ? "Wird auf den Server geladen · " + what : $"{count} Titel werden auf den Server geladen · " + what) + " · Fortschritt unter „Downloads“"
             : "Das ist schon alles in deiner Mediathek.");
     }
 
@@ -93,7 +94,7 @@ public sealed partial class MainWindow
             kit.LinkedRow(card, (numbered ? position + 1 + ".  " : "") + entry.Name, Tagged(ByLine(Names(entry), entry.Album), known), cover,
                 () => { PlayEntries(rows, position, source, reopen); return Task.CompletedTask; },
                 entry.Duration > 0 ? kit.Value(Track.Clock(entry.Duration)) : null,
-                here ?? kit.Icon("\uE896", "Auf den Server laden", () => Download([entry], entry.Name)),
+                here ?? ServerButton(entry).Button,
                 kit.Menu(EntryMenu(entry)));
         }
     }
@@ -267,7 +268,7 @@ public sealed partial class MainWindow
         kit.Actions(
             kit.Play(() => PlayEntries(tracks, 0, "Charts", () => Open(ChartView(tracks)))),
             kit.Shuffle(() => { SetShuffle(true); PlayEntries(tracks, -1, "Charts", () => Open(ChartView(tracks))); }),
-            kit.Button("Alle laden", () => Download(tracks, "Aktuelle Charts"), "\uE896"));
+            kit.Button("Alle laden", () => Download(tracks, "Aktuelle Charts"), Icons.ToServer));
         OnlineSongs(kit, tracks, "Charts", () => Open(ChartView(tracks)), numbered: true);
         return Task.CompletedTask;
     });
@@ -280,7 +281,7 @@ public sealed partial class MainWindow
         if (rows.Length == 0) { kit.Note("Keine ähnlichen Titel gefunden."); return; }
         kit.Actions(
             kit.Play(() => PlayEntries(rows, 0, "Ähnlich wie " + title, () => Open(SimilarPage(artist, title)))),
-            kit.Button("Alle laden", () => Download(rows, "Ähnlich wie " + title), "\uE896"));
+            kit.Button("Alle laden", () => Download(rows, "Ähnlich wie " + title), Icons.ToServer));
         OnlineSongs(kit, rows, "Ähnlich wie " + title, () => Open(SimilarPage(artist, title)));
     });
 
@@ -339,7 +340,7 @@ public sealed partial class MainWindow
         {
             kit.Hero("KÜNSTLER", name, data.Str("subtitle"), cover, true,
                 kit.Button("Beobachten", () => AddWatch(url, "artist", name), "\uE7B3", true),
-                kit.Button("Alle Veröffentlichungen laden", () => DownloadReleases(name, releases.Select(a => a.Str("url")).ToArray()), "\uE896", enabled: releases.Length > 0));
+                kit.Button("Alle Veröffentlichungen laden", () => DownloadReleases(name, releases.Select(a => a.Str("url")).ToArray()), Icons.ToServer, enabled: releases.Length > 0));
             var top = await Optional(kit.Api.Get("api/artists/top_songs/url?url=" + Downtify.Q(url), kit.Ct), kit.Ct);
             var songs = await FindOnServer(Entries(top.Items("songs")), kit.Ct);
             if (songs.Length > 0)
@@ -359,7 +360,7 @@ public sealed partial class MainWindow
             kit.Shuffle(() => { SetShuffle(true); PlayEntries(rows, -1, name, () => Open(LinkView(url))); }, rows.Length > 1),
             kit.Button(kind == "track" ? "Laden" : "Alles laden",
                 () => kind == "playlist" ? Download(rows, name, name, cover.Length > 0 ? cover : null, url) : Download(rows, name, asAlbum: kind == "album"),
-                "\uE896", enabled: rows.Length > 0)
+                Icons.ToServer, enabled: rows.Length > 0)
         };
         if (kind == "playlist") actions.Add(kit.Button("Beobachten", () => AddWatch(url, "playlist", name), "\uE7B3"));
         // Bei Alben und Titeln steht vorn der Künstler, bei Playlists nur, wer sie angelegt hat.
@@ -388,11 +389,12 @@ public sealed partial class MainWindow
                 var result = await api.Post("api/download/batch", new Dictionary<string, object>
                 { ["songs"] = rows, ["skip_if_in_library"] = true, ["generate_m3u"] = false, ["as_album"] = true }, lifetime.Token);
                 count += result.Int("count");
+                if (result.Int("count") > 0) Sent(rows.Select(r => new CatalogEntry(r)));
             }
             catch (ApiException) { failed++; }
             if (api != server) return;
         }
-        Message(Notice, $"{count} Titel werden geladen" + (failed > 0 ? $" · {failed} Veröffentlichungen nicht erreichbar" : ""));
+        Message(Notice, $"{count} Titel werden auf den Server geladen" + (failed > 0 ? $" · {failed} Veröffentlichungen nicht erreichbar" : ""));
     }
 
     private Task FindAlbumOnline(Shelf item) => FindAlbumOnline(item.Subtitle, item.Name);

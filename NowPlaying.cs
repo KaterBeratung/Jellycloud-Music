@@ -71,7 +71,7 @@ public sealed partial class MainWindow
             if(t.Suggested)rejected.Add(PlayQueue.SongKey(t));
             DisplayPlayer();
         },i!=queue.Index);
-        if(t.Stream is {} entry && server is {LibraryOnly:false}) Item("Auf den Server laden",()=>Run(()=>Download([entry],entry.Name)));
+        if(t.Stream is {} entry && server is {LibraryOnly:false}) menu.Items.Add(ServerItem(entry,false));
         if(t.Podcast==null && t.Artist.Length>0) Item("Link zum Teilen kopieren",()=>Run(()=>ShareTrack(t)));
         if(FindAlbum(t)!=null)Item("Zum Album",()=>OpenAlbum(t));
         Item("Zum Künstler",()=>OpenArtist(t));

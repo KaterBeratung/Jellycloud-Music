@@ -442,7 +442,7 @@ public sealed partial class MainWindow
         Empty.Text=visible.Length!=0 || page=="Detail" || page=="Search" && Search.Text.Trim().Length>0 ? "" : Search.Text.Trim().Length>0 ? "Keine Treffer für „"+Search.Text.Trim()+"“." : page switch {
             "Recent"=>"Noch keine Wiedergabe in dieser Sitzung.",
             "Likes"=>"Über das Herz neben einem Titel zu Favoriten hinzufügen.",
-            "Offline"=>"Über die Titeloptionen offline speichern.",
+            "Offline"=>"Über „Auf diesem PC speichern“ in den Titeloptionen.",
             _=>"Keine Titel vorhanden."};
         Summary.Text=visible.Length+" Titel";
         PlayAll.IsEnabled=ShuffleAll.IsEnabled=visible.Length>0;

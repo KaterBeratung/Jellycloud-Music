@@ -81,23 +81,26 @@ public sealed partial class MainWindow
         if (row.FindName("RowQueue") is Button next) next.Visibility = V(!Tight && track.Podcast is not { Filename: null });
     }
 
-    // Herz bei Titeln der Mediathek, Herunterladen bei gestreamten, nichts bei Podcasts.
+    // Herz bei Titeln der Mediathek, „Auf den Server laden“ bei gestreamten, nichts bei Podcasts.
     private void Heart(StateButton button, Track track)
     {
         var liked = track.InLibrary && likes.Contains(track.Id);
-        button.Glyph = track.Stream != null ? "\uE896" : "\uEB51";
+        var there = track.Stream is { } stream && Arrived(stream);
+        button.Glyph = track.Stream == null ? "\uEB51" : there ? Icons.OnServer : Icons.ToServer;
         button.ActiveGlyph = track.Stream != null ? null : "\uEB52";
-        button.IsActive = liked;
+        button.IsActive = liked || there;
+        button.Busy = track.Stream is { } sent && !there && Sending(sent);
         button.Opacity = track.Podcast == null ? 1 : 0;
         button.IsEnabled = track.Podcast == null && (track.InLibrary || server is { LibraryOnly: false });
-        Label(button, track.Stream != null ? "Auf den Server laden" : liked ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen");
+        Label(button, track.Stream != null ? there ? "Auf deinem Server" : button.Busy ? "Wird auf den Server geladen …" : Icons.ServerText
+            : liked ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen");
     }
 
     private void RowHeartClick(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not Track track) return;
-        if (track.Stream is { } entry) Run(() => Download([entry], entry.Name));
-        else ToggleLike(track);
+        if (track.Stream is not { } entry) ToggleLike(track);
+        else if (!Arrived(entry) && !Sending(entry)) Run(() => Download([entry], entry.Name));
     }
 
     private void RowQueueClick(object sender, RoutedEventArgs e)

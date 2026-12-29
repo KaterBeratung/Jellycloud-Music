@@ -32,7 +32,7 @@ public sealed partial class MainWindow
         {
             ("Allgemein", "\uE713", "Nur Mediathek, Suchergebnisse"),
             ("Audioquellen", "\uE8D6", "YouTube Music, SoundCloud, slskd, Deemix"),
-            ("Downloads und Dateien", "\uE896", "Format, Qualität, Ordner, Dateinamen, Beobachtung"),
+            ("Downloads und Dateien", Icons.ToServer, "Format, Qualität, Ordner, Dateinamen, Beobachtung"),
             ("Musikvideos", "\uE714", "Videos zu den Songs"),
             ("Drosselung", "\uE916", "Gleichzeitige Downloads und Pausen"),
             ("Tags und Songtexte", "\uE8EC", "Cover, Songtexte, ISRC, AcoustID"),

@@ -90,13 +90,13 @@ public sealed partial class MainWindow
             if (missing.Length > 100) rows.Children.Add(new TextBlock { Text = $"und {missing.Length - 100} weitere", Foreground = muted });
             panel.Children.Add(new ScrollViewer { Content = rows, MaxHeight = 300 });
         }
-        if (!await ShowDialog("Neue Titel · " + list.Title, panel, lacking > 0 ? "Herunterladen" : "Hinzufügen", "Schließen")) return;
+        if (!await ShowDialog("Neue Titel · " + list.Title, panel, lacking > 0 ? Icons.ServerText : "Hinzufügen", "Schließen")) return;
         if (api != server || !await EnsureWeb()) return;
 
         var result = await api.Post("api/playlists/incomplete/download-missing", new { spotifyPlaylistId = id, playlistUrl = url }, lifetime.Token);
         var queued = result.Int("count");
         await PlaylistsChanged(queued == 0 ? "Playlist abgeglichen"
-            : (queued == 1 ? "1 Titel wird geladen." : queued + " Titel werden geladen.") + await Held(api));
+            : (queued == 1 ? "1 Titel wird auf den Server geladen." : queued + " Titel werden auf den Server geladen.") + await Held(api));
     }
 
     // Beobachtete Playlists prüft der Server selbst und lädt Neues gleich.

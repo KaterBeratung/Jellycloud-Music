@@ -188,7 +188,7 @@ public sealed partial class MainWindow
                 var result = await kit.Api.Post($"api/monitor/playlists/{id}/releases/download-missing", null, kit.Ct);
                 Message(Notice, result.Int("started") > 0 ? "Fehlende Titel werden geladen" : "Nichts zu laden");
                 await kit.Reload();
-            }, "\uE896", true, !running),
+            }, Icons.ToServer, true, !running),
             kit.Button("Bestand prüfen", async () =>
             {
                 await kit.Api.Post($"api/monitor/playlists/{id}/releases/inventory", null, kit.Ct);
@@ -232,7 +232,7 @@ public sealed partial class MainWindow
         }
         kit.Actions(
             kit.Button("Alle prüfen", () => Start("check-all"), "\uE72C", enabled: !running),
-            kit.Button("Alles Fehlende laden", () => Start("download-all"), "\uE896", true, !running && totals.Int("tracks") > 0),
+            kit.Button("Alles Fehlende laden", () => Start("download-all"), Icons.ToServer, true, !running && totals.Int("tracks") > 0),
             kit.Button("Abbrechen", () => Start("stop"), "\uE71A", enabled: running));
         if (running)
         {

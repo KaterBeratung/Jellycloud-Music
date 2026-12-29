@@ -221,7 +221,21 @@ public sealed partial class MainWindow
         if (server != null && track.Podcast == null && track.Artist.Length > 0)
             buttons.Children.Add(Pill("Kaufen", () => BuyLinks(track.Artist, track.Title, track.Album)));
         if (track.Stream is { } entry && server is { LibraryOnly: false })
-            buttons.Children.Add(Pill("Auf den Server laden", () => Download([entry], entry.Name)));
+            {
+            var load = Pill(Icons.ServerText, () => Download([entry], entry.Name));
+            Follow(load, () =>
+            {
+                var (there, busy) = (Arrived(entry), Sending(entry));
+                var text = there ? "Auf deinem Server" : busy ? "Wird auf den Server geladen …" : Icons.ServerText;
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                line.Children.Add(busy ? Icons.Ring(14) : Icons.Make(there ? Icons.OnServer : Icons.ToServer, 14));
+                line.Children.Add(new TextBlock { Text = text });
+                load.Content = line;
+                load.IsEnabled = !there && !busy;
+                Label(load, text);
+            });
+            buttons.Children.Add(load);
+        }
         if (server != null && track.InLibrary && track.LocalPath == null)
             buttons.Children.Add(Pill("Angaben bearbeiten", () => EditTags(track)));
         panel.Children.Add(buttons);

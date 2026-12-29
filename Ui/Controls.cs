@@ -143,7 +143,12 @@ public static class Hover
 // Symbolknopf, der seinen Zustand zeigt:Akzentfarbe, Punkt darunter und auf Wunsch ein anderes Symbol.
 public sealed class StateButton : Button
 {
-    private readonly FontIcon icon = new() { FontSize = 17 };
+    // Zeichen der Schrift oder eine der Wolken; neu gebaut nur, wenn es wechselt.
+    private readonly Grid face = new();
+    private string drawn = "";
+    private readonly ProgressRing ring = Icons.Ring();
+    private readonly Ellipse disc = new() { Width = 22, Height = 22, Visibility = Visibility.Collapsed };
+    private bool busy;
     private readonly Ellipse dot = new()
     {
         Width = 4, Height = 4, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3),
@@ -164,30 +169,54 @@ public sealed class StateButton : Button
     public StateButton()
     {
         var grid = new Grid();
-        grid.Children.Add(icon);
+        ring.IsActive = false;
+        ring.Visibility = Visibility.Collapsed;
+        grid.Children.Add(disc);
+        grid.Children.Add(face);
+        grid.Children.Add(ring);
         grid.Children.Add(dot);
         grid.Children.Add(spark);
         Content = grid;
         Padding = new Thickness(0);
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
-        dot.Fill = (Brush)Application.Current.Resources["Accent"];
+        dot.Fill = disc.Fill = (Brush)Application.Current.Resources["Accent"];
         spark.Foreground = (Brush)Application.Current.Resources["Accent"];
         this.Press(1.1f, .9f);
-        Click += (_, _) => Motion.Pop(icon);
+        Click += (_, _) => Motion.Pop(face);
     }
 
     public string Glyph { get => glyph; set { glyph = value; Show(); } }
     public string? ActiveGlyph { get => activeGlyph; set { activeGlyph = value; Show(); } }
     public bool Dot { get; set; } = true;
+    // Aktiv dunkel auf gefülltem Kreis statt nur farbig.
+    public bool Filled { get; set; }
+    // Läuft gerade: Ring statt Zeichen.
+    public bool Busy { get => busy; set { busy = value; Show(); } }
     public bool IsActive { get => active; set { active = value; Show(); } }
     public bool Sparkle { set => spark.Visibility = value ? Visibility.Visible : Visibility.Collapsed; }
 
     private void Show()
     {
-        icon.Glyph = active && activeGlyph != null ? activeGlyph : glyph;
-        if (active) icon.Foreground = (Brush)Application.Current.Resources["Accent"];
-        else icon.ClearValue(IconElement.ForegroundProperty);
+        var shown = active && activeGlyph != null ? activeGlyph : glyph;
+        var full = active && Filled;
+        var key = shown + full;
+        if (key != drawn && shown.Length > 0)
+        {
+            face.Children.Clear();
+            face.Children.Add(Icons.Make(shown, full ? 13 : 17));
+            drawn = key;
+        }
+        if (face.Children.FirstOrDefault() is IconElement icon)
+        {
+            if (full) icon.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 21, 17, 39));
+            else if (active) icon.Foreground = (Brush)Application.Current.Resources["Accent"];
+            else icon.ClearValue(IconElement.ForegroundProperty);
+        }
+        disc.Visibility = full ? Visibility.Visible : Visibility.Collapsed;
+        face.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
+        ring.IsActive = busy;
+        ring.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         dot.Visibility = active && Dot ? Visibility.Visible : Visibility.Collapsed;
     }
 }

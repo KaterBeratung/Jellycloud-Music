@@ -199,7 +199,7 @@ public sealed partial class MainWindow
                 {
                     var body = new { albums = new[] { new { artist = album.Str("artist"), album = album.Str("title") } } };
                     kit.Row(card, album.Str("title"), $"{album.Str("artist")}  ·  {album.Int("owned")} von {album.Int("total")} Titeln", null, null,
-                        kit.Button("Fehlende laden", () => start("api/doctor/albums/download", body)),
+                        kit.Button("Fehlende laden", () => start("api/doctor/albums/download", body), Icons.ToServer),
                         kit.Menu(("Ignorieren", () => start("api/doctor/albums/ignore", body))));
                 }
             }
@@ -508,7 +508,7 @@ public sealed partial class MainWindow
                     await using (var stream = File.Create(target.Path))
                         await kit.Api.SaveTo("api/backups/" + Downtify.Q(name), stream, kit.Ct);
                     Message(Notice, "Gespeichert · " + target.Name);
-                }),
+                }, Icons.ToPc),
                 kit.Button("Wiederherstellen", async () =>
                 {
                     if (await RestoreFlags(name) is not { } flags) return;

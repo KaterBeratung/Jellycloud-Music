@@ -52,6 +52,7 @@ public sealed partial class MainWindow : Window
         InitPreferences();
         InitTaskbar();
         InitLastState();
+        DownloadsIcon.Child = Icons.Make(Icons.ToServer, 17);
         try { remembered = SessionStore.Read(); }
         catch { Message(LoginError, "Die gespeicherte Anmeldung konnte nicht gelesen werden."); }
         // Schon vor dem ersten Bild entscheiden, damit weder Formular noch Wartebildschirm aufblitzen.
@@ -371,6 +372,8 @@ public sealed partial class MainWindow : Window
         server?.Dispose();
         server = null;
         behind = false;
+        sending.Clear();
+        arrived.Clear();
         ResetBrowser();
         covers.Clear();
         ResetPlayer();

@@ -130,7 +130,7 @@ public sealed partial class MainWindow
         var fly=new MenuFlyout();
         void Item(string label,string glyph,Action action)=>fly.Items.Add(Entry(label,glyph,action));
         if(t.Podcast is {Filename:null})
-            Item("Folge auf Server laden","\uE896",()=>DownloadEpisode(t,false));
+            Item("Folge auf den Server laden",Icons.ToServer,()=>DownloadEpisode(t,false));
         else
         {
             Item("Als Nächstes spielen","\uE893",()=>AddQueue(t,true));
@@ -139,7 +139,7 @@ public sealed partial class MainWindow
         if(t.Podcast==null && t.Artist.Length>0) Item("Link zum Teilen kopieren","\uE72D",()=>Run(()=>ShareTrack(t)));
         if(t.Stream is {} entry && server!=null)
         {
-            Item("Auf den Server laden","\uE896",()=>Run(()=>Download([entry],entry.Name)));
+            fly.Items.Add(ServerItem(entry,true));
             Item("Zum Künstler","\uE77B",()=>OpenArtist(t,anchor));
         }
         if(t.InLibrary && server is {LibraryOnly:false})
@@ -165,7 +165,13 @@ public sealed partial class MainWindow
             if(detail?.List is {Writable:true} current)
                 Item("Aus dieser Playlist entfernen","\uE738",async()=>await ChangeList(current.Name,t,true));
             if(server!=null && offline!=null)
-                Item(offline.Find(t)==null?"Offline verfügbar machen":"Lokale Kopie entfernen","\uEBD3",()=>Store(t));
+                {
+                var kept=offline.Find(t)!=null;
+                var busy=!kept && saving.Contains(t.Id);
+                var item=Entry(kept?"Lokale Kopie entfernen":busy?"Wird auf diesem PC gespeichert …":Icons.PcText,kept?"\uE74D":Icons.ToPc,()=>Store(t));
+                item.IsEnabled=!busy;
+                fly.Items.Add(item);
+            }
             fly.Items.Add(new MenuFlyoutSeparator());
             if(FindAlbum(t)!=null) Item("Zum Album","\uE93C",()=>OpenAlbum(t));
             Item("Zum Künstler","\uE77B",()=>OpenArtist(t,anchor));
@@ -173,6 +179,16 @@ public sealed partial class MainWindow
         if(ShowInPlaylist(t) is {} shown) fly.Items.Add(shown);
         ExtendSongMenu(t,fly.Items);
         fly.ShowAt(anchor);
+    }
+
+    // „Auf den Server laden“ im Menü, mit dem Stand: unterwegs oder schon dort.
+    private MenuFlyoutItem ServerItem(CatalogEntry entry,bool icon)
+    {
+        var (there,busy)=(Arrived(entry),Sending(entry));
+        var item=Entry(there?"Auf deinem Server":busy?"Wird auf den Server geladen …":Icons.ServerText,
+            icon?there?Icons.OnServer:Icons.ToServer:null,()=>Run(()=>Download([entry],entry.Name)));
+        item.IsEnabled=!there && !busy;
+        return item;
     }
 
     private async void Store(Track t)
@@ -189,13 +205,14 @@ public sealed partial class MainWindow
             }
             else
             {
-                Message(Notice,"Wird offline gespeichert · "+t.Title);
+                Message(Notice,"Wird auf diesem PC gespeichert · "+t.Title);
+                ShowLoads();
                 await cache.Save(api,t,lifetime.Token);
-                if(api==server) Message(Notice,"Offline verfügbar · "+t.Title);
+                if(api==server) Message(Notice,"Auf diesem PC gespeichert · "+t.Title);
             }
         }
         catch(Exception ex){if(api==server)HandleError(ex);}
-        finally {saving.Remove(t.Id); MarkRows(); ShowSideGroups();}
+        finally {saving.Remove(t.Id); ShowLoads(); ShowSideGroups();}
     }
 
     private async void ToggleLike(Track t)

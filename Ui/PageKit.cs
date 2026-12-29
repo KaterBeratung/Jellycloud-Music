@@ -102,7 +102,7 @@ public sealed partial class MainWindow
         public Button Button(string label, Func<Task> action, string? glyph = null, bool primary = false, bool enabled = true)
         {
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            if (glyph != null) content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 14 });
+            if (glyph != null) content.Children.Add(Icons.Make(glyph, 14));
             content.Children.Add(new TextBlock { Text = label });
             var button = new PillButton
             {
@@ -112,19 +112,31 @@ public sealed partial class MainWindow
             };
             if (primary) { button.Background = (Brush)Application.Current.Resources["Accent"]; button.Foreground = Ink(21, 17, 39); }
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
-            button.Click += (_, _) => window.Run(action, button);
+            // Die Wolke nennt ihr Ziel und dreht, bis der Server geantwortet hat; ebenso beim Speichern auf den PC.
+            if (glyph == Icons.ToServer) ToolTipService.SetToolTip(button, Icons.ServerText);
+            if (glyph == Icons.ToPc) ToolTipService.SetToolTip(button, Icons.PcText);
+            var run = glyph == Icons.ToServer ? () => Spinning(action, icon => content.Children[0] = icon, Icons.Make(glyph, 14), 14) : action;
+            button.Click += (_, _) => window.Run(run, button);
             return button;
+        }
+
+        private static async Task Spinning(Func<Task> action, Action<UIElement> show, UIElement rest, double size)
+        {
+            show(Icons.Ring(size));
+            try { await action(); }
+            finally { show(rest); }
         }
 
         public Button Icon(string glyph, string label, Func<Task> action, bool enabled = true)
         {
             var button = new Button
             {
-                Content = new FontIcon { Glyph = glyph, FontSize = 16 }, Style = (Style)Application.Current.Resources["IconButton"],
+                Content = Icons.Make(glyph, 16), Style = (Style)Application.Current.Resources["IconButton"],
                 IsEnabled = enabled, VerticalAlignment = VerticalAlignment.Center
             };
             Label(button, label);
-            button.Click += (_, _) => window.Run(action, button);
+            var run = glyph == Icons.ToServer ? () => Spinning(action, icon => button.Content = icon, Icons.Make(glyph, 16), 16) : action;
+            button.Click += (_, _) => window.Run(run, button);
             return button.Press(1.12f, .9f);
         }
 

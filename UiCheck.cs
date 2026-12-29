@@ -684,7 +684,7 @@ public sealed partial class MainWindow
         // Die Warteanzeige selbst, ohne Tongerät sonst nicht zu sehen.
         QueueView(this,new RoutedEventArgs()); preparing=System.Diagnostics.Stopwatch.StartNew(); ShowVideo(); await shot("videowait"); preparing=null; ShowVideo();
         Watch(hit); await Playing("Vorschau"); await shot("videopreview");
-        try{await SaveVideo(hit);}catch(Exception ex){Log("Speichern: "+ex.Message);}
+        try{await SaveVideo(hit,new());}catch(Exception ex){Log("Speichern: "+ex.Message);}
         await Task.Delay(2000); await LoadVideos(api,default);
         Log($"Gespeichert: {videos.Length} · {Notice.Text}");
         Open(VideosView()); await Task.Delay(6000); await shot("videossaved");
