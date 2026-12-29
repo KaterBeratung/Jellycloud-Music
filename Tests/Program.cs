@@ -727,6 +727,34 @@ File.WriteAllText(mixFile, """{"ServerId":"s","User":"u","LibraryOnly":false,"Ta
 Check(MixStore.Load(mixFile, "s", "u", false).Tapes.Length == 0, "Mixe: beschädigte Datei wird verworfen");
 MixStore.Clear(mixFile);
 
+var wishFile = Path.Combine(AppContext.BaseDirectory, "wishes.json");
+var wishNow = new DateTime(2026, 12, 29, 12, 0, 0, DateTimeKind.Utc);
+CatalogEntry Row(string json) => new(JsonSerializer.Deserialize<JsonElement>(json));
+var withId = Row("""{"song_id":"abc","name":"Lied","artists":["Wer"],"album_name":"Platte"}""");
+var withoutId = Row("""{"name":"Anderes","artists":["Wer"],"album_name":"Platte"}""");
+var marks = new WishBook("s", "u", []).With(withId, wishNow).With(withoutId, wishNow).With(withId, wishNow);
+Check(WishBook.KeyOf(withId) == "abc" && WishBook.KeyOf(withoutId).StartsWith("Anderes\n") && marks.Wishes.Length == 2
+    && marks.Has("abc", wishNow), "Herz: derselbe Titel wird nur einmal vorgemerkt");
+Check(!marks.Without("abc", wishNow).Has("abc", wishNow) && marks.Without("abc", wishNow).Has(WishBook.KeyOf(withoutId), wishNow), "Herz: Vormerkung zurücknehmen");
+Check(marks.Has("abc", wishNow.AddDays(7).AddSeconds(-1)) && !marks.Has("abc", wishNow.AddDays(7)) && marks.Open(wishNow.AddDays(7)).Length == 0, "Herz: Vormerkungen verfallen nach sieben Tagen");
+WishStore.Save(wishFile, marks);
+var wishAgain = WishStore.Load(wishFile, "s", "u", wishNow.AddDays(1));
+Check(wishAgain.Has("abc", wishNow) && wishAgain.Open(wishNow).Length == 2 && wishAgain.Open(wishNow)[0].Name.Length > 0
+    && wishAgain.Open(wishNow).Any(e => e.Name == "Lied" && e.Album == "Platte"), "Herz: Vormerkungen überstehen den Neustart");
+Check(WishStore.Load(wishFile, "s", "anderer", wishNow).Wishes.Length == 0 && WishStore.Load(wishFile, "anderer", "u", wishNow).Wishes.Length == 0
+    && WishStore.Load(wishFile, "s", "u", wishNow.AddDays(8)).Wishes.Length == 0, "Herz: nur für dieses Konto, abgelaufene fallen beim Laden weg");
+File.WriteAllText(wishFile, """{"ServerId":"s","User":"u","Wishes":[{}]}""");
+Check(WishStore.Load(wishFile, "s", "u", wishNow).Wishes.Length == 0, "Herz: beschädigte Datei wird verworfen");
+WishStore.Save(wishFile, marks);
+WishStore.Load(wishFile, "s", "u", wishNow.AddDays(8));
+Check(!File.Exists(wishFile), "Herz: abgelaufene Vormerkungen verschwinden auch aus der Datei");
+WishStore.Save(wishFile, marks);
+WishStore.Save(wishFile, marks with { Wishes = [] });
+Check(!File.Exists(wishFile), "Herz: ohne Vormerkungen keine Datei");
+WishStore.Save(wishFile, marks);
+WishStore.Clear(wishFile);
+Check(!File.Exists(wishFile), "Herz: Abmelden entfernt die Vormerkungen");
+
 var radarToday = new DateTime(2026, 12, 28);
 var routes = new Routes(url => url switch
 {

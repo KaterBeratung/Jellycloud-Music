@@ -374,6 +374,9 @@ public sealed partial class MainWindow : Window
         behind = false;
         sending.Clear();
         arrived.Clear();
+        queued.Clear();
+        posting.Clear();
+        wishes = null;
         ResetBrowser();
         covers.Clear();
         ResetPlayer();

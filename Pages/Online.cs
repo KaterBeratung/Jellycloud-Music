@@ -91,11 +91,14 @@ public sealed partial class MainWindow
                 Label(here, ServerHint(entry, known));
                 here.Click += (_, _) => PlayEntries(rows, position, source, reopen);
             }
+            var more = kit.Menu(EntryMenu(entry));
+            AddFavoriteItem((MenuFlyout)more.Flyout, entry, 2);
             kit.LinkedRow(card, (numbered ? position + 1 + ".  " : "") + entry.Name, Tagged(ByLine(Names(entry), entry.Album), known), cover,
                 () => { PlayEntries(rows, position, source, reopen); return Task.CompletedTask; },
                 entry.Duration > 0 ? kit.Value(Track.Clock(entry.Duration)) : null,
                 here ?? ServerButton(entry).Button,
-                kit.Menu(EntryMenu(entry)));
+                EntryHeart(entry).Button,
+                more);
         }
     }
 

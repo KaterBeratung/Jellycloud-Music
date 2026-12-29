@@ -87,6 +87,7 @@ public sealed partial class MainWindow
         Reindex();
         RefreshView();
         RememberState();
+        _ = ResolveWishes();
     }
 
     private async Task SaveAs(Track track)

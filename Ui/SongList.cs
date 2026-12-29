@@ -20,6 +20,9 @@ public sealed partial class MainWindow
 
     private bool Tight => (Songs.ActualWidth > 0 ? Songs.ActualWidth : Stage.ActualWidth) < 520;
 
+    // Platz für den Knopf vor dem Herz: Speichern auf diesem PC oder, bei Titeln aus dem Netz, die Wolke.
+    private bool SaveSlot => settings.ShowDownload || visible.Any(t => t.Stream != null);
+
     private void Columns(Grid grid)
     {
         var (artist, album, released, added) = Room(ListWidth);
@@ -28,7 +31,7 @@ public sealed partial class MainWindow
         var tight = Tight;
         grid.ColumnSpacing = tight ? 8 : 12;
         columns[0].Width = new GridLength(tight ? 0 : 34);
-        columns[8].Width = new GridLength(tight ? 36 : settings.ShowDownload ? 144 : 108);
+        columns[8].Width = new GridLength(tight ? 36 : SaveSlot ? 144 : 108);
         columns[3].Width = artist ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
         columns[4].Width = album ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
         columns[5].Width = new GridLength(released ? 92 : 0);
@@ -75,32 +78,34 @@ public sealed partial class MainWindow
             chip.Visibility = V(info.Text.Length > 0);
         }
         if (row.FindName("RowReleased") is TextBlock released) released.Text = track.Released;
-        if (row.FindName("RowSave") is StateButton save) Saved(save, track, settings.ShowDownload && !Tight);
+        if (row.FindName("RowSave") is StateButton save)
+        {
+            if (track.Stream is { } entry) Cloud(save, entry, !Tight);
+            else Saved(save, track, settings.ShowDownload && !Tight);
+        }
         if (row.FindName("RowAdded") is TextBlock added) added.Text = Ago(track.Added);
         if (row.FindName("RowHeart") is StateButton heart) { Heart(heart, track); heart.Visibility = V(!Tight); }
         if (row.FindName("RowQueue") is Button next) next.Visibility = V(!Tight && track.Podcast is not { Filename: null });
     }
 
-    // Herz bei Titeln der Mediathek, „Auf den Server laden“ bei gestreamten, nichts bei Podcasts.
-    private void Heart(StateButton button, Track track)
+    // Bei Titeln aus dem Netz steht am Platz des Speichern-Knopfs die Wolke „Auf den Server laden“.
+    private void Cloud(StateButton button, CatalogEntry entry, bool wanted)
     {
-        var liked = track.InLibrary && likes.Contains(track.Id);
-        var there = track.Stream is { } stream && Arrived(stream);
-        button.Glyph = track.Stream == null ? "\uEB51" : there ? Icons.OnServer : Icons.ToServer;
-        button.ActiveGlyph = track.Stream != null ? null : "\uEB52";
-        button.IsActive = liked || there;
-        button.Busy = track.Stream is { } sent && !there && Sending(sent);
-        button.Opacity = track.Podcast == null ? 1 : 0;
-        button.IsEnabled = track.Podcast == null && (track.InLibrary || server is { LibraryOnly: false });
-        Label(button, track.Stream != null ? there ? "Auf deinem Server" : button.Busy ? "Wird auf den Server geladen …" : Icons.ServerText
-            : liked ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen");
+        var there = Arrived(entry);
+        button.Visibility = V(wanted);
+        button.Filled = false;
+        button.ActiveGlyph = null;
+        button.Glyph = there ? Icons.OnServer : Icons.ToServer;
+        button.IsActive = there;
+        button.Busy = !there && Sending(entry);
+        button.Opacity = 1;
+        button.IsEnabled = server is { LibraryOnly: false };
+        Label(button, there ? "Auf deinem Server" : button.Busy ? "Wird auf den Server geladen …" : Icons.ServerText);
     }
 
     private void RowHeartClick(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is not Track track) return;
-        if (track.Stream is not { } entry) ToggleLike(track);
-        else if (!Arrived(entry) && !Sending(entry)) Run(() => Download([entry], entry.Name));
+        if (((FrameworkElement)sender).DataContext is Track track) ToggleHeart(track);
     }
 
     private void RowQueueClick(object sender, RoutedEventArgs e)

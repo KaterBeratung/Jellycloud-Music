@@ -471,7 +471,7 @@
    </Border>
    <Border Grid.Row="3" Grid.ColumnSpan="2" Margin="8" CornerRadius="20" Background="{StaticResource BarBrush}" BorderThickness="1" BorderBrush="#18FFFFFF" Padding="14,8,14,8" Tapped="BarTapped">
     <Grid x:Name="PlayerBar" ColumnDefinitions="*,1.5*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16">
-     <Grid x:Name="NowBlock" Grid.RowSpan="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+     <Grid x:Name="NowBlock" Grid.RowSpan="2" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
       <Button x:Name="ExpandButton" Click="QueueView" AutomationProperties.Name="Großer Player" ToolTipService.ToolTip="Großer Player" Background="Transparent" BorderThickness="0" Padding="0" CornerRadius="12" PointerEntered="ShowExpandHint" PointerExited="HideExpandHint" GotFocus="ShowExpandHint" LostFocus="HideExpandHint">
        <Border Background="#282737" CornerRadius="12" Width="58" Height="58"><Grid><FontIcon Glyph="&#xE8D6;" Foreground="{StaticResource Accent}"/><Image x:Name="Artwork" Stretch="UniformToFill"/><Grid x:Name="ExpandHint" Background="#8C000000" Opacity="0" IsHitTestVisible="False"><FontIcon x:Name="ExpandGlyph" Glyph="&#xE740;" FontSize="20" Foreground="White"/></Grid></Grid></Border>
       </Button>
@@ -487,8 +487,9 @@
         <local:LinkButton x:Name="NowSource" Grid.Column="1" Style="{StaticResource Link}" FontSize="12" Visibility="Collapsed" Click="OpenSource"/>
        </Grid>
       </StackPanel>
-      <local:StateButton x:Name="CurrentHeart" Grid.Column="2" Glyph="&#xEB51;" ActiveGlyph="&#xEB52;" Dot="False" Style="{StaticResource IconButton}" AutomationProperties.Name="Zu Favoriten hinzufügen" ToolTipService.ToolTip="Zu Favoriten hinzufügen" Click="LikeCurrent"/>
-      <Button x:Name="CurrentMore" Grid.Column="3" Style="{StaticResource IconButton}" AutomationProperties.Name="Titeloptionen" ToolTipService.ToolTip="Titeloptionen" Click="CurrentMenu"><FontIcon Glyph="&#xE712;" FontSize="16"/></Button>
+      <local:StateButton x:Name="CurrentServer" Grid.Column="2" Dot="False" Visibility="Collapsed" Style="{StaticResource IconButton}" AutomationProperties.Name="Auf den Server laden" Click="LoadCurrent"/>
+      <local:StateButton x:Name="CurrentHeart" Grid.Column="3" Glyph="&#xEB51;" ActiveGlyph="&#xEB52;" Dot="False" Style="{StaticResource IconButton}" AutomationProperties.Name="Zu Favoriten hinzufügen" ToolTipService.ToolTip="Zu Favoriten hinzufügen" Click="LikeCurrent"/>
+      <Button x:Name="CurrentMore" Grid.Column="4" Style="{StaticResource IconButton}" AutomationProperties.Name="Titeloptionen" ToolTipService.ToolTip="Titeloptionen" Click="CurrentMenu"><FontIcon Glyph="&#xE712;" FontSize="16"/></Button>
      </Grid>
      <StackPanel x:Name="Transport" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
       <local:StateButton x:Name="Shuffle" Glyph="&#xE8B1;" Style="{StaticResource IconButton}" AutomationProperties.Name="Zufallswiedergabe aus" ToolTipService.ToolTip="Zufallswiedergabe aus" Click="ShuffleClick"/>

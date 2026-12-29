@@ -67,6 +67,10 @@ public sealed partial class MainWindow
     {
         var possible = wanted && server != null && offline != null && track.InLibrary && track.LocalPath == null;
         button.Visibility = V(wanted);
+        // Die Zeile kann vorher einen Titel aus dem Netz mit der Wolke gezeigt haben.
+        button.Filled = true;
+        button.ActiveGlyph = null;
+        button.Glyph = Icons.ToPc;
         button.Opacity = possible ? 1 : 0;
         button.IsEnabled = possible;
         button.IsActive = possible && offline!.Find(track) != null;
@@ -76,7 +80,9 @@ public sealed partial class MainWindow
 
     private void RowSaveClick(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is Track track) Store(track);
+        if (((FrameworkElement)sender).DataContext is not Track track) return;
+        if (track.Stream is not { } entry) Store(track);
+        else if (!Arrived(entry) && !Sending(entry)) Run(() => Download([entry], entry.Name));
     }
 
     // „Anzeige“ am Ende des Tabellenkopfs: jede Angabe einzeln ein- oder ausblenden.

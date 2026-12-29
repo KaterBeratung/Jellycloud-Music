@@ -15,7 +15,7 @@ public sealed partial class MainWindow
             if (closed) return;
             switch (button)
             {
-                case TaskbarButton.Like: if (Shown is { Stream: null }) LikeCurrent(this, new RoutedEventArgs()); break;
+                case TaskbarButton.Like: LikeCurrent(this, new RoutedEventArgs()); break;
                 case TaskbarButton.Previous: BarSkip(-1); break;
                 case TaskbarButton.Play: BarToggle(this, new RoutedEventArgs()); break;
                 case TaskbarButton.Next: BarSkip(1); break;
@@ -25,7 +25,7 @@ public sealed partial class MainWindow
 
     private void ShowTaskbar() => taskbar?.Show(new TaskbarState(
         Playing: mirror is { } there ? !there.Paused : media != null && Playing, Ready: mirror != null || queue.Current != null,
-        Skip: mirror != null || queue.Items.Count > 0, Liked: CurrentHeart.IsActive, Likeable: Shown is { InLibrary: true, Stream: null }));
+        Skip: mirror != null || queue.Items.Count > 0, Liked: CurrentHeart.IsActive, Likeable: Shown is { } shown && HasHeart(shown)));
 }
 
 internal enum TaskbarButton { Like = 1, Previous, Play, Next }

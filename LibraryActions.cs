@@ -48,8 +48,9 @@ public sealed partial class MainWindow
             if(redraw || !likes.SequenceEqual(oldLikes) || !SameLists(playlists,oldLists) || !videos.SequenceEqual(oldVideos)
                 || !shows.Select(s=>s.Podcast).SequenceEqual(oldShows.Select(s=>s.Podcast)))
             { Reindex(); RefreshView(); }
-            UpdateHeart();
+            ShowLoads();
             RememberState();
+            _ = FollowWishes();
             mixReady=true;
             RefreshMixes();
             if(errors.Count>0)Message(Notice,"Nicht geladen · "+string.Join(", ",errors));
@@ -139,6 +140,7 @@ public sealed partial class MainWindow
         if(t.Podcast==null && t.Artist.Length>0) Item("Link zum Teilen kopieren","\uE72D",()=>Run(()=>ShareTrack(t)));
         if(t.Stream is {} entry && server!=null)
         {
+            if(HasHeart(t)) Item(Liked(t)?"Aus Favoriten entfernen":"Zu Favoriten hinzufügen",Liked(t)?"\uEB52":"\uEB51",()=>ToggleHeart(t));
             fly.Items.Add(ServerItem(entry,true));
             Item("Zum Künstler","\uE77B",()=>OpenArtist(t,anchor));
         }
@@ -149,7 +151,7 @@ public sealed partial class MainWindow
         }
         if(t.InLibrary)
         {
-            Item(likes.Contains(t.Id)?"Aus Favoriten entfernen":"Zu Favoriten hinzufügen",likes.Contains(t.Id)?"\uEB52":"\uEB51",()=>ToggleLike(t));
+            if(HasHeart(t)) Item(likes.Contains(t.Id)?"Aus Favoriten entfernen":"Zu Favoriten hinzufügen",likes.Contains(t.Id)?"\uEB52":"\uEB51",()=>ToggleLike(t));
             var choices=playlists.Where(p=>p.Writable).ToArray();
             if(choices.Length>0)
             {
@@ -226,8 +228,7 @@ public sealed partial class MainWindow
             if(api!=null)await api.Like(t.Id,liked,lifetime.Token);
             if(server!=api)return;
             if(liked)likes.Insert(0,t.Id); else likes.Remove(t.Id);
-            UpdateHeart();
-            MarkRows();
+            ShowLoads();
             if(page=="Likes")Filter();
             Message(Notice,liked?"Zu Favoriten hinzugefügt · "+t.Title:"Aus Favoriten entfernt · "+t.Title);
         }
@@ -236,9 +237,11 @@ public sealed partial class MainWindow
     }
     private void LikeCurrent(object sender,RoutedEventArgs e)
     {
-        if(Shown is not { } t)return;
-        if(t.Stream is { } entry) Run(()=>Download([entry],entry.Name),CurrentHeart);
-        else ToggleLike(t);
+        if(Shown is { } t) ToggleHeart(t);
+    }
+    private void LoadCurrent(object sender,RoutedEventArgs e)
+    {
+        if(Shown?.Stream is { } entry && !Arrived(entry) && !Sending(entry)) Run(()=>Download([entry],entry.Name),CurrentServer);
     }
 
     private void SearchKey(object sender,KeyRoutedEventArgs e)

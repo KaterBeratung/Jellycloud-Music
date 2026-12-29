@@ -300,7 +300,7 @@ public sealed partial class MainWindow
         var known = Known(entry);
 
         var grid = new Grid { ColumnSpacing = 12, MinHeight = 56, Padding = new Thickness(8), CornerRadius = new CornerRadius(16) };
-        foreach (var width in new[] { 32d, 40, 0, 0, 44, 36, 36 })
+        foreach (var width in new[] { 32d, 40, 0, 0, 44, 36, 36, 36 })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
         grid.ColumnDefinitions[2].Width = new GridLength(3, GridUnitType.Star);
         grid.ColumnDefinitions[3].Width = new GridLength(2, GridUnitType.Star);
@@ -362,6 +362,8 @@ public sealed partial class MainWindow
             Place(load.Button, 5);
             over = load.Over;
         }
+        var heart = EntryHeart(entry, quiet: true);
+        Place(heart.Button, 6);
         var menu = new MenuFlyout();
         foreach (var (label, action) in EntryMenu(entry))
         {
@@ -369,10 +371,11 @@ public sealed partial class MainWindow
             item.Click += (_, _) => Run(action);
             menu.Items.Add(item);
         }
-        Small("\uE712", "Titeloptionen", 6).Flyout = menu;
+        AddFavoriteItem(menu, entry, 2);
+        Small("\uE712", "Titeloptionen", 7).Flyout = menu;
 
         Hover.Whole(grid, Play);
-        void Show(bool on) { foreach (var element in hidden) element.Opacity = on ? 1 : 0; over?.Invoke(on); }
+        void Show(bool on) { foreach (var element in hidden) element.Opacity = on ? 1 : 0; over?.Invoke(on); heart.Over(on); }
         grid.PointerEntered += (_, _) => Show(true);
         grid.PointerExited += (_, _) => Show(false);
         grid.GotFocus += (_, _) => Show(true);

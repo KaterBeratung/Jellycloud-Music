@@ -11,10 +11,12 @@ public sealed partial class MainWindow
     // An den Server geschickt und noch nicht fertig; fertig Gemeldetes zählt, bis die Mediathek es kennt.
     private readonly HashSet<string> sending = [];
     private readonly HashSet<string> arrived = [];
+    // Was wirklich einmal in der Warteschlange des Servers stand.
+    private readonly HashSet<string> queued = [];
     private bool watchingSends;
     private event Action? LoadsChanged;
 
-    private static string LoadKey(CatalogEntry entry) => entry.Data.Str("song_id", entry.Data.Str("url")) is { Length: > 0 } id ? id : Mark(entry);
+    private static string LoadKey(CatalogEntry entry) => WishBook.KeyOf(entry);
     private bool Sending(CatalogEntry entry) => sending.Contains(LoadKey(entry));
     private bool Arrived(CatalogEntry entry) => arrived.Contains(LoadKey(entry)) || Known(entry) != null;
 
@@ -43,23 +45,35 @@ public sealed partial class MainWindow
             while (sending.Count > 0 && api == server)
             {
                 await Task.Delay(TimeSpan.FromSeconds(3), lifetime.Token);
-                var jobs = (await api.Get("api/queue", lifetime.Token)).Items();
-                var states = new Dictionary<string, string>();
-                foreach (var job in jobs) states[LoadKey(new CatalogEntry(job.Obj("song")))] = job.Str("status");
+                var states = await QueueStates(api);
+                if (api != server) break;
                 var before = sending.Count;
+                var done = false;
                 foreach (var key in sending.ToArray())
                 {
                     var state = states.GetValueOrDefault(key);
-                    if (state is "queued" or "downloading") continue;
+                    if (state is "queued" or "downloading") { queued.Add(key); continue; }
                     sending.Remove(key);
-                    if (state == "done") arrived.Add(key);
+                    if (state == "done") { arrived.Add(key); done = true; }
+                    // Gescheitert, oder aus der Liste genommen, bevor der Titel da war.
+                    else if (GaveUp(state) || state == null && queued.Contains(key)) Failed(key);
+                    queued.Remove(key);
                 }
                 if (sending.Count != before) ShowLoads();
+                if (done) _ = AwaitArrivals();
             }
         }
         // Ohne Auskunft lieber wieder anbieten als endlos drehen.
         catch (Exception) { sending.Clear(); if (!closed) ShowLoads(); }
         finally { watchingSends = false; }
+    }
+
+    private async Task<Dictionary<string, string>> QueueStates(Downtify api)
+    {
+        var states = new Dictionary<string, string>();
+        foreach (var job in (await api.Get("api/queue", lifetime.Token)).Items())
+            states[LoadKey(new CatalogEntry(job.Obj("song")))] = job.Str("status");
+        return states;
     }
 
     // Zeichnet ein Element neu, solange es zu sehen ist.

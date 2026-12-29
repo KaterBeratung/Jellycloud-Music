@@ -99,6 +99,8 @@ public sealed partial class MainWindow
         CurrentHeart.IsEnabled = false;
         if (Shown is not { } track) CurrentHeart.IsActive = false;
         else Heart(CurrentHeart, track);
+        if (Shown?.Stream is { } entry && server is { LibraryOnly: false }) Cloud(CurrentServer, entry, roomyBar);
+        else CurrentServer.Visibility = Visibility.Collapsed;
         ShowTaskbar();
     }
 

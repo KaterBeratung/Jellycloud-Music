@@ -92,6 +92,9 @@ public sealed partial class MainWindow
         SizeArt();
     }
 
+    // Ganz schmal fällt in der Leiste die Wolke weg; das Herz bleibt.
+    private bool roomyBar = true;
+
     // Breit: Titel, Steuerung mit Fortschritt, Lautstärke nebeneinander. Schmal: Fortschritt über die ganze Breite.
     private void AdaptPlayer(double width)
     {
@@ -109,6 +112,7 @@ public sealed partial class MainWindow
         QueueButton.Visibility = V(width >= 650);
         CurrentMore.Visibility = V(width >= 900);
         Shuffle.Visibility = Repeat.Visibility = V(width >= 600);
+        if (roomyBar != width >= 600) { roomyBar = width >= 600; UpdateHeart(); }
         // Breit steht die Meldung mittig über dem Play-Knopf, ohne in die Seitenleiste zu ragen.
         Grid.SetColumn(Alert, narrow ? 1 : 0);
         Grid.SetColumnSpan(Alert, narrow ? 1 : 2);
