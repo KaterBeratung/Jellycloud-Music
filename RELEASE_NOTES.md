@@ -1,4 +1,5 @@
-Zwei Fehler behoben.
+Playlists von Spotify und YouTube Music, und eigene Listen zum Merken.
 
-- Sind zwei Fenster der App offen, gehen selbst hinzugefügte Genres nicht mehr verloren. Das gilt auch für Sortierungen und verschobene Liedtexte
-- Der laufende Titel ist jetzt auch in Listen aus dem Netz markiert: bei eingefügten Links, Top 100, Genre-Mixen, in der Suche, auf Künstlerseiten und in „Für dich gemixt“
+- Neu in „Entdecken“: die Reihen „Von Spotify“ und „Von YouTube Music“. Passende Listen findet auch die Suche
+- Neu: „Merken“ bei Playlists und Alben von Spotify, YouTube Music und Deezer. Sie stehen dann unter „Gemerkt“ ganz oben in „Entdecken“ und in der Suche
+- Gemerktes liegt in deinem Konto auf dem Server. Nimmt er es nicht an, etwa bei Anmeldung mit Kopplungscode, bleibt es auf diesem PC
