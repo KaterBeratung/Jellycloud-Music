@@ -6,7 +6,7 @@ namespace JellycloudMusic.Core;
 public sealed record WindowPlacement(int X, int Y, int Width, int Height, bool Maximized);
 public sealed record LastQueue(string Account, string[] TrackIds, string? CurrentId, string? Source = null);
 
-// Persönliche Einstellungen. Zugangsdaten gehören nicht hierher, die liegen verschlüsselt im SessionStore.
+// Persönliche Einstellungen. Zugangsdaten gehören nicht hierher, die liegen im SessionStore.
 public sealed class Settings
 {
     public string Theme { get; set; } = "Midnight";
@@ -60,7 +60,7 @@ public sealed class Settings
     {
         Settings value;
         var broken = false;
-        try { value = JsonSerializer.Deserialize<Settings>(File.ReadAllBytes(file)) ?? new(); }
+        try { value = JsonSerializer.Deserialize<Settings>(SealedFile.Read(file)) ?? new(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             value = new();
@@ -95,8 +95,7 @@ public sealed class Settings
                 result = disk;
             }
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllBytes(file + ".tmp", JsonSerializer.SerializeToUtf8Bytes(result));
-            File.Move(file + ".tmp", file, true);
+            SealedFile.Write(file, JsonSerializer.SerializeToUtf8Bytes(result));
             known = mine;
             return true;
         }
@@ -108,7 +107,7 @@ public sealed class Settings
     // null: keine oder eine unbrauchbare Datei. Ist sie nur gerade gesperrt, wird nicht gespeichert.
     private static JsonObject? OnDisk(string file)
     {
-        try { return JsonNode.Parse(File.ReadAllBytes(file), documentOptions: new() { AllowDuplicateProperties = false }) as JsonObject; }
+        try { return JsonNode.Parse(SealedFile.Read(file), documentOptions: new() { AllowDuplicateProperties = false }) as JsonObject; }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or JsonException) { return null; }
     }
 }

@@ -56,7 +56,7 @@ public static class LoudnessStore
         try
         {
             if (!File.Exists(file)) return empty;
-            var book = JsonSerializer.Deserialize<LoudnessBook>(File.ReadAllBytes(file));
+            var book = JsonSerializer.Deserialize<LoudnessBook>(SealedFile.Read(file));
             return book is { Tracks: not null } && book.ServerId == serverId && book.User == user
                 && book.Tracks.Values.All(x => x is { Plausible: true }) ? book : empty;
         }
@@ -68,8 +68,7 @@ public static class LoudnessStore
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllBytes(file + ".tmp", JsonSerializer.SerializeToUtf8Bytes(book));
-            File.Move(file + ".tmp", file, true);
+            SealedFile.Write(file, JsonSerializer.SerializeToUtf8Bytes(book));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

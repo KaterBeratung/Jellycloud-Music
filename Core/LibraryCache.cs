@@ -16,7 +16,7 @@ public static class LibraryCache
         try
         {
             if (!File.Exists(file)) return null;
-            var state = JsonSerializer.Deserialize<Snapshot>(File.ReadAllBytes(file), Json);
+            var state = JsonSerializer.Deserialize<Snapshot>(SealedFile.Read(file), Json);
             return state is { Features: not null, Tracks: not null, Playlists: not null, Likes: not null, Shows: not null, Videos: not null }
                 && state.Address == session.Address && state.ServerId == session.ServerId && state.User == session.User
                 && state.Tracks.All(t => t is { Id.Length: > 0, Title: not null, Artist: not null, Album: not null })
@@ -33,8 +33,7 @@ public static class LibraryCache
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllBytes(file + ".tmp", JsonSerializer.SerializeToUtf8Bytes(state, Json));
-            File.Move(file + ".tmp", file, true);
+            SealedFile.Write(file, JsonSerializer.SerializeToUtf8Bytes(state, Json));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

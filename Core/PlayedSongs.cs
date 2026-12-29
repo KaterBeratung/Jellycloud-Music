@@ -33,7 +33,7 @@ public static class PlayedStore
         try
         {
             if (!File.Exists(file)) return empty;
-            var list = JsonSerializer.Deserialize<PlayedSongs>(File.ReadAllBytes(file));
+            var list = JsonSerializer.Deserialize<PlayedSongs>(SealedFile.Read(file));
             return list is { Songs: not null } && list.ServerId == serverId && list.User == user && list.Songs.All(s => s != null) ? list : empty;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return empty; }
@@ -44,8 +44,7 @@ public static class PlayedStore
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllBytes(file + ".tmp", JsonSerializer.SerializeToUtf8Bytes(list));
-            File.Move(file + ".tmp", file, true);
+            SealedFile.Write(file, JsonSerializer.SerializeToUtf8Bytes(list));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

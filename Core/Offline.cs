@@ -19,9 +19,15 @@ public sealed class Offline
 
     public Offline(Session session, string? root = null)
     {
-        folder = Path.Combine(root ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            AppFolder,"Offline",Key(session.ServerId+"\n"+session.User));
+        folder = Path.Combine(root == null ? Root : Path.Combine(root,AppFolder,"Offline"),
+            Key(session.ServerId+"\n"+session.User));
     }
+    // Wie bei den übrigen Dateien verlegt JELLYCLOUD_DATA im Testbuild auch die Offline-Titel.
+    internal static string Root =>
+#if DEBUG
+        Environment.GetEnvironmentVariable("JELLYCLOUD_DATA") is { Length: > 0 } test ? Path.Combine(test,"Offline") :
+#endif
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),AppFolder,"Offline");
     private string Prefix(string id) => Path.Combine(folder,Key(id));
     internal static string Ext(Track t) => t.Format switch
     {
@@ -41,7 +47,7 @@ public sealed class Offline
         {
             try
             {
-                var t = JsonSerializer.Deserialize<Track>(File.ReadAllBytes(file));
+                var t = JsonSerializer.Deserialize<Track>(SealedFile.Read(file));
                 if (t != null && !string.IsNullOrEmpty(t.Id) && Find(t) is { } path)
                     items.Add(t with { LocalPath=path,HasCover=false });
             }
@@ -60,7 +66,7 @@ public sealed class Offline
                 await api.CopyAudio(track,file,ct);
             ct.ThrowIfCancellationRequested();
             File.Move(tmp,path+Ext(track),true);
-            await File.WriteAllBytesAsync(tmp,JsonSerializer.SerializeToUtf8Bytes(track with {LocalPath=null}),ct);
+            await File.WriteAllBytesAsync(tmp,SealedFile.Seal(JsonSerializer.SerializeToUtf8Bytes(track with {LocalPath=null})),ct);
             File.Move(tmp,path+".json",true);
         }
         finally { File.Delete(tmp); }

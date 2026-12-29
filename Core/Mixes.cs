@@ -227,7 +227,7 @@ public static class MixStore
         try
         {
             if (!File.Exists(file)) return empty;
-            var book = JsonSerializer.Deserialize<MixBook>(File.ReadAllBytes(file));
+            var book = JsonSerializer.Deserialize<MixBook>(SealedFile.Read(file));
             return book is { Tapes: not null, Heard: not null } && book.ServerId == serverId && book.User == user
                 && book.LibraryOnly == libraryOnly && book.Tapes.Append(book.Weekly).Append(book.Radar).All(Whole)
                 && book.Heard.All(h => h is { Id: not null, Title: not null, Artist: not null }) ? book : empty;
@@ -243,8 +243,7 @@ public static class MixStore
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllBytes(file + ".tmp", JsonSerializer.SerializeToUtf8Bytes(book));
-            File.Move(file + ".tmp", file, true);
+            SealedFile.Write(file, JsonSerializer.SerializeToUtf8Bytes(book));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

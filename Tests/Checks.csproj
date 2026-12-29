@@ -33,5 +33,9 @@
     <Compile Include="../Core/PlayHistory.cs" />
     <Compile Include="../Core/Loudness.cs" />
     <Compile Include="../Core/Prefetch.cs" />
+    <Compile Include="../Core/SealedFile.cs" />
+ </ItemGroup>
+ <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
  </ItemGroup>
 </Project>

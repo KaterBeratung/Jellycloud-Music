@@ -42,7 +42,7 @@ public static class WishStore
         try
         {
             if (!File.Exists(file)) return empty;
-            var book = JsonSerializer.Deserialize<WishBook>(File.ReadAllBytes(file));
+            var book = JsonSerializer.Deserialize<WishBook>(SealedFile.Read(file));
             if (book is not { Wishes: not null } || book.ServerId != serverId || book.User != user
                 || !book.Wishes.All(w => w is { Row.ValueKind: JsonValueKind.Object })) return empty;
             var alive = book with { Wishes = book.Wishes.Where(w => now - w.Since < WishBook.Life).ToArray() };
@@ -58,8 +58,7 @@ public static class WishStore
         {
             if (book.Wishes.Length == 0) { File.Delete(file); return; }
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllBytes(file + ".tmp", JsonSerializer.SerializeToUtf8Bytes(book));
-            File.Move(file + ".tmp", file, true);
+            SealedFile.Write(file, JsonSerializer.SerializeToUtf8Bytes(book));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

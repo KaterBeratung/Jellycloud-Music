@@ -52,7 +52,7 @@ public static class HistoryStore
     {
         try
         {
-            if (File.Exists(file) && JsonSerializer.Deserialize<Saved>(File.ReadAllBytes(file)) is { Ids: not null } saved
+            if (File.Exists(file) && JsonSerializer.Deserialize<Saved>(SealedFile.Read(file)) is { Ids: not null } saved
                 && saved.ServerId == serverId && saved.User == user && saved.Ids.All(id => id != null))
                 return new(serverId, user, saved.Ids);
         }
@@ -65,8 +65,7 @@ public static class HistoryStore
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllBytes(file + ".tmp", JsonSerializer.SerializeToUtf8Bytes(new Saved(history.ServerId, history.User, history.Kept)));
-            File.Move(file + ".tmp", file, true);
+            SealedFile.Write(file, JsonSerializer.SerializeToUtf8Bytes(new Saved(history.ServerId, history.User, history.Kept)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

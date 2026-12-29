@@ -468,10 +468,11 @@ try
 
     // Was diese Version nicht kennt, etwa aus einer neueren, bleibt in der Datei.
     var older=Settings.Load(prefs);
-    var onDisk=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(prefs))!.AsObject();
+    string Plain() => System.Text.Encoding.UTF8.GetString(SealedFile.Read(prefs));
+    var onDisk=System.Text.Json.Nodes.JsonNode.Parse(Plain())!.AsObject();
     onDisk["FromLater"]="bleibt"; File.WriteAllText(prefs,onDisk.ToJsonString());
     older.Volume=40;
-    Check(older.Save(prefs) && File.ReadAllText(prefs).Contains("\"FromLater\":\"bleibt\"") && Settings.Load(prefs).Volume==40,"Unbekannte Einstellungen bleiben");
+    Check(older.Save(prefs) && Plain().Contains("\"FromLater\":\"bleibt\"") && Settings.Load(prefs).Volume==40,"Unbekannte Einstellungen bleiben");
 
     // Beim Start kurz gesperrt: Die Voreinstellungen dürfen die gespeicherten Werte nicht ersetzen.
     var on=Settings.Load(prefs); on.ShowOnDiscord=true; on.Save(prefs);
@@ -677,7 +678,8 @@ try
     Check(again.Tracks.SequenceEqual(state.Tracks) && again.Playlists[0].TrackIds.SequenceEqual(state.Playlists[0].TrackIds)
         && again.Playlists[0] with { TrackIds = [] } == state.Playlists[0] with { TrackIds = [] } && again.Likes is ["t2"]
         && again.Shows.SequenceEqual(state.Shows) && again.Videos.SequenceEqual(state.Videos) && again.Features == features, "Stand speichern und unverändert laden");
-    var text = File.ReadAllText(kept);
+    var text = System.Text.Encoding.UTF8.GetString(SealedFile.Read(kept));
+    Check(SealedFile.IsSealed(File.ReadAllBytes(kept)) && !System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(kept)).Contains(saved.ServerId + "\""), "Zwischenspeicher der Mediathek ist verschlüsselt");
     Check(!text.Contains(saved.Token) && !text.Contains("Token") && !text.Contains("password", StringComparison.OrdinalIgnoreCase), "Kein Geräteschlüssel im Zwischenspeicher");
     Check(LibraryCache.Load(kept, saved with { User = "other" }) == null && LibraryCache.Load(kept, saved with { ServerId = "other" }) == null
         && LibraryCache.Load(kept, saved with { Address = "https://anderswo.invalid/" }) == null, "Stand gilt nur für seinen Server und sein Konto");
@@ -689,6 +691,68 @@ try
     Check(!File.Exists(kept) && LibraryCache.Load(kept, saved) == null, "Stand entfernen");
 }
 finally { File.Delete(kept); }
+
+// Datendateien: an das Windows-Konto gebunden verschlüsselt, Klartext früherer Versionen wird übernommen.
+{
+    var home = Directory.CreateTempSubdirectory("jc-sealed-").FullName;
+    try
+    {
+        string At(string name) => Path.Combine(home, name);
+        byte[] Bytes(string text) => System.Text.Encoding.UTF8.GetBytes(text);
+        string Text(string file) => System.Text.Encoding.UTF8.GetString(SealedFile.Read(file));
+        bool Hidden(string file) => SealedFile.IsSealed(File.ReadAllBytes(file)) && !System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(file)).Contains("geheim");
+
+        SealedFile.Write(At("a.json"), Bytes("""{"x":"geheim"}"""));
+        Check(Hidden(At("a.json")) && Text(At("a.json")) == """{"x":"geheim"}""" && !File.Exists(At("a.json.tmp")), "Verschlüsselt schreiben und wieder lesen");
+
+        // Stand einer früheren Version: alle Dateien im Klartext, dazu Reste.
+        var old = new Settings { Volume = 33, DeviceName = "geheim", Last = new("s\nu", ["t1", "t2"], "t2", "geheim") };
+        File.WriteAllBytes(At("settings.json"), System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(old));
+        File.WriteAllText(At("history.json"), """{"ServerId":"s","User":"geheim","Ids":["t1"]}""");
+        File.WriteAllText(At("wishes.json"), "{geheim kaputt");
+        File.WriteAllText(At("library.json.tmp"), """{"User":"geheim"}""");
+        var offline = Path.Combine(home, "Offline", "konto");
+        Directory.CreateDirectory(offline);
+        var account = new Session("https://demo.invalid/", "s", "u", "t");
+        var copies = new Offline(account, home);
+        Directory.CreateDirectory(copies.Folder);
+        var track = new Track("t1", "geheim", "Wer", "Platte", 5, Codec: "mp3");
+        var music = System.Security.Cryptography.SHA256.HashData(Bytes(track.Id));
+        var prefix = Path.Combine(copies.Folder, Convert.ToHexString(music));
+        File.WriteAllBytes(prefix + ".mp3", [1, 2, 3]);
+        File.WriteAllBytes(prefix + ".json", System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(track));
+        File.WriteAllText(prefix + ".abc.part", """{"Title":"geheim"}""");
+        File.WriteAllBytes(prefix + ".def.part", [0xFF, 0xFB, 1]);
+        Check(copies.Read().Single().Title == "geheim" && Settings.Load(At("settings.json")).Volume == 33, "Klartext früherer Versionen weiter lesen");
+
+        string[] files = [At("settings.json"), At("history.json"), At("wishes.json"), At("library.json"), At("fehlt.json")];
+        SealedFile.Upgrade(files, Path.Combine(home, Offline.AppFolder, "Offline"));
+        var upgraded = Settings.Load(At("settings.json"));
+        Check(Hidden(At("settings.json")) && upgraded is { Volume: 33, DeviceName: "geheim" } && upgraded.PlayerId == old.PlayerId
+            && upgraded.Last is { CurrentId: "t2", TrackIds: ["t1", "t2"] }, "Umstellung behält Einstellungen, Gerätekennung und Warteschlange");
+        Check(Hidden(At("history.json")) && Hidden(At("wishes.json")) && Text(At("wishes.json")) == "{geheim kaputt" && !File.Exists(At("fehlt.json")), "Umstellung verschlüsselt alles auf einmal");
+        Check(!File.Exists(At("library.json.tmp")) && !File.Exists(prefix + ".abc.part") && File.Exists(prefix + ".def.part"), "Zwischendateien mit Klartext gelöscht, angefangene Musik bleibt");
+        Check(Hidden(prefix + ".json") && copies.Read().Single() is { Title: "geheim" } copy && File.ReadAllBytes(copy.LocalPath!).SequenceEqual(new byte[] { 1, 2, 3 }), "Offline-Titel bleiben nach der Umstellung");
+        var before = File.ReadAllBytes(At("settings.json"));
+        SealedFile.Upgrade(files, Path.Combine(home, Offline.AppFolder, "Offline"));
+        Check(File.ReadAllBytes(At("settings.json")).SequenceEqual(before), "Ein zweiter Start ändert nichts");
+
+        // Wie aus einem anderen Konto: nicht zu entschlüsseln.
+        var foreign = File.ReadAllBytes(At("history.json"));
+        foreign[^1] ^= 0xFF;
+        foreach (var name in new[] { "history.json", "settings.json", "library.json", "played.json", "mixes.json", "wishes.json", "loudness.json" })
+            File.WriteAllBytes(At(name), foreign);
+        File.WriteAllBytes(prefix + ".json", foreign);
+        await Reject<System.Text.Json.JsonException>(() => Task.Run(() => SealedFile.Read(At("history.json"))), "Nicht entschlüsselbar gilt als kaputte Datei");
+        var fresh = Settings.Load(At("settings.json"));
+        Check(HistoryStore.Load(At("history.json"), "s", "geheim").Kept.Length == 0 && LibraryCache.Load(At("library.json"), account) == null
+            && copies.Read().Length == 0 && fresh.Volume == 70, "Kaputte Dateien bringen nichts zum Absturz");
+        PlayedStore.Load(At("played.json"), "s", "u"); MixStore.Load(At("mixes.json"), "s", "u", false);
+        WishStore.Load(At("wishes.json"), "s", "u", DateTime.UtcNow); LoudnessStore.Load(At("loudness.json"), "s", "u");
+        Check(fresh.Save(At("settings.json")) && Settings.Load(At("settings.json")).PlayerId == fresh.PlayerId, "Danach wird neu geschrieben");
+    }
+    finally { Directory.Delete(home, true); }
+}
 
 // Die Seite „Lizenzen“ muss zu den Paketen passen; sonst hilft Tools/Licenses.ps1.
 var project = new DirectoryInfo(AppContext.BaseDirectory);
