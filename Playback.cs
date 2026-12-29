@@ -258,7 +258,7 @@ public sealed partial class MainWindow
         if (repeatMode != 0) queue.DropAutoplay();
         var ct = request.Token;
         ShowCurrent(track);
-        Songs.SelectedItem = track;
+        SelectRunning();
         MarkRows();
         if(page=="Player")DisplayPlayer();
         Message(Notice);

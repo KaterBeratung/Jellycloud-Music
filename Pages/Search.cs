@@ -92,7 +92,7 @@ public sealed partial class MainWindow
         {
             searchAll = true;
             Songs.ItemsSource = visible;
-            Songs.SelectedItem = queue.Current;
+            SelectRunning();
             moreSongs!.Visibility = Visibility.Collapsed;
         });
         openLink = Pill("Link öffnen", SearchNow);

@@ -457,7 +457,7 @@ public sealed partial class MainWindow
         if(query!=searchShown) { searchShown=query; searchAll=false; }
         BuildHeader();
         Songs.ItemsSource=SearchRows(query);
-        Songs.SelectedItem=queue.Current;
+        SelectRunning();
         ArrangeSearch();
         // Ohne eigene Treffer spricht bei der Suche der Katalog; ohne Katalog steht es mitten auf der Seite.
         var searching=page=="Search" && query.Length>0;

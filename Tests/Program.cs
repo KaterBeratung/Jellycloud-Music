@@ -430,6 +430,14 @@ queue.Set(repeated,repeated[2]);
 Check(queue.Index==2,"Zweites Vorkommen startet an der richtigen Position");
 queue.Insert(tracks[1],true);queue.Mix();
 Check(queue.Current==tracks[0] && queue.Items.Count==4,"Mischen erhält laufenden Titel und Duplikate");
+// Markierung in den Listen: Eine Zeile aus dem Netz läuft auch, wenn dafür die Fassung vom Server spielt.
+var runRow = new CatalogEntry(JsonDocument.Parse("""{"name":"Welle","artists":["Netzband"],"song_id":"abcdefghijk"}""").RootElement).ToTrack();
+var runOther = new Track("lib-9", "Anderes", "Netzband", "", 1);
+var runFile = new Track("lib-1", "Welle", "Netzband", "", 1);
+var runQueue = new PlayQueue(); runQueue.Set([runRow], runRow);
+Check(PlayQueue.Runs(runQueue.Current, runRow, null) && !PlayQueue.Runs(runQueue.Current, runOther, null) && !PlayQueue.Runs(null, runRow, runFile), "Laufender Titel: die Zeile aus dem Netz selbst");
+runQueue.Replace(runQueue.Current!, runFile);
+Check(runQueue.Current!.Id == "lib-1" && PlayQueue.Runs(runQueue.Current, runRow, runFile) && !PlayQueue.Runs(runQueue.Current, runRow, null), "Laufender Titel: auch wenn die Datei vom Server spielt");
 Check(Line.Parse(new(null,"[00:02.30][01:01.2]Test\n[00:05]Zwei")) is
     [{Seconds:2.3},{Seconds:5},{Seconds:61.2}],"LRC mit mehreren Zeitmarken");
 Check(Line.Parse(new("Text",null)).Single().Seconds<0,"Einfacher Liedtext");

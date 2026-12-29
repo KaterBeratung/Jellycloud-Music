@@ -95,12 +95,14 @@ public sealed partial class MainWindow
             }
             var more = kit.Menu(EntryMenu(entry));
             AddFavoriteItem((MenuFlyout)more.Flyout, entry, 2);
-            kit.LinkedRow(card, (numbered ? position + 1 + ".  " : "") + entry.Name, Tagged(ByLine(Names(entry), entry.Album), known), cover,
+            var row = kit.LinkedRow(card, (numbered ? position + 1 + ".  " : "") + entry.Name, Tagged(ByLine(Names(entry), entry.Album), known), cover,
                 () => { PlayEntries(rows, position, source, reopen); return Task.CompletedTask; },
                 entry.Duration > 0 ? kit.Value(Track.Clock(entry.Duration)) : null,
                 here ?? ServerButton(entry).Button,
                 EntryHeart(entry).Button,
                 more);
+            var (title, button) = PageKit.Head(row);
+            MarkWhenRunning(row, entry, title, button, CoverSign(cover));
         }
     }
 

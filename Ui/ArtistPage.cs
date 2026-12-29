@@ -324,9 +324,14 @@ public sealed partial class MainWindow
         Place(Playable(kit.Cover(entry.Cover, entry.Name, 40), Play), 1);
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
-        text.Children.Add(new TextBlock { Text = entry.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        var title = new TextBlock { Text = entry.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        text.Children.Add(title);
         text.Children.Add(Tagged(ByLine(names), known));
         Place(text, 2);
+        // Wie in der Tabelle steht der Lautsprecher am Platz der Nummer.
+        var count = number.Content;
+        var speaker = PlayingIcon();
+        MarkWhenRunning(grid, entry, title, number, playing => number.Content = playing ? speaker : count);
 
         var album = new LinkButton
         {

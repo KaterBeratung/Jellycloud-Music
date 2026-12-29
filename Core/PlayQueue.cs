@@ -200,6 +200,11 @@ public sealed class PlayQueue
         return copy;
     }
 
+    // Läuft gerade der Titel dieser Zeile? owned: seine Fassung auf dem Server, falls es eine gibt. Für eine Zeile
+    // aus dem Netz spielt dann die Datei, mit anderer Kennung.
+    public static bool Runs(Track? running, Track row, Track? owned) =>
+        running != null && (running.Id == row.Id || running.Id == owned?.Id);
+
     // Der laufende Titel bleibt stehen, er lässt sich nicht aus der Liste entfernen.
     public bool Remove(int index)
     {

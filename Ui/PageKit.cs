@@ -245,6 +245,8 @@ public sealed partial class MainWindow
                 };
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
                 button.Click += (_, _) => window.Run(open);
+                // Zum nachträglichen Markieren, siehe Head.
+                grid.Tag = (head, button);
                 if (links) { button.MinHeight = 0; text.Children.Add(button); }
                 else middle = button;
                 // Bild, Text und Pfeil leuchten gemeinsam auf; der Rand gleicht den Innenabstand wieder aus.
@@ -268,6 +270,9 @@ public sealed partial class MainWindow
             card.Children.Add(grid);
             return grid;
         }
+
+        // Titel und Knopf einer anklickbaren Zeile.
+        public static (TextBlock Title, Button Button) Head(Grid row) => ((TextBlock, Button))row.Tag;
 
         public TextBlock Value(string text) => new() { Text = text, Foreground = Muted, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 260, TextTrimming = TextTrimming.CharacterEllipsis };
 

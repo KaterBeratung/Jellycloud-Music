@@ -53,21 +53,74 @@ public sealed partial class MainWindow
             PaintRow(row, track, args.ItemIndex);
     }
 
+    // ---------- Der laufende Titel ----------
+
+    private bool Runs(Track row) => PlayQueue.Runs(queue.Current, row, row.Stream is { } entry ? Known(entry) : null);
+
+    private bool Runs(CatalogEntry entry) => PlayQueue.Runs(queue.Current, entry.ToTrack(), Known(entry));
+
+    // Die Auswahl der Titelliste folgt dem, was läuft.
+    private void SelectRunning() => Songs.SelectedItem = visible.FirstOrDefault(Runs);
+
+    // Zeilen aus dem Netz stehen nicht in der Tabelle. Jede zieht ihre Markierung selbst nach, solange sie zu sehen ist.
+    private event Action? RowsMarked;
+
+    private void FollowRunning(FrameworkElement row, Action paint)
+    {
+        row.Loaded += (_, _) => { RowsMarked -= paint; RowsMarked += paint; paint(); };
+        // Beim Umhängen kann „Unloaded“ erst nach dem neuen „Loaded“ kommen.
+        row.Unloaded += (_, _) => { if (!row.IsLoaded) RowsMarked -= paint; };
+    }
+
+    // Wie in der Tabelle: Titel in der Akzentfarbe. Das Zeichen der Zeile setzt der Aufrufer, button sagt es an.
+    private void MarkWhenRunning(FrameworkElement row, CatalogEntry entry, TextBlock title, FrameworkElement button, Action<bool> sign) =>
+        FollowRunning(row, () =>
+        {
+            var playing = Runs(entry);
+            TitleColor(title, playing);
+            sign(playing);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, playing ? "Läuft gerade" : "");
+        });
+
+    private static void TitleColor(TextBlock title, bool playing)
+    {
+        if (playing) title.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Accent"];
+        else title.ClearValue(TextBlock.ForegroundProperty);
+    }
+
+    private static FontIcon PlayingIcon() => new()
+    {
+        Glyph = "\uE995", FontSize = 14, Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Accent"]
+    };
+
+    // Auf dem Cover ersetzt der Lautsprecher das Play-Zeichen.
+    private Action<bool> CoverSign(Grid art)
+    {
+        var sign = new Border
+        {
+            Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = Ink(0, 0, 0, 175), Child = PlayingIcon(),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false, Visibility = Visibility.Collapsed
+        };
+        art.Children.Add(sign);
+        return playing =>
+        {
+            sign.Visibility = V(playing);
+            foreach (var badge in art.Children.OfType<PlayBadge>()) badge.Visibility = V(!playing);
+        };
+    }
+
     private void PaintRow(Grid row, Track track, int number)
     {
         Columns(row);
-        var playing = queue.Current?.Id == track.Id;
+        var playing = Runs(track);
         if (row.FindName("RowNumber") is TextBlock count)
         {
             count.Text = (number + 1).ToString();
             count.Visibility = V(!playing);
         }
         if (row.FindName("RowPlaying") is FontIcon speaker) speaker.Visibility = V(playing);
-        if (row.FindName("RowTitle") is TextBlock title)
-        {
-            if (playing) title.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Accent"];
-            else title.ClearValue(TextBlock.ForegroundProperty);
-        }
+        if (row.FindName("RowTitle") is TextBlock title) TitleColor(title, playing);
         var room = Room(ListWidth);
         if (row.FindName("RowSubArtist") is FrameworkElement sub)
             sub.Visibility = V(!room.Artist);
@@ -136,6 +189,7 @@ public sealed partial class MainWindow
     // Nach Wiedergabewechsel oder Favorit die sichtbaren Zeilen nachziehen.
     private void MarkRows()
     {
+        RowsMarked?.Invoke();
         if (Songs.ItemsPanelRoot is not { } panel) return;
         foreach (var container in panel.Children.OfType<ListViewItem>())
             if (container.ContentTemplateRoot is Grid row && Songs.ItemFromContainer(container) is Track track)
