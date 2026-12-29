@@ -1,6 +1,6 @@
-Die Leiste unten kann mehr, und Pause bleibt Pause.
+Die smarte Wiedergabe bringt mehr Neues.
 
-- Ein Rechtsklick auf Cover, Titel oder Künstler in der Leiste öffnet das Menü des laufenden Titels, mit den Namen von Album und Künstler und mit „Angaben zum Titel“
-- Weiter und Zurück lassen eine angehaltene Wiedergabe angehalten, auch über die Medientasten
-- Touchpad: Mit zwei Fingern seitwärts über dem Titel wischen springt zum nächsten oder vorigen Titel
-- Im „…“-Menü der Leiste gibt es „Als Nächstes spielen“ und „Zur Warteschlange“ nicht mehr, der Titel läuft ja schon
+- Vorschläge wiederholen möglichst nichts: Die App merkt sich die letzten 2000 gespielten und vorgeschlagenen Songs und nimmt zuerst, was noch nicht dran war
+- Bekannte Titel füllen nur auf, wenn es sonst nicht reicht, die am längsten nicht gehörten zuerst
+- Derselbe Song als Remaster oder mit „feat.“ zählt nur einmal
+- Diese Merkliste liegt nur auf deinem PC und wird beim Abmelden gelöscht
