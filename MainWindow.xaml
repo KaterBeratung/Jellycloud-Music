@@ -181,7 +181,7 @@
          <TextBlock x:Name="CreditCount" Foreground="#E5E3ED" FontSize="17"/>
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
-         <local:PillButton x:Name="HeroPlay" Background="#F8F8FB" Foreground="#111116" Style="{StaticResource Pill}" Padding="22,0" Click="FeaturePlay" AutomationProperties.Name="Abspielen"><StackPanel Orientation="Horizontal" Spacing="9"><FontIcon x:Name="HeroPlayIcon" Glyph="&#xF5B0;" FontSize="15"/><TextBlock x:Name="HeroPlayLabel" Text="Abspielen" FontWeight="SemiBold"/></StackPanel></local:PillButton>
+         <local:PillButton x:Name="HeroPlay" Background="{StaticResource Accent}" Foreground="#151127" Style="{StaticResource Pill}" Padding="22,0" Click="FeaturePlay" AutomationProperties.Name="Abspielen"><StackPanel Orientation="Horizontal" Spacing="9"><FontIcon x:Name="HeroPlayIcon" Glyph="&#xF5B0;" FontSize="15"/><TextBlock x:Name="HeroPlayLabel" Text="Abspielen" FontWeight="SemiBold"/></StackPanel></local:PillButton>
          <Button x:Name="HeroOpen" Style="{StaticResource IconButton}" AutomationProperties.Name="Album anzeigen" ToolTipService.ToolTip="Album anzeigen" Click="FeatureOpen" Background="#29FFFFFF" Width="44" Height="44"><FontIcon Glyph="&#xE946;" FontSize="17"/></Button>
          <Button x:Name="HeroNext" Style="{StaticResource IconButton}" AutomationProperties.Name="Nächste Empfehlung" ToolTipService.ToolTip="Nächste Empfehlung" Click="FeatureNext" Background="#29FFFFFF" Width="44" Height="44"><FontIcon Glyph="&#xE76C;" FontSize="17"/></Button>
         </StackPanel>
@@ -493,7 +493,7 @@
      <StackPanel x:Name="Transport" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
       <local:StateButton x:Name="Shuffle" Glyph="&#xE8B1;" Style="{StaticResource IconButton}" AutomationProperties.Name="Zufallswiedergabe aus" ToolTipService.ToolTip="Zufallswiedergabe aus" Click="ShuffleClick"/>
       <Button x:Name="PreviousButton" Click="Previous" Style="{StaticResource IconButton}" AutomationProperties.Name="Zurück" ToolTipService.ToolTip="Zurück"><FontIcon Glyph="&#xE892;"/></Button>
-      <Button x:Name="ToggleButton" Click="BarToggle" Style="{StaticResource IconButton}" Width="44" Height="44" CornerRadius="22" Background="White" Foreground="#14141C" AutomationProperties.Name="Wiedergabe oder Pause" ToolTipService.ToolTip="Wiedergabe oder Pause"><FontIcon x:Name="PlayIcon" Glyph="&#xF5B0;" Margin="2,0,0,0"/></Button>
+      <Button x:Name="ToggleButton" Click="BarToggle" Style="{StaticResource IconButton}" Width="44" Height="44" CornerRadius="22" Background="{StaticResource Accent}" Foreground="#151127" AutomationProperties.Name="Wiedergabe oder Pause" ToolTipService.ToolTip="Wiedergabe oder Pause"><FontIcon x:Name="PlayIcon" Glyph="&#xF5B0;" Margin="2,0,0,0"/></Button>
       <Button x:Name="NextButton" Click="Next" Style="{StaticResource IconButton}" AutomationProperties.Name="Weiter" ToolTipService.ToolTip="Weiter"><FontIcon Glyph="&#xE893;"/></Button>
       <local:StateButton x:Name="Repeat" Glyph="&#xE8EE;" Style="{StaticResource IconButton}" AutomationProperties.Name="Wiederholung aus" ToolTipService.ToolTip="Wiederholung aus" Click="RepeatClick"/>
      </StackPanel>
@@ -507,9 +507,9 @@
       <Button x:Name="DevicesButton" Style="{StaticResource IconButton}" AutomationProperties.Name="Geräte" ToolTipService.ToolTip="Geräte" Click="ShowDevices"><FontIcon Glyph="&#xE977;" FontSize="17"/></Button>
       <Grid HorizontalAlignment="Right" ColumnDefinitions="40,*" x:Name="SoundPanel" Width="174">
        <Button x:Name="MuteButton" Click="Mute" Style="{StaticResource IconButton}" AutomationProperties.Name="Ton umschalten" ToolTipService.ToolTip="Ton umschalten"><FontIcon x:Name="Speaker" Glyph="&#xE767;" FontSize="17"/></Button>
-       <Slider Grid.Column="1" x:Name="Volume" HorizontalAlignment="Stretch" Minimum="0" Maximum="100" Value="70" ValueChanged="VolumeChanged" AutomationProperties.Name="Lautstärke" VerticalAlignment="Center"/>
+       <Slider Grid.Column="1" x:Name="Volume" HorizontalAlignment="Stretch" Minimum="0" Maximum="100" Value="70" ValueChanged="VolumeChanged" PointerWheelChanged="VolumeWheel" AutomationProperties.Name="Lautstärke" VerticalAlignment="Center"/>
        <!-- Steht an seiner Stelle, während die Leiste ein anderes Gerät zeigt; die eigene Lautstärke bleibt unberührt. -->
-       <Slider Grid.Column="1" x:Name="RemoteVolume" Visibility="Collapsed" HorizontalAlignment="Stretch" Minimum="0" Maximum="100" ValueChanged="RemoteVolumeChanged" AutomationProperties.Name="Lautstärke auf dem anderen Gerät" VerticalAlignment="Center"/>
+       <Slider Grid.Column="1" x:Name="RemoteVolume" Visibility="Collapsed" HorizontalAlignment="Stretch" Minimum="0" Maximum="100" ValueChanged="RemoteVolumeChanged" PointerWheelChanged="VolumeWheel" AutomationProperties.Name="Lautstärke auf dem anderen Gerät" VerticalAlignment="Center"/>
       </Grid>
      </StackPanel>
     </Grid>

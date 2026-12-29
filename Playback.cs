@@ -431,4 +431,27 @@ public sealed partial class MainWindow
         // Kommt die Lautstärke als Befehl, während die Leiste ein anderes Gerät zeigt, bleibt dessen Zeichen stehen.
         if (Speaker != null && mirror == null) ShowSpeaker();
     }
+
+    // Was vom Drehen noch keinen ganzen Schritt ergeben hat.
+    private double wheelRest;
+
+    // Mausrad über einem der beiden Lautstärkeregler: eine Raste sind 5 Prozent. Ein Touchpad schickt viele
+    // kleine Drehungen, sie sammeln sich bis zu ganzen Prozent.
+    private void VolumeWheel(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        var slider = (Slider)sender;
+        TurnVolume(slider, e.GetCurrentPoint(slider).Properties.MouseWheelDelta);
+        // Das Rad gehört hier dem Regler, darunter scrollt nichts mit.
+        e.Handled = true;
+    }
+
+    private void TurnVolume(Slider slider, int delta)
+    {
+        var turned = delta / 120.0 * 5;
+        if (Math.Sign(turned) != Math.Sign(wheelRest)) wheelRest = 0;
+        wheelRest += turned;
+        var step = Math.Truncate(wheelRest);
+        wheelRest -= step;
+        if (step != 0) slider.Value = Math.Clamp(Math.Round(slider.Value) + step, slider.Minimum, slider.Maximum);
+    }
 }
