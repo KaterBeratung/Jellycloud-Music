@@ -73,7 +73,8 @@ public sealed partial class MainWindow
         };
         var shuffle = BigIcon("\uE8B1", "Zufällig abspielen", () => ShuffleVisible(this, new RoutedEventArgs()));
         shuffle.IsEnabled = item.Tracks.Length > 0;
-        line.Children.Add(ActionRow(play, shuffle));
+        var keep = IsAlbumOrList(item) && server != null && offline != null && item.Tracks.Length > 0;
+        line.Children.Add(keep ? ActionRow(play, SaveButton(item), shuffle) : ActionRow(play, shuffle));
         if (item.Mix != null && server is { LibraryOnly: false } && item.Tracks.Any(t => t.Stream != null))
             line.Children.Add(new PageKit(this, panel, server, lifetime.Token).Button("Neue Songs als Playlist laden", () => DownloadFresh(item), Icons.ToServer));
         // Links nur Abspielen und Shuffle, rechts wenige Symbole. Alles Weitere steckt unter „Mehr“.
@@ -97,7 +98,10 @@ public sealed partial class MainWindow
             panel.Children.Add(actions);
         }
 
-        panel.Children.Add(ListTools());
+        panel.Children.Add(ListTools(IsAlbumOrList(item)));
+        headNone = IsAlbumOrList(item)
+            ? new TextBlock { Foreground = muted, Margin = new Thickness(4, 6, 0, 0), Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap } : null;
+        if (headNone != null) panel.Children.Add(headNone);
         Pin(item.Name, line, item.Tracks.Length == 0 ? null : () =>
         {
             if (IsSource(SourceKey(item))) BarToggle(this, new RoutedEventArgs());
@@ -106,13 +110,17 @@ public sealed partial class MainWindow
         return panel;
     }
 
+    // Das Feld auf der offenen Seite, für Strg+F und Esc.
+    private TextBox? headFilter;
+    private TextBlock? headNone;
+
     // Filtern und Sortieren stehen direkt über der Liste.
-    private Grid ListTools()
+    private Grid ListTools(bool search = false)
     {
         var row = new Grid { ColumnSpacing = 8 };
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(ListFilter());
+        row.Children.Add(ListFilter(search));
 
         var label = headSortLabel = new TextBlock { Text = SortText(), FontSize = 13 };
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -135,14 +143,15 @@ public sealed partial class MainWindow
         return row;
     }
 
-    private TextBox ListFilter()
+    private TextBox ListFilter(bool search)
     {
-        var filter = new TextBox
+        var filter = headFilter = new TextBox
         {
-            PlaceholderText = "Nach Titel, Künstler oder Album filtern",
+            PlaceholderText = search ? "Suchen" : "Nach Titel, Künstler oder Album filtern",
             Padding = new Thickness(16, 10, 16, 8), MinHeight = 40, Text = Search.Text
         }.Capsule();
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, "In dieser Liste filtern");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, search ? "In dieser Liste suchen" : "In dieser Liste filtern");
+        if (search) ToolTipService.SetToolTip(filter, "Titel, Künstler oder Album (Strg+F)");
         filter.TextChanged += (_, _) =>
         {
             if (Search.Text == filter.Text) return;
@@ -167,16 +176,39 @@ public sealed partial class MainWindow
         return button.Press(1.08f, .93f);
     }
 
-    // Ganze Liste auf diesen PC: Pfeil, Ring beim Speichern, gefüllter Kreis, wenn alles da ist.
+    private static bool IsAlbumOrList(Shelf item) => item.List != null || item is { Podcast: null, Portrait: false, Mix: null };
+
+    // Liegt die ganze Liste auf diesem PC, oder wird gerade daran gespeichert?
+    private (bool All, bool Busy) Kept(Shelf item)
+    {
+        var own = item.Tracks.Where(t => t.InLibrary).ToArray();
+        var all = offline is { } cache && own.Length > 0 && own.All(t => cache.Find(t) != null);
+        return (all, !all && own.Any(t => saving.Contains(t.Id)));
+    }
+
+    // Neben „Abspielen“ auf Album und Playlist: Pfeil, Ring beim Speichern, Haken, wenn alles da ist.
+    private Button SaveButton(Shelf item)
+    {
+        var button = BigIcon(Icons.ToPc, Icons.PcText, () => { if (!Kept(item).Busy) Run(() => StoreAll(item)); });
+        Follow(button, () =>
+        {
+            var (all, busy) = Kept(item);
+            var mark = new FontIcon { Glyph = all ? "\uE73E" : Icons.ToPc, FontSize = 22 };
+            if (all) mark.Foreground = (Brush)Application.Current.Resources["Accent"];
+            button.Content = busy ? Icons.Ring(22) : mark;
+            Label(button, busy ? "Wird auf diesem PC gespeichert …" : all ? "Alles auf diesem PC gespeichert" : Icons.PcText);
+        });
+        return button;
+    }
+
+    // Beim Künstler und beim Mix steht dasselbe rechts bei den übrigen Aktionen.
     private Button OfflineAction(Shelf item)
     {
         var button = Action(Icons.ToPc, "Offline", _ => Run(() => StoreAll(item)));
         var content = (StackPanel)button.Content;
         Follow(button, () =>
         {
-            var own = item.Tracks.Where(t => t.InLibrary).ToArray();
-            var all = offline is { } cache && own.Length > 0 && own.All(t => cache.Find(t) != null);
-            var busy = !all && own.Any(t => saving.Contains(t.Id));
+            var (all, busy) = Kept(item);
             content.Children[0] = busy ? Icons.Ring(18) : all ? SavedMark(18) : Icons.Make(Icons.ToPc, 18);
             Label(button, busy ? "Wird auf diesem PC gespeichert …" : all ? "Auf diesem PC gespeichert" : Icons.PcText);
         });
@@ -206,7 +238,7 @@ public sealed partial class MainWindow
             else
                 yield return Action("\uE774", "Online", _ => Run(() => FindAlbumOnline(item)));
         }
-        if (server != null && offline != null && item.Podcast == null && item.Tracks.Length > 0)
+        if (server != null && offline != null && item.Podcast == null && item.Tracks.Length > 0 && !IsAlbumOrList(item))
             yield return OfflineAction(item);
         yield return Action("\uE712", "Mehr", button => ShelfMenu(item, button));
     }
@@ -218,7 +250,7 @@ public sealed partial class MainWindow
         var frame = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(round), VerticalAlignment = VerticalAlignment.Center };
         frame.Child = DrawnCover(item, size) is { } drawn ? drawn
             : item.List != null ? (FrameworkElement)ListArt(item, size)
-            : item.Mix != null ? (FrameworkElement)Mosaic(item, size) : Picture(item.Art, item.Name);
+            : item.Mix != null ? Mosaic(item, size) : Picture(item.Art, item.Name);
         return frame;
     }
 
@@ -233,10 +265,9 @@ public sealed partial class MainWindow
         return image;
     }
 
-    private UIElement Mosaic(Shelf item, double size)
+    private FrameworkElement Mosaic(Shelf item, double size)
     {
-        // Echte Cover zuerst, sonst füllen die Ersatzbilder das Raster.
-        var covers = item.Tracks.DistinctBy(t => t.Key).OrderByDescending(t => t.HasCover || t.CoverUrl != null).Take(4).ToArray();
+        var covers = FourAlbums(item);
         if (covers.Length < 4) return Picture(covers.FirstOrDefault() ?? item.Art, item.Name);
         var grid = new Grid { Width = size, Height = size };
         for (var i = 0; i < 2; i++)

@@ -168,22 +168,27 @@ public sealed partial class MainWindow
     private void PlayVisible(object sender, RoutedEventArgs e)
     {
         if (IsSource(page=="Detail" && detail!=null ? SourceKey(detail) : "page:"+page)) { BarToggle(sender,e); return; }
-        if (visible.Length == 0) return;
-        var tracks = Playable(visible);
-        PlayFrom(tracks.Length == 0 ? visible[0] : tracks[queue.Shuffle ? Random.Shared.Next(tracks.Length) : 0]);
+        var all = Collection();
+        if (all.Length == 0) return;
+        var tracks = Playable(all);
+        PlayFrom(tracks.Length == 0 ? all[0] : tracks[queue.Shuffle ? Random.Shared.Next(tracks.Length) : 0]);
     }
+
+    // Auf Album und Playlist gilt die ganze Sammlung, auch wenn die Suche nur Treffer zeigt; sonst, was zu sehen ist.
+    private Track[] Collection() => page == "Detail" && detail != null && IsAlbumOrList(detail)
+        ? Sorting.Tracks(detail.Tracks, CurrentSort) : visible;
 
     private void PlayFrom(Track track)
     {
         if(track.Podcast is {Filename:null}) {DownloadEpisode(track,true);return;}
-        queue.Set(Playable(visible), track);
+        queue.Set(Playable(Collection()), track);
         SourceFromPage();
         PlayChosen(queue.Current ?? track);
     }
 
     private void ShuffleVisible(object sender, RoutedEventArgs e)
     {
-        var tracks = Playable(visible);
+        var tracks = Playable(Collection());
         if (tracks.Length == 0) return;
         SetShuffle(true);
         queue.Set(tracks, tracks[Random.Shared.Next(tracks.Length)]);

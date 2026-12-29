@@ -73,7 +73,21 @@ public sealed partial class Downtify
             : await http.PostAsJsonAsync(url, body, Json, ct);
         r.EnsureSuccessStatusCode();
     }
-    public Task<Playlist[]> Playlists(CancellationToken ct) => Send<Playlist[]>("api/v1/playlists",ct);
+    // Für manuelle Playlists setzt der Server selbst ein Bild aus den Covern zusammen. Ob eines wirklich
+    // eigen ist, steht nur in /playlists; fehlt die Angabe oder die Antwort, gilt es als eigenes.
+    public async Task<Playlist[]> Playlists(CancellationToken ct)
+    {
+        var lists = await Send<Playlist[]>("api/v1/playlists",ct);
+        if (!lists.Any(p => p.Manual && p.Cover is { Length: > 0 })) return lists;
+        try
+        {
+            var made = (await Send<JsonElement>("playlists",ct)).Items()
+                .Where(p => p.Bool("manual") && !p.Bool("explicit_cover", true))
+                .Select(p => p.Str("name")).ToHashSet(StringComparer.Ordinal);
+            return lists.Select(p => p.Manual && made.Contains(p.Name) ? p with { Cover = null } : p).ToArray();
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is ApiException or JsonException or HttpRequestException) { return lists; }
+    }
     public Task Create(string name, CancellationToken ct) => Write("api/v1/playlists",new { name },ct);
     public Task Add(string name, string id, CancellationToken ct) =>
         Write("api/v1/playlists/tracks",new { name, add = new[] { id } },ct);

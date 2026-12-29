@@ -224,7 +224,18 @@ public sealed partial class MainWindow
         }
     }
 
-    // Playlists, die aus den Charts oder einem Genre-Mix geladen wurden, zeigen dasselbe Cover.
-    private static FrameworkElement? DrawnCover(Shelf item, double side) =>
-        item.List is { } list && MixCovers.OfPlaylist(list.Name, list.Cover) is { } style ? MixCover(style, side) : null;
+    // Playlists ohne eigenes Bild: aus den Charts oder einem Genre-Mix geladene zeigen dasselbe Cover wie dort,
+    // alle anderen die Kachel aus vier Alben. Sonst null, dann steht an der Stelle ein einzelnes Bild.
+    private FrameworkElement? DrawnCover(Shelf item, double side)
+    {
+        if (item.List is not { } list) return null;
+        if (MixCovers.OfPlaylist(list.Name, list.Cover) is { } style) return MixCover(style, side);
+        return OwnPicture(item) || FourAlbums(item).Length < 4 ? null : Mosaic(item, side);
+    }
+
+    private bool OwnPicture(Shelf item) => server != null && item.List is { Cover.Length: > 0 };
+
+    // Die ersten vier Cover aus verschiedenen Alben, in der Reihenfolge der Liste.
+    private static Track[] FourAlbums(Shelf item) =>
+        item.Tracks.Where(t => t.HasCover || t.CoverUrl != null).DistinctBy(t => t.Key).Take(4).ToArray();
 }

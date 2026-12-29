@@ -240,8 +240,11 @@ public sealed partial class MainWindow
         var typing=focused is TextBox or PasswordBox or ComboBox or ComboBoxItem;
         var control=Held(VirtualKey.Control);
         if (e.Key==VirtualKey.Escape && FullVideo.Visibility==Visibility.Visible) SetFullScreen(false);
+        else if (e.Key==VirtualKey.Escape && headFilter is {Text.Length:>0} && ReferenceEquals(focused,headFilter)) headFilter.Text="";
         else if (e.Key==VirtualKey.Escape && page!="Home") Back(sender,e);
         else if (e.Key==VirtualKey.Left && Held(VirtualKey.Menu)) Back(sender,e);
+        else if (e.Key==VirtualKey.F && control && page=="Detail" && detail!=null && IsAlbumOrList(detail) && headFilter!=null)
+        { headFilter.StartBringIntoView(); headFilter.Focus(FocusState.Programmatic); headFilter.SelectAll(); }
         else if (e.Key==VirtualKey.F && control) OpenSearch(sender,e);
         else if ((int)e.Key==188 && control) OpenSettings(sender,e); // Strg+Komma
         else if (e.Key==VirtualKey.Right && control && !typing) BarSkip(1);
@@ -327,7 +330,9 @@ public sealed partial class MainWindow
         if(page=="Settings") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; ShowSettings(); Pin("Einstellungen",SettingsTitle); return; }
         if(page=="View") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; return; }
         ShowCover(Backdrop,detail?.Art ?? library.FirstOrDefault());
-        Backdrop.Opacity=page=="Detail"?.36:.16;
+        // Ohne eigenes Bild liegt die Kachel einer Playlist auf ruhigem, dunklem Grund.
+        var plain=page=="Detail" && detail?.List is {} shown && !OwnPicture(detail) && MixCovers.OfPlaylist(shown.Name,shown.Cover)==null;
+        Backdrop.Opacity=plain?0:page=="Detail"?.36:.16;
         if(tile) ShowTiles();
         else Filter();
     }
@@ -444,6 +449,12 @@ public sealed partial class MainWindow
             "Likes"=>"Über das Herz neben einem Titel zu Favoriten hinzufügen.",
             "Offline"=>"Über „Auf diesem PC speichern“ in den Titeloptionen.",
             _=>"Keine Titel vorhanden."};
+        // Auf Album und Playlist steht es unter dem Suchfeld, mitten auf der Seite läge es im Kopf.
+        if(page=="Detail" && headNone!=null)
+        {
+            headNone.Text="Keine Treffer für „"+Search.Text.Trim()+"“.";
+            headNone.Visibility=V(visible.Length==0 && Search.Text.Trim().Length>0);
+        }
         Summary.Text=visible.Length+" Titel";
         PlayAll.IsEnabled=ShuffleAll.IsEnabled=visible.Length>0;
     }

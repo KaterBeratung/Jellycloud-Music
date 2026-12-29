@@ -22,6 +22,9 @@ Check(session.User == "test" && handler.Device.Contains("device_name"), "Anmeldu
 var tracks = await api.LibraryAsync(true, default);
 Check(tracks.Length == 2 && tracks[0].HasCover && tracks[0].LocalPath == null && tracks[0].Time == "3:07", "Bibliothek und Metadaten");
 Check((await api.StreamAsync(tracks[0], default)).AbsoluteUri == host + "/api/v1/tracks/t1/stream?sig=ok", "Signierte Wiedergabe mit Basispfad");
+var pictures = (await api.Playlists(default)).ToDictionary(p => p.Name, p => p.Cover);
+Check(pictures["Erzeugt"] == null && pictures["Eigen"] == "Eigen.jpg" && pictures["Alt"] == "Alt.jpg" && pictures["Link"] == "Link.jpg",
+    "Vom Server zusammengesetzte Bilder zählen nicht als eigene");
 var queue = new PlayQueue();
 queue.Set(tracks, tracks[0]);
 Check(queue.Move(1,false) == tracks[1] && queue.Move(1,false) == null, "Automatisches Ende der Liste");
@@ -891,6 +894,8 @@ sealed class Mock : HttpMessageHandler
     public string? Cookie, Bearer, Radio;
     public List<int> Restored = [];
     private static HttpResponseMessage Reply(object data) => new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(data)) };
+    private static object Listed(string name, bool manual = true) =>
+        new { name, track_ids = new[] { "t1" }, manual, mine = true, can_edit_tracks = manual, liked = false, cover = name + ".jpg" };
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
     {
         var path = req.RequestUri!.AbsolutePath;
@@ -961,6 +966,10 @@ sealed class Mock : HttpMessageHandler
             "/music/api/v1/sign" => new { urls = new[] {"/api/v1/tracks/t1/stream?sig=ok"} },
             "/music/api/activity/playback" => new { ok = true },
             "/music/api/songs/search" => new object[] { new { name = "Lied", song_id = "abcdefghijk", duration = 205 } },
+            "/music/api/v1/playlists" => new object[] { Listed("Erzeugt"), Listed("Eigen"), Listed("Alt"), Listed("Link", manual: false) },
+            "/music/playlists" => new object[] {
+                new { name = "Erzeugt", manual = true, explicit_cover = false }, new { name = "Eigen", manual = true, explicit_cover = true },
+                new { name = "Alt", manual = true }, new { name = "Link", manual = false, explicit_cover = false } },
             _ => throw new Exception(path)
         };
         return new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(data)) };
