@@ -37,6 +37,7 @@ Die Seitenleiste enthält oben Start, Suche, Entdecken und Downloads, darunter d
 - **Musikvideos** – Die gespeicherten Videos des Servers, eine Suche mit Vorschau und „Auf den Server laden“. Hat ein Titel ein Video, schaltet der große Player mit „Video ansehen“ um und zurück, mit Vollbild per Knopf oder Doppelklick. Dafür braucht Downtify ffmpeg. Eine Vorschau lädt der Server erst herunter, das kann dauern.
 - **Schon auf dem Server?** – Gleicher Titel vom gleichen Künstler gilt als vorhanden, auch von einem anderen Album. Live-, Remix- und Akustikfassungen bleiben eigene Titel. Beim Abspielen wird die Datei auf dem Server bevorzugt.
 
+- **Zwischenspeicher** – Was einmal ganz geladen war (Mediathek und gestreamte Titel, kein Radio, keine Videos und Podcasts), startet beim nächsten Mal von diesem PC, ohne den Server zu fragen. Die Grenze steht unter „Einstellungen“, „Zwischenspeicher“: Aus, 500 MB, 1 GB (voreingestellt), 2, 5 oder 10 GB; darüber geht zuerst, was am längsten nicht gehört wurde. Mediathek-Titel werden beim Abspielen mitgeschrieben; wurde gespult, holt die App am Ende des Titels nur das Fehlende. Meldet die Mediathek für einen Titel eine andere Größe oder Bitrate, lädt er neu. Abmelden leert den Zwischenspeicher, ohne „Angemeldet bleiben“ auch das Beenden. Er liegt unter `%LOCALAPPDATA%\JellycloudMusic\Cache`.
 - **Offline** – Der Pfeil nach unten an der Titelzeile oder „Auf diesem PC speichern“ unter „…“. Vorhandene Kopien werden bei der Wiedergabe bevorzugt. Für einen Neustart ohne Netzwerk „Angemeldet bleiben“ aktivieren. Dann ist auf der Anmeldeseite „Gespeicherte Musik offline öffnen“ erreichbar. Die Dateien unter `%LOCALAPPDATA%\\JellycloudMusic\\Offline` sind kontoabhängig abgelegt und unverschlüsselt. Abmelden entfernt den lokalen Zugang, die Kopien bleiben bis zum Entfernen über das Titelmenü erhalten.
 
 ## Downtify-Verbindung
@@ -55,7 +56,7 @@ Die App meldet sich als „Windows · Rechnername“ an; unten in der Liste läs
 
 ## Einstellungen und Tastenkürzel
 
-Die Einstellungen bieten vier Farbwelten aus dem Jellycloud Player, sechs Akzentfarben, „Endlos weiterspielen“ (voreingestellt an: nach dem Ende der Warteschlange folgen zufällige Titel), einen Einschlaf-Timer, die Verwaltung des Offline-Speichers und darunter die Downtify-Einstellungen aus der Weboberfläche. Gespeichert werden sie unter `%LOCALAPPDATA%\JellycloudMusic\settings.json`, ebenso Fenstergröße, Lautstärke und die letzte Warteschlange.
+Die Einstellungen bieten vier Farbwelten aus dem Jellycloud Player, sechs Akzentfarben, „Endlos weiterspielen“ (voreingestellt an: nach dem Ende der Warteschlange folgen zufällige Titel), einen Einschlaf-Timer, die Grenze des Zwischenspeichers, die Verwaltung des Offline-Speichers und darunter die Downtify-Einstellungen aus der Weboberfläche. Gespeichert werden sie unter `%LOCALAPPDATA%\JellycloudMusic\settings.json`, ebenso Fenstergröße, Lautstärke und die letzte Warteschlange.
 
 | Taste | Wirkung |
 | --- | --- |
@@ -108,7 +109,7 @@ Danach den Testserver mit Strg+C beenden. Die Tests prüfen unter anderem die Er
 
 Die lokale Test-API deckt auch die erweiterten Funktionen ab. Für den visuellen Debug-Test bei laufender Test-API und ohne gespeichertes Konto die Umgebungsvariable `JELLYCLOUD_UI_FIXTURE=1` für den Start des Debug-Builds setzen. Beim Start im Projektordner entstehen die mit WinUI gerenderten Ansichten unter `obj`. Der Release-Build enthält diesen Modus nicht.
 
-Die App nutzt die Windows-Codecs. Signierte URLs werden für die Wiedergabe bevorzugt. Ohne diese Serverfunktion puffert die App Titel mit bekannter Größe bis 96 MiB im Arbeitsspeicher. Gestreamte Titel werden vor dem Start vollständig in den Arbeitsspeicher geladen. Für das Radio reicht die App den Strom über eine Adresse nur auf diesem Rechner an den Windows-Player weiter. Keine Offline-Synchronisation von Aktionen, keine lückenlosen Übergänge.
+Die App nutzt die Windows-Codecs. Signierte URLs werden für die Wiedergabe bevorzugt. Ohne diese Serverfunktion puffert die App Titel mit bekannter Größe bis 96 MiB im Arbeitsspeicher. Gestreamte Titel werden vor dem Start vollständig in den Arbeitsspeicher geladen. Für das Radio und, solange der Zwischenspeicher mitschreibt, für Titel der Mediathek reicht die App den Strom über eine Adresse nur auf diesem Rechner an den Windows-Player weiter. Keine Offline-Synchronisation von Aktionen, keine lückenlosen Übergänge.
 
 Geprüft gegen einen lokal gestarteten Downtify 3.16.1 mit Testdateien, inklusive Suche, Stream, Download, Umbenennen, Löschen sowie Suche und Speichern von Musikvideos. Nicht prüfbar waren die hörbare Ausgabe und die Videowiedergabe mit Umschalten und Vollbild (kein Audiogerät, getrennte Sitzung) und alles, was Dienste voraussetzt, die dort fehlten: Navidrome, slskd, Deemix, ListenBrainz, Benachrichtigungen, Radio und Papierkorb.
 

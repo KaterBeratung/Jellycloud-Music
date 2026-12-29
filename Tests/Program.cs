@@ -918,6 +918,128 @@ if (args.Contains("--fixture"))
     finally { File.Delete(fileName); }
 }
 
+// Zwischenspeicher für gehörte Songs
+var cacheRoot = Path.Combine(Path.GetTempPath(), "jc-cache-" + Guid.NewGuid().ToString("N"));
+try
+{
+    var shelf = new AudioCache(cacheRoot) { Limit = 1000 };
+    byte[] Sound(int length, int seed = 1) => Enumerable.Range(0, length).Select(i => (byte)(i * 7 + seed)).ToArray();
+    int Parts() => Directory.Exists(cacheRoot) ? Directory.GetFiles(cacheRoot, "*.part", SearchOption.AllDirectories).Length : 0;
+    await shelf.Store("konto", "eins", "1", "audio/mpeg", Sound(400));
+    var stored = shelf.Find("konto", "eins", "1");
+    Check(stored != null && Path.GetExtension(stored) == ".mp3" && File.ReadAllBytes(stored).SequenceEqual(Sound(400)) && !stored.Contains("eins") && !stored.Contains("konto"),
+        "Zwischenspeicher: ganze Datei, Name verrät nichts");
+    Check(shelf.Find("anderes", "eins", "1") == null && shelf.Size() == 400, "Zwischenspeicher: je Konto getrennt");
+    Check(shelf.Find("konto", "eins", "2") == null && shelf.Size() == 0, "Andere Fassung auf dem Server: die alte Datei fliegt raus");
+    await shelf.Store("konto", "eins", "1", "audio/mp4", Sound(400));
+    await shelf.Store("konto", "zwei", "1", "audio/flac", Sound(400));
+    File.SetLastWriteTimeUtc(shelf.Find("konto", "eins", "1")!, DateTime.UtcNow.AddHours(-2));
+    File.SetLastWriteTimeUtc(shelf.Find("konto", "zwei", "1")!, DateTime.UtcNow.AddHours(-1));
+    Directory.GetFiles(cacheRoot, "*.m4a", SearchOption.AllDirectories).ToList().ForEach(f => File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddHours(-3)));
+    shelf.Find("konto", "eins", "1");
+    await shelf.Store("konto", "drei", "1", "audio/mpeg", Sound(400));
+    Check(shelf.Find("konto", "zwei", "1") == null && shelf.Find("konto", "eins", "1") != null && shelf.Find("konto", "drei", "1") != null && shelf.Size() == 800,
+        "Grenze erreicht: zuerst geht, was am längsten nicht gehört wurde");
+    await shelf.Store("konto", "groß", "1", "audio/mpeg", Sound(1001));
+    await shelf.Store("konto", "seite", "1", "text/html", Sound(10));
+    await shelf.Store("konto", "daten", "1", "application/json", Sound(10));
+    await shelf.Store("konto", "unklar", "1", "application/octet-stream", Sound(10));
+    Check(shelf.Size() == 800 && Parts() == 0, "Zu groß oder keine Audiodatei wird nicht behalten");
+    shelf.Limit = 500; shelf.Trim();
+    Check(shelf.Size() == 400, "Kleinere Grenze räumt sofort auf");
+    shelf.Limit = 0; shelf.Trim();
+    Check(shelf.Size() == 0 && shelf.Begin("konto", "x", "1") == null && shelf.Find("konto", "eins", "1") == null, "„Aus“ leert und nimmt nichts an");
+
+    shelf.Limit = 10000;
+    using (var writer = shelf.Begin("konto", "lücke", "1", ".mp3")!)
+    {
+        writer.Expect(400, "application/octet-stream");
+        writer.Write(300, Sound(400)[300..]);
+        writer.Write(0, Sound(400)[..100]);
+        writer.Write(50, Sound(400)[50..200]);
+        Check(!writer.Complete && shelf.Find("konto", "lücke", "1") == null, "Unvollständig zählt nicht");
+        writer.Write(200, Sound(400)[200..300]);
+        Check(writer.Complete && File.ReadAllBytes(shelf.Find("konto", "lücke", "1")!).SequenceEqual(Sound(400)), "Teile in beliebiger Reihenfolge ergeben die Datei");
+    }
+    using (var writer = shelf.Begin("konto", "abbruch", "1", ".mp3")!) { writer.Expect(400, "audio/mpeg"); writer.Write(0, Sound(100)); }
+    Check(shelf.Find("konto", "abbruch", "1") == null && Parts() == 0, "Abgebrochen: keine Reste");
+    using (var writer = shelf.Begin("konto", "abgemeldet", "1", ".mp3")!)
+    {
+        writer.Expect(400, "audio/mpeg"); writer.Write(0, Sound(100));
+        shelf.Clear();
+        writer.Write(100, Sound(400)[100..]);
+        Check(!writer.Complete && shelf.Size() == 0 && Parts() == 0, "Geleert während des Ladens: nichts taucht wieder auf");
+    }
+
+    var tune = Sound(1000, 3);
+    var ranges = new List<string>();
+    HttpResponseMessage Part(string? range)
+    {
+        var bounds = range?["bytes=".Length..].Split('-');
+        var from = bounds == null ? 0 : int.Parse(bounds[0]);
+        var to = bounds is [_, { Length: > 0 } end] ? int.Parse(end) : tune.Length - 1;
+        var response = new HttpResponseMessage(range == null ? HttpStatusCode.OK : HttpStatusCode.PartialContent)
+        { Content = new ByteArrayContent(tune[from..(to + 1)]) { Headers = { ContentType = new("audio/mpeg") } } };
+        if (range != null) response.Content.Headers.ContentRange = new(from, to, tune.Length);
+        lock (ranges) ranges.Add(range ?? "alles");
+        return response;
+    }
+    using var browser = new HttpClient();
+    async Task<(HttpStatusCode Status, byte[] Body)> Ask(MediaRelay relay, string? range)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, relay.Address);
+        if (range != null) request.Headers.TryAddWithoutValidation("Range", range);
+        using var response = await browser.SendAsync(request);
+        return (response.StatusCode, await response.Content.ReadAsByteArrayAsync());
+    }
+    var holding = shelf.Begin("konto", "gespult", "1", ".mp3")!;
+    using (var relay = new MediaRelay((range, _) => Task.FromResult(Part(range)), holding))
+    {
+        var jumped = await Ask(relay, "bytes=600-");
+        var start = await Ask(relay, "bytes=0-199");
+        Check(jumped.Status == HttpStatusCode.PartialContent && jumped.Body.SequenceEqual(tune[600..]) && start.Body.SequenceEqual(tune[..200]) && !holding.Complete,
+            "Weiterleitung: Spulen geht an den Server durch");
+        ranges.Clear();
+        await holding.Finish((range, _) => Task.FromResult(Part(range)), default);
+        Check(ranges.SequenceEqual(["bytes=200-599"]) && holding.Complete && File.ReadAllBytes(shelf.Find("konto", "gespult", "1")!).SequenceEqual(tune),
+            "Zu Ende gehört: nur die Lücke wird nachgeholt");
+    }
+    var whole = shelf.Begin("konto", "ganz", "1", ".mp3")!;
+    using (var relay = new MediaRelay((range, _) => Task.FromResult(Part(range)), whole))
+        Check((await Ask(relay, null)).Body.SequenceEqual(tune) && whole.Complete, "Einmal ganz durchgereicht, schon gespeichert");
+    var refusedCopy = shelf.Begin("konto", "fehlt", "1", ".mp3")!;
+    using (var relay = new MediaRelay((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("weg") }), refusedCopy))
+        Check((await Ask(relay, null)).Status == HttpStatusCode.NotFound && shelf.Find("konto", "fehlt", "1") == null, "Fehlerantwort des Servers kommt an und wird nicht gespeichert");
+    var torn = shelf.Begin("konto", "riss", "1", ".mp3")!;
+    var broke = false;
+    using (var relay = new MediaRelay((_, _) =>
+    {
+        var response = new HttpResponseMessage { Content = new StreamContent(new Torn(tune, 300)) };
+        response.Content.Headers.ContentType = new("audio/mpeg");
+        response.Content.Headers.ContentLength = tune.Length;
+        return Task.FromResult(response);
+    }, torn))
+    {
+        try { await Ask(relay, null); }
+        catch (Exception ex) when (ex is HttpRequestException or IOException) { broke = true; }
+    }
+    Check(broke && shelf.Find("konto", "riss", "1") == null && Parts() == 0, "Netzabbruch: der Player merkt es, nichts Halbes bleibt");
+    var bad = shelf.Find("konto", "ganz", "1")!;
+    using (new FileStream(bad, FileMode.Open, FileAccess.Read, FileShare.Read))
+    {
+        shelf.Remove(bad);
+        Check(File.Exists(bad) && shelf.Find("konto", "ganz", "1") == null, "Unbrauchbare Datei wird nicht wieder angeboten, auch wenn sie noch offen ist");
+    }
+    await shelf.Store("konto", "ganz", "1", "audio/mpeg", Sound(10));
+    Check(shelf.Find("konto", "ganz", "1") != null, "Neu geladen gilt sie wieder");
+    File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(bad)!, "alt.part"), [1]);
+    shelf.Sweep();
+    Check(Parts() == 0 && shelf.Size() > 0, "Beim Start gehen angefangene Dateien");
+    shelf.Clear();
+    Check(shelf.Size() == 0, "Abmelden leert den Zwischenspeicher");
+    Check(new Settings().CacheMegabytes == 1024, "Voreinstellung Zwischenspeicher: 1 GB");
+}
+finally { if (Directory.Exists(cacheRoot)) Directory.Delete(cacheRoot, true); }
 sealed class DeezerMock(string answer) : HttpMessageHandler
 {
     // null stellt einen Netzfehler nach.
@@ -1035,4 +1157,11 @@ sealed class Mock : HttpMessageHandler
         };
         return new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(data)) };
     }
+}
+
+// Ein Strom, der mittendrin abreißt.
+sealed class Torn(byte[] bytes, int after) : MemoryStream(bytes, false)
+{
+    // MemoryStream leitet die Span-Varianten einer Unterklasse auf Read(byte[]) um; deshalb nur diese überschreiben.
+    public override int Read(byte[] buffer, int offset, int count) => Position >= after ? throw new IOException("abgerissen") : base.Read(buffer, offset, (int)Math.Min(count, after - Position));
 }

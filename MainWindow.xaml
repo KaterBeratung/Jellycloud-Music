@@ -421,6 +421,20 @@
 
       <StackPanel x:Name="ServerAreas" Spacing="10"/>
 
+      <StackPanel x:Name="CacheSection" Spacing="10">
+       <TextBlock Text="Zwischenspeicher" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
+       <Border Background="#12FFFFFF" CornerRadius="20" Padding="18,6,18,16">
+        <StackPanel Spacing="10">
+         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
+          <StackPanel VerticalAlignment="Center"><TextBlock Text="Gehörte Songs behalten" TextWrapping="Wrap"/><TextBlock Text="Sie starten beim nächsten Mal sofort, ohne neu zu laden" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+          <ComboBox x:Name="CacheBox" Grid.Column="1" Width="190" VerticalAlignment="Center" SelectionChanged="SettingChanged" AutomationProperties.Name="Zwischenspeicher"/>
+         </Grid>
+         <TextBlock x:Name="CacheText" Foreground="{StaticResource Muted}"/>
+         <Button x:Name="ClearCacheButton" Content="Zwischenspeicher leeren" Click="ClearCache"/>
+        </StackPanel>
+       </Border>
+      </StackPanel>
+
       <StackPanel x:Name="OfflineSection" Spacing="10">
        <TextBlock Text="Offline-Speicher" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
        <Border Background="#12FFFFFF" CornerRadius="20" Padding="18,11,18,16">

@@ -231,6 +231,14 @@ public sealed partial class Downtify : IDisposable
         return new Uri(http.BaseAddress!, url[1..]);
     }
 
+    // Dieselbe Adresse, die der Player selbst holen würde, samt Ausschnitt; die Antwort geht unverändert zurück.
+    public async Task<HttpResponseMessage> OpenStream(Uri url, string? range, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (range != null) request.Headers.TryAddWithoutValidation("Range", range);
+        return await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+    }
+
     public Task<byte[]> CoverAsync(Track t, CancellationToken ct, int size = 300) =>
         http.GetByteArrayAsync(Route(t, "cover") + "?size=" + size, ct);
 

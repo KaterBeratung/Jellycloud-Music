@@ -25,6 +25,8 @@ public sealed class Settings
     // Titel im Discord-Status zeigen. Nur, wer es selbst einschaltet.
     public bool ShowOnDiscord { get; set; }
     public bool AutoUpdate { get; set; } = true;
+    // Grenze des Zwischenspeichers für gehörte Songs in MB; 0 heißt aus.
+    public int CacheMegabytes { get; set; } = 1024;
     // Was in den Titellisten zu sehen ist.
     public bool ShowFormat { get; set; } = true;
     public bool ShowBitrate { get; set; } = true;
@@ -62,6 +64,7 @@ public sealed class Settings
         }
         value.Volume = double.IsFinite(value.Volume) ? Math.Clamp(value.Volume, 0, 100) : 70;
         value.Repeat = Math.Clamp(value.Repeat, 0, 2);
+        value.CacheMegabytes = Math.Clamp(value.CacheMegabytes, 0, 10240);
         value.Sorting ??= new();
         value.LyricOffsets ??= new();
         value.Genres ??= new();

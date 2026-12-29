@@ -55,6 +55,7 @@ public sealed partial class MainWindow : Window
         DownloadsIcon.Child = Icons.Make(Icons.ToServer, 17);
         try { remembered = SessionStore.Read(); }
         catch { Message(LoginError, "Die gespeicherte Anmeldung konnte nicht gelesen werden."); }
+        InitCache();
         // Schon vor dem ersten Bild entscheiden, damit weder Formular noch Wartebildschirm aufblitzen.
         if (remembered != null)
         {
@@ -380,6 +381,7 @@ public sealed partial class MainWindow : Window
         ResetBrowser();
         covers.Clear();
         ResetPlayer();
+        if (remembered == null) audioCache.Clear();
         videos = [];
         posters.Clear();
         library = visible = [];

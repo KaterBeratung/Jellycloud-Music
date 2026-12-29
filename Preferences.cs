@@ -42,6 +42,7 @@ public sealed partial class MainWindow
         AccentBox.ItemsSource = Accents.Select(a => a.Name).ToArray();
         SleepBox.ItemsSource = new[] { "Aus", "15 Minuten", "30 Minuten", "45 Minuten", "60 Minuten", "90 Minuten", "Nach diesem Titel" };
         SleepBox.SelectedIndex = 0;
+        CacheBox.ItemsSource = CacheSizes.Select(s => s.Name).ToArray();
         FillSettings();
     }
 
@@ -58,6 +59,7 @@ public sealed partial class MainWindow
         DiscordSwitch.IsOn = settings.ShowOnDiscord;
         DiscordRow.Visibility = V(Core.DiscordPresence.ApplicationId.Length > 0);
         AutoUpdateSwitch.IsOn = settings.AutoUpdate;
+        CacheBox.SelectedIndex = Array.FindIndex(CacheSizes, s => s.Megabytes == settings.CacheMegabytes) is var size and >= 0 ? size : 2;
         filling = false;
     }
 
@@ -72,6 +74,8 @@ public sealed partial class MainWindow
         FillAbout();
         OfflineSection.Visibility = V(offline != null);
         ShowStorage();
+        CacheSection.Visibility = V(server != null);
+        ShowCache();
     }
 
     private void ShowStorage()
@@ -81,7 +85,7 @@ public sealed partial class MainWindow
         {
             var bytes = cache.Size();
             StorageText.Text = bytes == 0 ? "Keine Titel gespeichert." :
-                $"{cache.Read().Length} Titel · {(bytes >= 1L << 30 ? $"{bytes / (double)(1L << 30):0.0} GB" : $"{Math.Ceiling(bytes / (double)(1 << 20)):0} MB")}";
+                $"{cache.Read().Length} Titel · {Bytes(bytes)}";
             ClearOfflineButton.IsEnabled = bytes > 0;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -100,6 +104,7 @@ public sealed partial class MainWindow
         settings.LiveActivity = LiveSwitch.IsOn;
         settings.ShowOnDiscord = DiscordSwitch.IsOn;
         settings.AutoUpdate = AutoUpdateSwitch.IsOn;
+        CacheSizeChanged();
         if (!settings.ResumeQueue) settings.Last = null;
         ApplyAppearance();
         SaveSettings();

@@ -15,7 +15,7 @@ public sealed class Offline
             "JellycloudMusic","Offline",Key(session.ServerId+"\n"+session.User));
     }
     private string Prefix(string id) => Path.Combine(folder,Key(id));
-    private static string Ext(Track t) => t.Format switch
+    internal static string Ext(Track t) => t.Format switch
     {
         "FLAC"=>".flac", "WAV"=>".wav", "OPUS"=>".opus", "OGG" or "VORBIS"=>".ogg",
         "MP4" or "M4A" or "AAC" or "ALAC"=>".m4a", _=>".mp3"

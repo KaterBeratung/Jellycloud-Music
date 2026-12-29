@@ -46,6 +46,7 @@ public sealed partial class MainWindow
         player.MediaEnded += (_, _) => ui.TryEnqueue(() =>
         {
             if (closed || media == null || loading != null) return;
+            FinishKeeping();
             if(queue.Current is {Podcast:not null} finished)ReportProgress(finished,player.PlaybackSession.NaturalDuration.TotalSeconds,true);
             if(sleepAfterTrack)
             {
@@ -62,6 +63,15 @@ public sealed partial class MainWindow
         player.MediaFailed += (_, error) => ui.TryEnqueue(() =>
         {
             if (closed || media == null) return;
+            // Taugt die Datei im Zwischenspeicher nicht, geht sie, und der Titel kommt neu vom Server.
+            if (playingCached is { } spoiled && HasSpeaker && queue.Current is { } again)
+            {
+                var at = player.PlaybackSession.Position.TotalSeconds;
+                StopSource();
+                audioCache.Remove(spoiled);
+                StartTrack(again, at, hold);
+                return;
+            }
             StopSource();
             broke = true;
             ShowVideo();
@@ -129,6 +139,7 @@ public sealed partial class MainWindow
         preparing = null;
         radio?.Dispose();
         radio = null;
+        LeaveCache();
     }
 
     // Das Radio läuft ohne Ende: eine Zeile in der Warteschlange, die der Server weiterleitet.
@@ -167,6 +178,7 @@ public sealed partial class MainWindow
         VideoFrame.SetMediaPlayer(null);
         FullFrame.SetMediaPlayer(null);
         player.Dispose();
+        if (remembered == null) audioCache.Clear();
     }
 
     private void SelectSong(object sender, ItemClickEventArgs e) => PlayFrom((Track)e.ClickedItem);
@@ -256,7 +268,8 @@ public sealed partial class MainWindow
         UpdatePlayer();
         try
         {
-            if (track.Stream is { } unknown)
+            // Liegt er schon im Zwischenspeicher, startet er sofort, ohne beim Server nachzufragen.
+            if (track.Stream is { } unknown && Cached(track) == null)
             {
                 await FindOnServer([unknown], ct);
                 ct.ThrowIfCancellationRequested();
@@ -299,12 +312,19 @@ public sealed partial class MainWindow
                 ct.ThrowIfCancellationRequested();
                 media = MediaSource.CreateFromStorageFile(file);
             }
+            else if (await Stored(track) is { } saved)
+            {
+                ct.ThrowIfCancellationRequested();
+                media = MediaSource.CreateFromStorageFile(saved);
+                playingCached = saved.Path;
+            }
             else if (track.Stream is { } entry && server is { } source)
             {
                 Message(Notice, "Wird vom Server vorbereitet · " + track.Title);
                 var video = await source.ResolveVideo(entry, ct);
                 var audio = await source.StreamedAudioAsync(video, entry.Duration, ct);
                 ct.ThrowIfCancellationRequested();
+                Keep(track, audio.Type, audio.Bytes);
                 audioBuffer = new MemoryStream(audio.Bytes).AsRandomAccessStream();
                 media = MediaSource.CreateFromStream(audioBuffer, audio.Type);
                 Message(Notice);
@@ -313,12 +333,13 @@ public sealed partial class MainWindow
             {
                 var url = await server.StreamAsync(track, ct);
                 ct.ThrowIfCancellationRequested();
-                media = MediaSource.CreateFromUri(url);
+                media = MediaSource.CreateFromUri(Through(server, track, url));
             }
             else if (server != null)
             {
                 var audio = await server.AudioAsync(track, ct);
                 ct.ThrowIfCancellationRequested();
+                Keep(track, audio.Type, audio.Bytes);
                 audioBuffer = new MemoryStream(audio.Bytes).AsRandomAccessStream();
                 media = MediaSource.CreateFromStream(audioBuffer, audio.Type);
             }

@@ -55,6 +55,7 @@ public sealed partial class MainWindow
         MixStore.Clear(MixFile);
         WishStore.Clear(WishFile);
         PlayedStore.Clear(PlayedFile);
+        audioCache.Clear();
         book = null;
         wishes = null;
         played = null;
