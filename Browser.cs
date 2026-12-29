@@ -191,6 +191,8 @@ public sealed partial class MainWindow
         page=next; detail=item; current=view; detailSort=new(); headerKey="";
         // Video läuft nur, solange man im großen Player gewählt hat.
         if (next != "Player") { videoMode=false; SetFullScreen(false); }
+        // Ein geöffneter Mix kann Titel aus dem Netz enthalten.
+        if (next == "Detail" && item?.Mix != null) WishAhead(item.Tracks.Take(5).Select(t => t.Stream).OfType<CatalogEntry>());
         Search.Text=query;
         switching=false;
         Message(Notice);

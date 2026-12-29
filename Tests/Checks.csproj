@@ -32,5 +32,6 @@
     <Compile Include="../Core/AudioCache.cs" />
     <Compile Include="../Core/PlayHistory.cs" />
     <Compile Include="../Core/Loudness.cs" />
+    <Compile Include="../Core/Prefetch.cs" />
  </ItemGroup>
 </Project>

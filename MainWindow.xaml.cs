@@ -379,6 +379,7 @@ public sealed partial class MainWindow : Window
         server?.Dispose();
         server = null;
         behind = false;
+        Ahead.Reset();
         sending.Clear();
         arrived.Clear();
         queued.Clear();

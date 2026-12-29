@@ -38,6 +38,11 @@ public sealed class AudioCache(string root)
         return hit;
     }
 
+    // Nur nachsehen: ändert nichts daran, wann der Titel zuletzt gehört wurde.
+    public bool Has(string account, string key, string version) => Limit > 0
+        && Files(Folder(account), Hash(key) + "-*").Any(f => f.Extension != ".part"
+            && f.Name.StartsWith(Name(key, version) + ".", StringComparison.Ordinal) && !Spoiled.Contains(f.FullName));
+
     // Nimmt eine Datei auf, während sie ankommt. fallback: Endung, falls die Antwort keine nennt.
     public CacheWriter? Begin(string account, string key, string version, string? fallback = null)
     {

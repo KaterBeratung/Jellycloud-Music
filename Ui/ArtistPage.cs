@@ -69,6 +69,7 @@ public sealed partial class MainWindow
             if (FindArtist(title) is { Tracks.Length: > 0 } local) kit.Add(OnServerRow(kit, local));
             Pin(title, actionRow, top.Length > 0 ? () => Play(queue.Shuffle ? -1 : 0) : null);
 
+            WishAhead(top);
             if (top.Length > 0)
             {
                 kit.Heading("Beliebt");
@@ -120,6 +121,7 @@ public sealed partial class MainWindow
         var actionRow = kit.Add(ActionRow(play, shuffle));
         Pin(name + " · Alle Titel", actionRow, rows.Length > 0 ? () => PlayEntries(rows, queue.Shuffle ? -1 : 0, name, Again) : null);
 
+        WishAhead(rows);
         var lines = kit.Add(new StackPanel());
         TrackLines(kit, lines, rows, 0, Step, name, Again);
         if (rows.Length <= Step) return;

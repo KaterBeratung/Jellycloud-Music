@@ -561,6 +561,58 @@ using(var live=new Downtify(host,net))
     Check(audio.Type=="audio/mp4" && net.Query=="?video_id=abcdefghijk&duration=200","Titel ohne Download streamen");
     await Reject<InvalidDataException>(() => live.StreamedAudioAsync("../etc",0,default), "Ungültige Videokennung abweisen");
     Check(await live.ResolveVideo(Entry("""{"name":"Lied","duration":200}"""),default)=="abcdefghijk","Videokennung nachschlagen");
+    await live.PrepareStream("abcdefghijk",200.4,default);
+    Check(net.Query=="?video_id=abcdefghijk&duration=200" && net.Range=="bytes=0-0","Vorausholen fragt nur das erste Byte an");
+    await Reject<InvalidDataException>(() => live.PrepareStream("../etc",0,default), "Vorausholen mit ungültiger Videokennung abweisen");
+}
+
+// Vorausholen: ein Abruf nach dem anderen, neueste Wünsche zuerst.
+{
+    var fetched = new List<string>();
+    var open = new List<(TaskCompletionSource Done, CancellationToken Token)>();
+    var local = new HashSet<string> { "lokal" };
+    var ahead = new Prefetch((entry, ct) =>
+    {
+        fetched.Add(entry.Name);
+        var done = new TaskCompletionSource();
+        open.Add((done, ct));
+        ct.Register(() => done.TrySetCanceled());
+        return done.Task;
+    }, entry => local.Contains(entry.Name));
+    CatalogEntry[] Wish(params string[] names) => names.Select(n => Entry("{\"name\":\"" + n + "\"}")).ToArray();
+    void Finish() => open[^1].Done.TrySetResult();
+    void Drain() { while (!open[^1].Done.Task.IsCompleted) Finish(); }
+
+    ahead.Want(Wish("a", "lokal", "b", "c"));
+    Check(fetched.SequenceEqual(["a"]), "Immer nur ein Abruf zugleich");
+    ahead.Want(Wish("d", "e", "b"));
+    Finish(); Drain();
+    Check(fetched.SequenceEqual(["a", "d", "e", "b", "c"]), "Neueste Wünsche zuerst, Gespeichertes wird übersprungen");
+    ahead.Want(Wish("a", "b"));
+    Check(fetched.Count == 5, "Schon Versuchtes wird nicht noch einmal geholt");
+
+    fetched.Clear();
+    var hold = ahead.Hold();
+    var second = ahead.Hold();
+    ahead.Want(Wish(Enumerable.Range(0, 12).Select(i => "n" + i).ToArray()));
+    hold.Dispose(); hold.Dispose();
+    Check(fetched.Count == 0, "Während der Player wartet, beginnt nichts");
+    second.Dispose();
+    Drain();
+    Check(fetched.SequenceEqual(Enumerable.Range(0, Prefetch.Open).Select(i => "n" + i)), "Höchstens acht Wünsche offen");
+
+    fetched.Clear();
+    ahead.Tried(Wish("selbst")[0]);
+    ahead.Want(Wish("selbst", "scheitert", "weiter"));
+    open[^1].Done.TrySetException(new HttpRequestException("aus"));
+    Check(fetched.SequenceEqual(["scheitert", "weiter"]), "Ein Fehlschlag hält die Reihe nicht auf");
+    var current = open[^1].Token;
+    ahead.Want(Wish("wartet"));
+    ahead.Reset();
+    Check(current.IsCancellationRequested && fetched.Count == 2, "Abmelden bricht ab und vergisst die Wünsche");
+    ahead.Want(Wish("a"));
+    Check(fetched[^1] == "a", "Danach zählt nichts mehr als versucht");
+    Drain();
 }
 
 // Start mit gemerktem Stand: öffnen ohne Server, prüfen vor der ersten Anfrage mit Anmeldung.
@@ -1238,6 +1290,7 @@ sealed class Mock : HttpMessageHandler
     public List<(string Path, string? Bearer)> Asked = [];
     public int Version = 1;
     public string Body = "", Path = "", Query = "", Device = "";
+    public string? Range;
     public string? Cookie, Bearer, Radio;
     public List<int> Restored = [];
     private static HttpResponseMessage Reply(object data) => new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(data)) };
@@ -1296,6 +1349,7 @@ sealed class Mock : HttpMessageHandler
                 ? new(HttpStatusCode.Forbidden) { Content = new StringContent("""{"detail":"This needs an admin"}""") }
                 : new(HttpStatusCode.OK) { Content = new StringContent("{}") };
         bool secure = !path.EndsWith("/server/info") && !path.Contains("/auth/");
+        if (path == "/music/api/stream/file") Range = req.Headers.Range?.ToString();
         if (path == "/music/api/stream/file")
             return new(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) { Headers = { ContentType = new("audio/mp4") } } };
         if (secure && (Revoked || req.Headers.Authorization?.ToString() != "Bearer test-key"))

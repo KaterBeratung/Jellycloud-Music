@@ -321,6 +321,9 @@ public sealed partial class MainWindow
             else if (track.Stream is { } entry && server is { } source)
             {
                 Message(Notice, "Wird vom Server vorbereitet · " + track.Title);
+                // Solange der Player wartet, holt nichts anderes; diesen Titel holt er selbst.
+                using var waiting = Ahead.Hold();
+                Ahead.Tried(entry);
                 var video = await source.ResolveVideo(entry, ct);
                 var audio = await source.StreamedAudioAsync(video, entry.Duration, ct);
                 ct.ThrowIfCancellationRequested();
@@ -363,6 +366,7 @@ public sealed partial class MainWindow
             if (!hold) player.Play();
             timer.Start();
             ShowSystemCover(item, track);
+            WishNext();
             // Der folgende Titel steht dann schon fest.
             if (settings.NormalizeVolume && queue.Index + 1 < queue.Items.Count && queue.Items[queue.Index + 1] is var next
                 && !Loudnesses.Tracks.ContainsKey(next.Id)) _ = Measure(next);

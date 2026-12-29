@@ -75,9 +75,11 @@ public sealed partial class MainWindow
     }
 
     // Titel aus dem Netz als Zeilen: anklicken spielt, rechts laden oder in die Warteschlange.
-    private void OnlineSongs(PageKit kit, CatalogEntry[] rows, string source, Action? reopen, bool numbered = false)
+    // ahead: So viele davon holt der Server vorab.
+    private void OnlineSongs(PageKit kit, CatalogEntry[] rows, string source, Action? reopen, bool numbered = false, int ahead = 5)
     {
         if (rows.Length == 0) return;
+        WishAhead(rows, ahead);
         var card = kit.Card();
         for (var i = 0; i < rows.Length; i++)
         {
@@ -237,7 +239,7 @@ public sealed partial class MainWindow
             kit.Heading("Aktuelle Charts",
                 kit.Button("Abspielen", () => { PlayEntries(tracks, queue.Shuffle ? -1 : 0, "Charts", () => Open(DiscoverView())); return Task.CompletedTask; }, "\uF5B0", true),
                 kit.Button("Alle zeigen", () => { Open(ChartView(tracks)); return Task.CompletedTask; }));
-            OnlineSongs(kit, tracks.Take(8).ToArray(), "Charts", () => Open(DiscoverView()), numbered: true);
+            OnlineSongs(kit, tracks.Take(8).ToArray(), "Charts", () => Open(DiscoverView()), numbered: true, ahead: 1);
         }
         else kit.Note("Die Charts sind gerade nicht erreichbar. Der Server braucht dafür Internet.", true);
         kit.Rail("Beliebte Alben", chart.Items("albums").Select(AlbumTile));

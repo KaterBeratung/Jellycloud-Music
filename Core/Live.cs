@@ -102,12 +102,26 @@ public sealed partial class Downtify
         return Write("api/activity/playback", body, ct);
     }
 
-    // Titel, die nicht in der Mediathek liegen: Der Server holt den Ton und liefert ihn als Datei.
-    public async Task<(byte[] Bytes, string Type)> StreamedAudioAsync(string videoId, double duration, CancellationToken ct)
+    private static string StreamPath(string videoId, double duration)
     {
         if (!VideoIdPattern().IsMatch(videoId)) throw new InvalidDataException("Für diesen Titel gibt es keine abspielbare Quelle.");
         var path = "api/stream/file?video_id=" + Uri.EscapeDataString(videoId);
-        if (duration > 0) path += "&duration=" + (int)Math.Round(duration);
+        return duration > 0 ? path + "&duration=" + (int)Math.Round(duration) : path;
+    }
+
+    // Nur das erste Byte: Die Antwort kommt, sobald der Server die Datei hat, und später startet der Titel sofort.
+    public async Task PrepareStream(string videoId, double duration, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, StreamPath(videoId, duration));
+        request.Headers.Range = new(0, 0);
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        response.EnsureSuccessStatusCode();
+    }
+
+    // Titel, die nicht in der Mediathek liegen: Der Server holt den Ton und liefert ihn als Datei.
+    public async Task<(byte[] Bytes, string Type)> StreamedAudioAsync(string videoId, double duration, CancellationToken ct)
+    {
+        var path = StreamPath(videoId, duration);
         using var response = await http.GetAsync(path, HttpCompletionOption.ResponseHeadersRead, ct);
         if (response.StatusCode == HttpStatusCode.ServiceUnavailable)
             throw new InvalidDataException("Der Server konnte den Titel gerade nicht bereitstellen. Versuche es erneut oder lade ihn auf den Server.");
@@ -134,12 +148,17 @@ public sealed partial class Downtify
         return null;
     }
 
+    // Gefundene Kennungen gelten bis zum Abmelden: Beim Vorausholen und beim Abspielen dieselbe, ohne neue Suche.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> videos = new(StringComparer.Ordinal);
+
     // Katalogtreffer ohne Videokennung: nach Titel suchen und den Treffer mit passender Länge nehmen.
     public async Task<string> ResolveVideo(CatalogEntry entry, CancellationToken ct)
     {
         if (VideoIdOf(entry) is { } direct) return direct;
+        var key = WishBook.KeyOf(entry);
+        if (videos.TryGetValue(key, out var found)) return found;
         var matches = await SearchCatalog((entry.By + " " + entry.Name).Trim(), ct);
-        return matches.Where(m => entry.Duration <= 0 || Math.Abs(m.Duration - entry.Duration) <= 10)
+        return videos[key] = matches.Where(m => entry.Duration <= 0 || Math.Abs(m.Duration - entry.Duration) <= 10)
             .Select(VideoIdOf).FirstOrDefault(id => id != null)
             ?? throw new InvalidDataException("Für diesen Titel gibt es keine abspielbare Quelle. Lade ihn auf den Server.");
     }

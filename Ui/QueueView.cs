@@ -95,6 +95,7 @@ public sealed partial class MainWindow
 
     private void RefreshQueue()
     {
+        WishNext();
         if (page == "Player" && playerTab == 0) RenderQueue();
     }
 
