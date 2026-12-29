@@ -145,7 +145,8 @@ public sealed partial class MainWindow : Window
     {
         sky ??= new NightSky(Sky);
         sky.Resize(e.NewSize.Width, e.NewSize.Height);
-        sky.Show(Library.Visibility != Visibility.Visible);
+        // Schein und Sterne gehören zur Anmeldung. Wer angemeldet ist, sieht sie beim Start nie.
+        sky.Show(Welcome.Visibility == Visibility.Visible);
         // Niedrige Fenster: die Marke gibt Platz ab, damit die Felder ohne Scrollen passen.
         WelcomeMark.Width = WelcomeMark.Height = e.NewSize.Height < 720 ? 96 : 132;
         Adapt(e.NewSize.Width);
@@ -259,6 +260,8 @@ public sealed partial class MainWindow : Window
         Welcome.Visibility = Visibility.Collapsed;
         Starting.Visibility = Visibility.Visible;
         TitleBrand.Visibility = Visibility.Collapsed;
+        sky?.Show(false);
+        Breathe(false);
         StartRing.IsActive = problem == null;
         StartRing.Visibility = V(problem == null);
         StartText.Text = problem ?? "Verbinde mit deinem Server …";

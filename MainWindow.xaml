@@ -22,7 +22,7 @@
   <Rectangle><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop x:Name="ShadeTop" Color="#7608080A"/><GradientStop x:Name="ShadeMiddle" Color="#D008080A" Offset=".53"/><GradientStop x:Name="ShadeBottom" Color="#08080A" Offset=".82"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
   <Rectangle><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop x:Name="ShadeLeft" Color="#AC08080A"/><GradientStop x:Name="ShadeRight" Color="#1708080A" Offset=".9"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
  </Grid>
-  <!-- Schein und Sterne hinter Anmeldung und Wartebildschirm (NightSky.cs). -->
+  <!-- Schein und Sterne hinter der Anmeldung (NightSky.cs). -->
   <Canvas x:Name="Sky" Grid.RowSpan="2" IsHitTestVisible="False"/>
   <Grid ColumnDefinitions="*,Auto,146">
    <Grid x:Name="TitleArea" Background="Transparent">
