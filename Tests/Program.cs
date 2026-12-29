@@ -89,6 +89,39 @@ Check(!stopped.Items[stopped.Index + 1].Suggested, "Selbst eingereiht ist kein V
 stopped.Set(stopped.Items.ToArray(), keepOrder: true);
 Check(Marks(stopped).Length == 0, "Eine neu gesetzte Liste kennt keine Vorschläge");
 
+// Smarte Wiedergabe: möglichst nichts, was schon dran war
+Track Song(string title, string artist) => new(artist + "/" + title, title, artist, "", 1);
+var sameSong = PlayQueue.SongKey(Song("Lied", "Band"));
+Check(PlayQueue.SongKey(Song("LIED (feat. Gast)", "Band, Gast")) == sameSong && PlayQueue.SongKey(Song("Lied - Remastered 2011", "Band feat. Gast")) == sameSong
+    && PlayQueue.SongKey(Song("Lied (Live)", "Band")) != sameSong && PlayQueue.SongKey(Song("Lied", "Andere")) != sameSong, "Fassungen und Gäste zählen als derselbe Song, Live nicht");
+var past = new PlayedSongs("srv", "u", []).With(Song("Eins", "Band"), Song("Zwei", "Band")).With(Song("Drei", "Band")).With(Song("Eins", "Band"));
+Check(past.Songs.SequenceEqual(new[] { "Zwei", "Drei", "Eins" }.Select(t => PlayQueue.SongKey(Song(t, "Band")))), "Merkliste: Älteste zuerst, ein neuer Start rückt ans Ende");
+Check(ReferenceEquals(past, past.With(new Track("radio:live", "Sender", "Jemand", "Radio", 0))) && ReferenceEquals(past, past.With()), "Radio kommt nicht auf die Merkliste");
+var brim = new PlayedSongs("srv", "u", []);
+brim = brim.With(Enumerable.Range(0, PlayedSongs.Limit + 5).Select(i => Song("T" + i, "Band")).ToArray());
+Check(brim.Songs.Length == PlayedSongs.Limit && brim.Songs[0] == PlayQueue.SongKey(Song("T5", "Band")), "Merkliste behält die letzten 2000");
+var pool = new[] { Song("Eins", "Band"), Song("Neu A", "Band"), Song("Zwei", "Band"), Song("Neu B", "Band"), Song("Drei", "Band") };
+Check(past.Order(pool).Select(t => t.Title).SequenceEqual(["Neu A", "Neu B", "Zwei", "Drei", "Eins"]), "Vorschläge: erst nie Gehörtes, dann das am längsten nicht Gehörte");
+var kin = new PlayQueue();
+kin.Set([Song("Lied", "Band"), Song("B", "X"), Song("C", "X"), Song("D", "X")], keepOrder: true);
+kin.Pick(0);
+kin.SetSmart(true);
+var offered = kin.Fresh([[Song("Lied (feat. Gast)", "Band, Gast"), Song("Anderes", "Band"), Song("Weiteres", "Band")]], new HashSet<string>());
+Check(offered.Select(t => t.Title).SequenceEqual(["Anderes", "Weiteres"]), "Eine andere Fassung eines Titels der Warteschlange wird nicht vorgeschlagen");
+Check(kin.Suggest(offered).Select(t => t.Title).SequenceEqual(["Anderes"]), "Gemerkt wird nur, was wirklich eingestreut wurde");
+var playedFile = Path.Combine(Path.GetTempPath(), "jc-played-" + Guid.NewGuid().ToString("N") + ".json");
+try
+{
+    PlayedStore.Save(playedFile, past);
+    Check(PlayedStore.Load(playedFile, "srv", "u").Songs.SequenceEqual(past.Songs) && PlayedStore.Load(playedFile, "srv", "anderer").Songs.Length == 0,
+        "Merkliste übersteht den Neustart, aber nur für dasselbe Konto");
+    File.WriteAllText(playedFile, "kaputt");
+    Check(PlayedStore.Load(playedFile, "srv", "u").Songs.Length == 0, "Unlesbare Merkliste: leer weitermachen");
+    PlayedStore.Clear(playedFile);
+    Check(!File.Exists(playedFile), "Abmelden entfernt die Merkliste");
+}
+finally { File.Delete(playedFile); }
+
 Check(api.SignedIn && api.Admin, "Mit Passwort zusätzlich Web-Sitzung für die Verwaltung");
 await api.Post("api/users", new { username = "neu" }, default);
 Check(handler.Cookie == "downtify_session=web-1" && handler.Bearer == null && handler.Body.Contains("\"username\":\"neu\""), "Verwaltung nur mit Sitzung, ohne Geräteschlüssel");

@@ -60,14 +60,15 @@ public sealed class PlayQueue
     }
 
     // Nach je drei folgenden Titeln kommt ein Vorschlag; folgen weniger, steht er dahinter.
-    public void Suggest(IReadOnlyList<Track> found)
+    public Track[] Suggest(IReadOnlyList<Track> found)
     {
         var count = Math.Min(Wanted, found.Count);
-        if (count == 0) return;
+        if (count == 0) return [];
         var items = Items.ToList();
         for (var i = 0; i < count; i++)
             items.Insert(Math.Min(Index + 1 + (i + 1) * 3 + i, items.Count), found[i] with { Suggested = true });
         Items = items;
+        return found.Take(count).ToArray();
     }
 
     // Aus jeder Quelle reihum einer, ohne was schon in der Liste steht oder gerade entfernt wurde.
@@ -80,8 +81,8 @@ public sealed class PlayQueue
             .Where(t => seen.Add(SongKey(t))).ToArray();
     }
 
-    // Derselbe Titel desselben Künstlers zählt nur einmal, egal aus welcher Quelle.
-    public static string SongKey(Track track) => (track.Title.Trim() + "\n" + track.Artist.Trim()).ToLowerInvariant();
+    // Derselbe Titel desselben Hauptkünstlers zählt nur einmal, egal aus welcher Quelle, auch mit „feat.“ oder als Remaster.
+    public static string SongKey(Track track) => Mixes.Key(track.Title, track.Artist);
 
     public void Insert(Track track, bool next)
     {

@@ -203,6 +203,7 @@ public sealed partial class MainWindow
             recent.Insert(0,t);
             if(recent.Count>60)recent.RemoveAt(60);
             RememberHeard(t);
+            NoteStarted(t);
         }
         if(playing && wasPlaying)heard+=delta;
         if(t.Podcast!=null)

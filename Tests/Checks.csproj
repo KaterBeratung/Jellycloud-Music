@@ -28,5 +28,6 @@
     <Compile Include="../Core/Devices.cs" />
     <Compile Include="../Core/MixCovers.cs" />
     <Compile Include="../Core/Wishes.cs" />
+    <Compile Include="../Core/PlayedSongs.cs" />
  </ItemGroup>
 </Project>

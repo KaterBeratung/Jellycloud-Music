@@ -54,8 +54,11 @@ public sealed partial class MainWindow
         LibraryCache.Clear(CacheFile);
         MixStore.Clear(MixFile);
         WishStore.Clear(WishFile);
+        PlayedStore.Clear(PlayedFile);
         book = null;
         wishes = null;
+        played = null;
+        lastStarted = null;
     }
 
     private void ResetMixes()

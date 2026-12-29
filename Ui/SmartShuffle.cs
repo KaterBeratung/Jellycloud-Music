@@ -12,6 +12,42 @@ public sealed partial class MainWindow
     private (int List, string? Track) sought;
     private bool suggesting;
 
+    private static readonly string PlayedFile = Path.Combine(SessionStore.Folder, "played.json");
+    private PlayedSongs? played;
+    // Der zuletzt gestartete Song.
+    private string? lastStarted;
+
+    // Die Merkliste der jetzigen Anmeldung. Auf der Platte liegt sie nur zu einer gemerkten.
+    private PlayedSongs Played
+    {
+        get
+        {
+            var now = server?.Current ?? remembered;
+            string id = now?.ServerId ?? "", user = now?.User ?? "";
+            if (played == null || played.ServerId != id || played.User != user)
+                played = Remembered(id, user) ? PlayedStore.Load(PlayedFile, id, user) : new(id, user, []);
+            return played;
+        }
+    }
+
+    private bool Remembered(string serverId, string user) => remembered is { } kept && kept.ServerId == serverId && kept.User == user;
+
+    private void NotePlayed(params Track[] tracks)
+    {
+        var before = Played;
+        played = before.With(tracks);
+        if (!ReferenceEquals(before, played) && Remembered(played.ServerId, played.User)) PlayedStore.Save(PlayedFile, played);
+    }
+
+    // Ein gestarteter Song kommt auf die Merkliste; ihn neu zu laden oder fortzusetzen zählt nicht noch einmal.
+    private void NoteStarted(Track track)
+    {
+        var key = PlayQueue.SongKey(track);
+        if (key == lastStarted) return;
+        lastStarted = key;
+        NotePlayed(track);
+    }
+
     // Zu Radio, Podcasts, Videos und eigenen Dateien gibt es nichts Passendes.
     private static bool SmartFits(Track? t) => t == null || t.Podcast == null && t.Video == null && t.Id != "radio:live"
         && !string.Equals(t.Id, t.LocalPath, StringComparison.OrdinalIgnoreCase);
@@ -32,9 +68,10 @@ public sealed partial class MainWindow
             Random.Shared.Shuffle(seeds);
             var sources = await Task.WhenAll(seeds.Take(4).Select(SimilarTracks));
             if (closed || list != queue.Version || !queue.Smart || queue.Wanted == 0) return;
-            var found = queue.Fresh(sources, rejected);
+            // Nie Gehörtes zuerst; Bekanntes füllt nur auf.
+            var found = Played.Order(queue.Fresh(sources, rejected));
             if (found.Length == 0) return;
-            queue.Suggest(found);
+            NotePlayed(queue.Suggest(found));
             if (page == "Player" && playerTab == 0) DisplayPlayer();
             UpdatePlayer();
         }
