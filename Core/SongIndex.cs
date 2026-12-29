@@ -32,7 +32,7 @@ public sealed partial class SongIndex
     public static string Fold(string text)
     {
         var plain = new StringBuilder();
-        foreach (var c in text.ToLowerInvariant().Replace("ß", "ss").Normalize(NormalizationForm.FormD))
+        foreach (var c in Readable(text).ToLowerInvariant().Replace("ß", "ss").Normalize(NormalizationForm.FormD))
             if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) plain.Append(c);
         var value = Remaster().Replace(Guest().Replace(Tag().Replace(plain.ToString(), " "), " "), " ");
         var letters = new StringBuilder();
@@ -40,6 +40,17 @@ public sealed partial class SongIndex
         var words = string.Join(' ', letters.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
         // Titel nur aus Zeichen wie „?“ dürfen nicht alle gleich aussehen.
         return words.Length > 0 ? words : value.Trim();
+    }
+
+    // Kaputte Zeichen aus Tags, etwa U+FFFE von einer verdrehten Kennung am Textanfang, lassen Normalize werfen.
+    // Sie fallen vorher weg.
+    internal static string Readable(string text)
+    {
+        var sound = new StringBuilder(text.Length);
+        foreach (var rune in text.EnumerateRunes())
+            if (rune.Value != 0xFFFD && (rune.Value & 0xFFFE) != 0xFFFE && rune.Value is < 0xFDD0 or > 0xFDEF)
+                sound.Append(rune.ToString());
+        return sound.ToString();
     }
 
     private static (string Lead, HashSet<string> All) Credits(IReadOnlyList<string> artists)

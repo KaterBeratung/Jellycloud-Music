@@ -203,9 +203,9 @@ public sealed partial class MainWindow
             }
             finally { coverSlots.Release(); }
         }
-        // Ohne Bild steht das Ersatzcover da.
-        catch (Exception ex) when (ex is ApiException or System.Net.Http.HttpRequestException or OperationCanceledException or IOException
-            or System.Runtime.InteropServices.COMException) { if (!request.IsCancellationRequested) Put(image, Fallback(seed)); }
+        // Ohne Bild steht das Ersatzcover da, auch bei einer kaputten Datei: Die meldet Windows als ungültiges Argument,
+        // und das beendete die App.
+        catch { if (!request.IsCancellationRequested) Put(image, Fallback(seed)); }
         finally { if (ReferenceEquals(image.Tag, request)) image.Tag = null; }
     }
 }

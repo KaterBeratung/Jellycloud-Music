@@ -61,6 +61,7 @@ public sealed partial class MainWindow
         LoudnessStore.Clear(LoudnessFile);
         loudness = null;
         SavedDevice.Clear(SavedFile);
+        StartGuard.Forget(SessionStore.Folder);
         saved = null;
         book = null;
         wishes = null;

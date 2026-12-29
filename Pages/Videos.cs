@@ -323,7 +323,6 @@ public sealed partial class MainWindow
             Put(picture, image);
         }
         // Ohne Standbild steht das Ersatzbild da.
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or OperationCanceledException or System.Runtime.InteropServices.COMException)
-        { Put(picture, Fallback(seed)); }
+        catch { Put(picture, Fallback(seed)); }
     }
 }

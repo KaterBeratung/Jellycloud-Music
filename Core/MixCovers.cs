@@ -41,7 +41,7 @@ public static partial class MixCovers
     public static MixStyle Genre(string name)
     {
         // „Hip-Hop“, „hip hop“ und „HipHop“ sind dasselbe.
-        var key = string.Concat(name.Normalize().ToLowerInvariant().EnumerateRunes()
+        var key = string.Concat(SongIndex.Readable(name).Normalize().ToLowerInvariant().EnumerateRunes()
             .Where(r => Rune.IsLetter(r) || Rune.IsNumber(r)).Select(r => r.ToString()));
         var at = Array.FindIndex(Known, k => k.Key == key);
         if (at < 0) at = Array.FindIndex(Known, k => k.Key.Length > 2 && key.Contains(k.Key, StringComparison.Ordinal));

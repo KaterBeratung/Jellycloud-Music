@@ -208,7 +208,7 @@ public static class Mixes
     private static readonly string[] ChristmasWords = ["christmas", "xmas", "weihnacht", "noël", "navidad"];
 
     // Normalize: „ë“ kommt auch als „e“ mit angehängten Punkten vor.
-    private static bool Christmas(string name) => ChristmasWords.Any(word => name.Normalize().Contains(word, StringComparison.OrdinalIgnoreCase));
+    private static bool Christmas(string name) => ChristmasWords.Any(word => SongIndex.Readable(name).Normalize().Contains(word, StringComparison.OrdinalIgnoreCase));
 
     // Jede Playlist gemischt, dann reihum ohne Doppelte.
     public static CatalogEntry[] Blend(IEnumerable<CatalogEntry[]> lists, int seed, int max = 50)

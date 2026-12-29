@@ -13,7 +13,8 @@ public sealed record Playlist(string Name, string[] TrackIds, bool Manual, bool 
     public bool Favorite { get; init; }
     public bool Followed { get; init; }
     public bool Writable => Manual && !Liked && (Mine || CanEditTracks);
-    public string Title => string.IsNullOrWhiteSpace(DisplayName) ? Name : DisplayName;
+    public string Title => !string.IsNullOrWhiteSpace(DisplayName) ? DisplayName
+        : !string.IsNullOrWhiteSpace(Name) ? Name : "Ohne Namen";
     public override string ToString() => Title;
 }
 public sealed record Show(int Id, string Name, string Author, int EpisodeCount);
@@ -77,7 +78,7 @@ public sealed partial class Downtify
     // eigen ist, steht nur in /playlists; fehlt die Angabe oder die Antwort, gilt es als eigenes.
     public async Task<Playlist[]> Playlists(CancellationToken ct)
     {
-        var lists = await Send<Playlist[]>("api/v1/playlists",ct);
+        var lists = Sound(await Send<Playlist[]>("api/v1/playlists",ct));
         if (!lists.Any(p => p.Manual && p.Cover is { Length: > 0 })) return lists;
         try
         {
@@ -93,7 +94,8 @@ public sealed partial class Downtify
         Write("api/v1/playlists/tracks",new { name, add = new[] { id } },ct);
     public Task Remove(string name, string id, int occurrence, CancellationToken ct) =>
         Write("api/v1/playlists/tracks",new { name, removeEntries = new[] { new { trackId=id, occurrence } } },ct);
-    public async Task<string[]> Favorites(CancellationToken ct) => (await Send<Likes>("api/v1/likes",ct)).TrackIds;
+    public async Task<string[]> Favorites(CancellationToken ct) =>
+        (await Send<Likes>("api/v1/likes",ct)).TrackIds?.Where(id => id != null).ToArray() ?? [];
     public Task Like(string id, bool liked, CancellationToken ct) =>
         Write("api/v1/likes",new { trackId=id, liked },ct,true);
     public Task<Lyrics> Text(Track t, CancellationToken ct) => Send<Lyrics>(Route(t,"lyrics"),ct);
@@ -117,9 +119,20 @@ public sealed partial class Downtify
         return response.TryGetProperty("count",out var count) ? count.GetInt32() : 1;
     }
 
-    public Task<Show[]> Podcasts(CancellationToken ct) => Send<Show[]>("api/podcasts/shows",ct);
+    public async Task<Show[]> Podcasts(CancellationToken ct) => Sound(await Send<Show[]>("api/podcasts/shows",ct));
     public async Task<Episode[]> Episodes(int id, CancellationToken ct) =>
-        (await Send<EpisodeList>($"api/podcasts/shows/{id}/episodes",ct)).Episodes;
+        (await Send<EpisodeList>($"api/podcasts/shows/{id}/episodes",ct)).Episodes?.Where(e => e != null)
+            .Select(e => e with { Title = e.Title ?? "Ohne Titel" }).ToArray() ?? [];
+
+    // Der Server darf Felder leer lassen. Die Oberfläche rechnet mit Namen und Listen; ohne sie brach die App ab.
+    private static Playlist[] Sound(Playlist[] lists) => lists.Where(p => p != null).Select(p => p with
+    {
+        Name = p.Name ?? "", TrackIds = p.TrackIds?.Where(id => id != null).ToArray() ?? [], Visibility = p.Visibility ?? "private"
+    }).ToArray();
+    private static Show[] Sound(Show[] shows) => shows.Where(s => s != null).Select(s => s with
+    {
+        Name = string.IsNullOrWhiteSpace(s.Name) ? "Podcast ohne Namen" : s.Name, Author = s.Author ?? ""
+    }).ToArray();
     public Task<Episode> FetchEpisode(int id, CancellationToken ct) =>
         Send<Episode>($"api/podcasts/episodes/{id}/download",ct,new {});
     public Task SavePosition(int id, double position, bool played, CancellationToken ct) =>

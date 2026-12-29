@@ -18,6 +18,12 @@ public static class Program
         VelopackApp.Build().Run();
 
         CrashLog.Note($"Start {typeof(Program).Assembly.GetName().Version?.ToString(3)} · Windows {Environment.OSVersion.Version} · {Kind()}");
+        Guard = StartGuard.Begin(SessionStore.Folder);
+        if (Guard.Failures > 0)
+        {
+            CrashLog.Note($"Der vorige Start ist abgestürzt ({Guard.Failures} in Folge) · {StartGuard.SetAside(SessionStore.Folder)} Dateien beiseitegelegt");
+            OfferRescue();
+        }
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(_ =>
         {
@@ -26,6 +32,30 @@ public static class Program
             new App();
         });
     }
+
+    internal static StartGuard Guard { get; private set; } = null!;
+
+    // Wer beim Start abstürzt, erreicht den Update-Knopf nicht. Deshalb fragt die installierte App dann noch vor
+    // der Oberfläche nach einer neuen Version, mit einem Fenster von Windows selbst.
+    private static void OfferRescue()
+    {
+        try
+        {
+            if (!Settings.Load(Path.Combine(SessionStore.Folder, "settings.json")).AutoUpdate) return;
+            var updates = new UpdateManager(MainWindow.UpdateSource());
+            if (!updates.IsInstalled) return;
+            if (updates.CheckForUpdatesAsync().WaitAsync(TimeSpan.FromSeconds(8)).GetAwaiter().GetResult() is not { } found) return;
+            const int YesNo = 0x4, Question = 0x20, Yes = 6;
+            if (MessageBox(IntPtr.Zero, $"Jellycloud Music ist beim letzten Start abgestürzt. Es gibt Version {found.TargetFullRelease.Version}.\n\n" +
+                "Jetzt aktualisieren? Das Laden kann eine Minute dauern, danach startet die App von selbst.", "Jellycloud Music", YesNo | Question) != Yes) return;
+            updates.DownloadUpdatesAsync(found).GetAwaiter().GetResult();
+            updates.ApplyUpdatesAndRestart(found.TargetFullRelease);
+        }
+        catch (Exception ex) { CrashLog.Error("Update nach Absturz", ex); }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int MessageBox(IntPtr window, string text, string title, int flags);
 
     // Ein Fehler in einem „async void“-Ablauf kommt an keinem der beiden Meldewege vorbei. Er wird hier nur
     // festgehalten und nimmt dann denselben Lauf wie ohne diese Hülle.

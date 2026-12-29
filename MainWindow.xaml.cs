@@ -36,6 +36,8 @@ public sealed partial class MainWindow : Window
         AppWindow.TitleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
         AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Jellycloud.ico"));
+        // Nach einem Absturz beim Start weder die alte Fensterlage noch die alte Warteschlange zurückholen.
+        if (Program.Guard.Failures > 0) (settings.Window, settings.Last) = (null, null);
         var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(AppWindow.Id,
             Microsoft.UI.Windowing.DisplayAreaFallback.Primary).WorkArea;
         var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
@@ -89,6 +91,8 @@ public sealed partial class MainWindow : Window
             lifetime.Cancel();
             server?.Dispose();
             ShutdownPlayer();
+            // Wer vor dem Wartebildschirm nach zwei Abstürzen schließt, soll ihn beim nächsten Mal wieder sehen.
+            if (Program.Guard.Failures < 2 || steady) Program.Guard.Stable();
             CrashLog.Note("Beendet");
         };
         Root.Loaded += NoteStart;
@@ -109,6 +113,21 @@ public sealed partial class MainWindow : Window
         {
             await Task.Delay(TimeSpan.FromSeconds(10), lifetime.Token);
             CrashLog.Note("Läuft seit 10 Sekunden");
+            // Ohne gemerkte Anmeldung kommt nichts mehr, was beim Start noch scheitern könnte.
+            if (remembered == null) Program.Guard.Stable();
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private bool steady;
+    // Eine Weile mit der Mediathek gelaufen: Der Start hat geklappt.
+    private async void Settle()
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(15), lifetime.Token);
+            steady = true;
+            Program.Guard.Stable();
         }
         catch (OperationCanceledException) { }
     }
@@ -203,7 +222,20 @@ public sealed partial class MainWindow : Window
     private async void Restore(object sender, RoutedEventArgs e)
     {
         Root.Loaded -= Restore;
-        if (remembered != null) await Reconnect(remembered);
+        if (remembered == null) return;
+        // Erst wenn die Oberfläche steht. Noch innerhalb von „Loaded“ stürzte die App auf manchen PCs ohne Meldung
+        // ab, sobald sie mit dem gemerkten Stand auch die letzte Warteschlange zurückholte.
+        var settled = new TaskCompletionSource();
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, settled.SetResult);
+        await settled.Task;
+        if (closed) return;
+        // Zweimal in Folge abgestürzt, auch ohne den gespeicherten Stand: nicht wieder von selbst laden.
+        if (Program.Guard.Failures >= 2)
+        {
+            ShowStart("Jellycloud Music ist zuletzt beim Laden abgestürzt. „Erneut versuchen“ lädt deine Mediathek wieder.");
+            return;
+        }
+        await Reconnect(remembered);
     }
 
     private async Task Reconnect(Session saved)
@@ -517,7 +549,9 @@ public sealed partial class MainWindow : Window
         Reindex();
         Go("Home");
         RestoreQueue();
+        CrashLog.Note($"Mediathek gezeigt: {tracks.Length} Titel");
         StartLive();
+        Settle();
     }
 
     private void ShowCapabilities()

@@ -14,7 +14,7 @@ public sealed partial class MainWindow
     private UpdateInfo? available;
     private bool checking, installing;
 
-    private static IUpdateSource UpdateSource()
+    internal static IUpdateSource UpdateSource()
     {
 #if UPDATE_TEST
         // Nur in Testpaketen: Updates aus einem lokalen Ordner statt von GitHub.

@@ -1442,6 +1442,47 @@ finally { if (Directory.Exists(cacheRoot)) Directory.Delete(cacheRoot, true); }
 }
 
 CrashProtocol();
+StartNet();
+await LooseAnswers();
+
+// ---------- Sicherheitsnetz ----------
+static void StartNet()
+{
+    var folder = Path.Combine(Path.GetTempPath(), "jc-start-" + Guid.NewGuid().ToString("N"));
+    string At(params string[] parts) => Path.Combine([folder, .. parts]);
+    try
+    {
+        var first = StartGuard.Begin(folder, _ => false);
+        first.Stable();
+        Check(first.Failures == 0 && StartGuard.Begin(folder, _ => false).Failures == 0, "Sicherheitsnetz: gelungene Starts zählen nicht");
+        Check(StartGuard.Begin(folder, _ => true).Failures == 0, "Sicherheitsnetz: ein zweites Fenster ist kein Absturz");
+        Check(StartGuard.Begin(folder, _ => false).Failures == 1 && StartGuard.Begin(folder, _ => false).Failures == 2,
+            "Sicherheitsnetz: Abstürze in Folge werden gezählt");
+        foreach (var name in new[] { "library.json", "mixes.json", "settings.json", "session.dat" }) File.WriteAllText(At(name), name);
+        Check(StartGuard.SetAside(folder) == 2 && !File.Exists(At("library.json")) && File.ReadAllText(At("beiseite", "library.json")) == "library.json"
+            && File.Exists(At("beiseite", "mixes.json")) && File.Exists(At("settings.json")) && File.Exists(At("beiseite", "settings.json"))
+            && File.Exists(At("session.dat")), "Sicherheitsnetz: Stand beiseite, Anmeldung und Einstellungen bleiben");
+        StartGuard.Forget(folder);
+        Check(!Directory.Exists(At("beiseite")), "Sicherheitsnetz: Abmelden entfernt auch das Beiseitegelegte");
+        File.WriteAllText(At("start.marke"), "kaputt");
+        Check(StartGuard.Begin(folder, _ => false).Failures == 0, "Sicherheitsnetz: eine kaputte Marke stört nicht");
+    }
+    finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+}
+
+// ---------- Lückenhafte Antworten ----------
+static async Task LooseAnswers()
+{
+    using var api = new Downtify("https://demo.invalid/", new Loose());
+    var lists = await api.Playlists(default);
+    var shows = await api.Podcasts(default);
+    Check(lists is [{ Name: "", Title: "Ohne Namen", TrackIds.Length: 0, Visibility: "private" }, { Title: "Da", TrackIds: ["t1"] }]
+        && shows is [{ Name: "Podcast ohne Namen", Author: "" }] && (await api.Favorites(default)).Length == 0
+        && (await api.Episodes(1, default)) is [{ Title: "Ohne Titel" }], "Fehlende Namen und Listen vom Server bringen nichts zum Absturz");
+    var broken = "Lied \uFFFE\uFFFF\uFDD0 eins";
+    Check(SongIndex.Fold(broken) == "lied eins" && SongIndex.Fold("\uD800Halb") == "halb" && MixCovers.Genre("Pop\uFFFF").Label.Length > 0,
+        "Kaputte Zeichen in Tags lassen Suche und Cover nicht scheitern");
+}
 
 // ---------- Absturzprotokoll ----------
 static void CrashProtocol()
@@ -1480,6 +1521,20 @@ static void CrashProtocol()
         Check(true, "Protokoll: nicht schreibbar beendet nichts");
     }
     finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+}
+
+// Ein Server, der Felder weglässt oder leer lässt.
+sealed class Loose : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+    {
+        var path = req.RequestUri!.AbsolutePath;
+        var json = path.EndsWith("/playlists") ? """[{"name":null,"track_ids":null,"visibility":null},null,{"name":"Da","track_ids":["t1",null]}]"""
+            : path.EndsWith("/episodes") ? """{"episodes":[{"id":1,"title":null},null]}"""
+            : path.EndsWith("/shows") ? """[{"id":1,"name":null,"author":null,"episode_count":2},null]"""
+            : """{"track_ids":null}""";
+        return Task.FromResult(new HttpResponseMessage { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") });
+    }
 }
 
 // „Gemerkt“ auf dem Server, wahlweise ablehnend oder nicht erreichbar.

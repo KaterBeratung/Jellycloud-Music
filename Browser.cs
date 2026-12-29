@@ -589,10 +589,10 @@ public sealed partial class MainWindow
     }
     private static readonly BitmapImage?[] sleeves=new BitmapImage?[8];
     // Dieselbe Instanz je Motiv: Ein neues Bild wäre erst einen Augenblick lang leer.
-    private static BitmapImage Fallback(string id)
+    private static BitmapImage Fallback(string? id)
     {
         uint h=0;
-        foreach(var c in id)h=unchecked(h*31+c);
+        foreach(var c in id??"")h=unchecked(h*31+c);
         return sleeves[h%8]??=new BitmapImage(new Uri("ms-appx:///Assets/Sleeve"+(h%8)+".jpg"));
     }
     private void CoverShelf(Image image,Shelf s)
