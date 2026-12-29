@@ -30,7 +30,7 @@ struct LoudnessEffect : implements<LoudnessEffect, IBasicAudioEffect, IMediaExte
     IPropertySet settings{ nullptr };
     uint32_t rate = 48000, channels = 2;
     bool usable = true, started = false;
-    int32_t title = 0;
+    int32_t title = 0, announced = -1;
     float current = 1, target = 1, step = 0;
     uint32_t remaining = 0;
 
@@ -88,6 +88,12 @@ struct LoudnessEffect : implements<LoudnessEffect, IBasicAudioEffect, IMediaExte
                 remaining = 0;
                 started = true;
                 title = number;
+            }
+            // Nur auf Wunsch (Testversion): melden, dass für diesen Titel wirklich Ton verarbeitet wird.
+            if (announced != number && settings && settings.HasKey(L"report"))
+            {
+                announced = number;
+                settings.Insert(L"heard", box_value(number));
             }
             if (wanted != target)
             {

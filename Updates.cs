@@ -27,6 +27,9 @@ public sealed partial class MainWindow
     private async void InitUpdates()
     {
         var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "";
+#if TEST_BUILD
+        version += " · Testversion";
+#endif
         VersionItem.Text = WelcomeVersion.Text = SettingsVersion.Text = "Version " + version;
         try { updates = new UpdateManager(UpdateSource()); }
         catch { return; }

@@ -167,7 +167,12 @@ public static class Device
         return text[..(char.IsHighSurrogate(text[NameLimit - 1]) ? NameLimit - 1 : NameLimit)].TrimEnd();
     }
 
-    public static string DefaultName(string machine) => CleanName("Windows · " + machine);
+#if TEST_BUILD
+    private const string Mark = " (Test)";
+#else
+    private const string Mark = "";
+#endif
+    public static string DefaultName(string machine) => CleanName("Windows · " + machine + Mark);
 
     // Ohne die Zusätze, die nichts unterscheiden, wie in der iOS-App: „iPhone · Jellycloud“ heißt „iPhone“,
     // „Windows · KI-WIN“ heißt „KI-WIN“.

@@ -111,6 +111,30 @@ public sealed partial class MainWindow
             or InvalidDataException or ObjectDisposedException) { }
     }
 
+#if TEST_BUILD
+    // Nur Testversion: oben anzeigen, was die Angleichung gerade tut, damit man beim Anhören Bescheid weiß.
+    private void InitTestBuild()
+    {
+        // Der Effekt meldet dann unter „heard“, für welchen Titel er wirklich Ton verarbeitet.
+        levels["report"] = true;
+        AppWindow.Title = "Jellycloud Music · Testversion";
+        var probe = new Microsoft.UI.Xaml.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        probe.Tick += (_, _) => BrandText.Text = "Jellycloud Music · Test · " + LevelState();
+        probe.Start();
+    }
+
+    private string LevelState()
+    {
+        if (!settings.NormalizeVolume) return "Angleichen aus";
+        if (queue.Current is not { } track || media == null) return "Angleichen an";
+        var gain = levels.TryGetValue("gain", out var value) ? (double)value : 0;
+        var source = track.Id == "radio:live" || track.Podcast != null || ClipFor(track) != null ? "bleibt unverändert"
+            : Measurable(track) && Loudnesses.Tracks.ContainsKey(track.Id) ? "gemessen" : "nicht gemessen";
+        var running = levels.TryGetValue("heard", out var heard) && levels.TryGetValue("title", out var title) && (int)heard == (int)title;
+        return $"{gain:+0.0;-0.0;0.0} dB · {source} · Effekt {(running ? "läuft" : "läuft nicht")}";
+    }
+#endif
+
     private async Task AskForScan(Downtify api)
     {
         if (!settings.NormalizeVolume || !api.Admin || !LoudnessBook.Due(settings.LoudnessAsked, DateTime.UtcNow)) return;

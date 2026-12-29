@@ -20,6 +20,8 @@
     <!-- Eigener Einstieg in Program.cs, damit Velopack vor WinUI laufen kann. -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <DefineConstants Condition="'$(UpdateTest)' == 'true'">$(DefineConstants);UPDATE_TEST</DefineConstants>
+    <!-- Testversion zum Weitergeben: eigener Datenordner, eigener Gerätename. -->
+    <DefineConstants Condition="'$(TestBuild)' == 'true'">$(DefineConstants);TEST_BUILD</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />

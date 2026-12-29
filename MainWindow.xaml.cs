@@ -56,6 +56,9 @@ public sealed partial class MainWindow : Window
         try { remembered = SessionStore.Read(); }
         catch { Message(LoginError, "Die gespeicherte Anmeldung konnte nicht gelesen werden."); }
         InitCache();
+#if TEST_BUILD
+        InitTestBuild();
+#endif
         // Schon vor dem ersten Bild entscheiden, damit weder Formular noch Wartebildschirm aufblitzen.
         if (remembered != null)
         {

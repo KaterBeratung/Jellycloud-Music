@@ -9,10 +9,18 @@ public sealed class Offline
 {
     private readonly string folder;
     private static string Key(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    // Der Ordner der App unter LOCALAPPDATA. Eine Testversion hat ihren eigenen und lässt die installierte App in Ruhe.
+    internal const string AppFolder =
+#if TEST_BUILD
+        "JellycloudMusic-Test";
+#else
+        "JellycloudMusic";
+#endif
+
     public Offline(Session session, string? root = null)
     {
         folder = Path.Combine(root ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "JellycloudMusic","Offline",Key(session.ServerId+"\n"+session.User));
+            AppFolder,"Offline",Key(session.ServerId+"\n"+session.User));
     }
     private string Prefix(string id) => Path.Combine(folder,Key(id));
     internal static string Ext(Track t) => t.Format switch

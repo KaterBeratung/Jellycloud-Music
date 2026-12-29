@@ -10,7 +10,7 @@ internal static class SessionStore
 #if DEBUG
         Environment.GetEnvironmentVariable("JELLYCLOUD_DATA") is { Length: > 0 } test ? test :
 #endif
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JellycloudMusic");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Offline.AppFolder);
     private static readonly string FileName = Path.Combine(Folder, "session.dat");
 
     public static Session? Read()
