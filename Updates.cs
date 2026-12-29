@@ -111,6 +111,8 @@ public sealed partial class MainWindow
             UpdateLabel.Text = "Installiert …";
             // Velopack wartet, bis die App beendet ist, tauscht die Dateien und startet neu.
             updates.WaitExitThenApplyUpdates(update.TargetFullRelease);
+            // Ein Neustart für ein Update ist kein Absturz, auch wenn die App gerade erst offen war.
+            Program.Guard.Stable();
             Close();
         }
         catch (OperationCanceledException) { }

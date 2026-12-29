@@ -1,5 +1,10 @@
-Playlists von Spotify und YouTube Music, und eigene Listen zum Merken.
+Behebt einen Absturz beim Start.
 
-- Neu in „Entdecken“: die Reihen „Von Spotify“ und „Von YouTube Music“. Passende Listen findet auch die Suche
-- Neu: „Merken“ bei Playlists und Alben von Spotify, YouTube Music und Deezer. Sie stehen dann unter „Gemerkt“ ganz oben in „Entdecken“ und in der Suche
-- Gemerktes liegt in deinem Konto auf dem Server. Nimmt er es nicht an, etwa bei Anmeldung mit Kopplungscode, bleibt es auf diesem PC
+**Schließt sich deine App gleich nach dem Start wieder?** Dann kann sie sich nicht selbst aktualisieren. Lade unten `Jellycloud-Music-Setup.exe` herunter und führe sie aus. Anmeldung, Einstellungen und Offline-Titel bleiben erhalten. Meldet Windows SmartScreen eine unbekannte App: „Weitere Informationen“, dann „Trotzdem ausführen“.
+
+- Behoben: Die App stürzte auf manchen PCs ab, während sie beim Start die gemerkte Mediathek zurückholte
+- Behoben: weitere Abstürze durch Podcasts ohne Namen, beschädigte Cover und fehlerhafte Angaben vom Server
+- Sicherheitsnetz: Ist ein Start abgestürzt, legt die App den gemerkten Stand beiseite, ohne ihn zu löschen. Bei eingeschalteter Update-Suche fragt sie schon vor dem Öffnen nach einer neuen Version
+- Neu: `protokoll.log` im Datenordner hält fest, wie weit ein Start kam. Die Datei bleibt auf deinem PC
+- „Entdecken“ ist neu geordnet: Die Listen stehen unter „Top-Listen“, „Hits“ und „Nach Genre“ und haben neue Cover. „Passende Playlists“ entfällt
+- Herausgeber der App ist jetzt „Jellycloud“

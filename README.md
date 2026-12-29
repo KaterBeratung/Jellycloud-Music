@@ -9,7 +9,7 @@ Nativer Musikplayer für Windows mit C#, WinUI 3, .NET 10 und Windows MediaPlaye
 
 Die Installation gilt für den aktuellen Benutzer und braucht keine Administratorrechte. Deinstalliert wird über die Windows-Einstellungen unter „Installierte Apps“. Anmeldung und Offline-Musik bleiben dabei unter `%LOCALAPPDATA%\JellycloudMusic` liegen. Das Programm ist für x64 gebaut und bringt .NET sowie das Windows App SDK mit.
 
-Schließt sich die App von selbst, steht in `%LOCALAPPDATA%\JellycloudMusic\protokoll.log`, wie weit der Start kam und mit welchem Fehler er endete. Die Datei bleibt auf dem PC; Serveradresse, Konto und Schlüssel werden darin ersetzt.
+Schließt sich die App von selbst, steht in `%LOCALAPPDATA%\JellycloudMusic\protokoll.log`, wie weit der Start kam und mit welchem Fehler er endete. Die Datei bleibt auf dem PC; Serveradresse, Konto und Schlüssel werden darin ersetzt. Nach einem abgestürzten Start legt die App den gemerkten Stand der Mediathek in den Unterordner `beiseite` und holt ihn neu vom Server; ist die automatische Update-Suche an, fragt die installierte App außerdem schon vor dem Öffnen nach einer neuen Version. Kommt sie gar nicht so weit, hilft die aktuelle `Jellycloud-Music-Setup.exe`: über die vorhandene Installation ausführen, Anmeldung und Einstellungen bleiben.
 
 ## Updates
 

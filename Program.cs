@@ -49,6 +49,8 @@ public static class Program
             if (MessageBox(IntPtr.Zero, $"Jellycloud Music ist beim letzten Start abgestürzt. Es gibt Version {found.TargetFullRelease.Version}.\n\n" +
                 "Jetzt aktualisieren? Das Laden kann eine Minute dauern, danach startet die App von selbst.", "Jellycloud Music", YesNo | Question) != Yes) return;
             updates.DownloadUpdatesAsync(found).GetAwaiter().GetResult();
+            // Die neue Version fängt ohne die Marke an, sonst hielte sie diesen Start für einen weiteren Absturz.
+            Guard.Stable();
             updates.ApplyUpdatesAndRestart(found.TargetFullRelease);
         }
         catch (Exception ex) { CrashLog.Error("Update nach Absturz", ex); }
