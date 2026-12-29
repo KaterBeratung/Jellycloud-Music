@@ -91,8 +91,14 @@ public sealed class Settings
             if (known != null && OnDisk(file) is { } disk)
             {
                 foreach (var (name, value) in mine)
-                    if (!disk.ContainsKey(name) || !JsonNode.DeepEquals(value, known[name])) disk[name] = value?.DeepClone();
+                    if (!disk.ContainsKey(name) || !JsonNode.DeepEquals(value, known[name])) disk[name] = Merge(name, known[name], value, disk[name]);
                 result = disk;
+                // Genres aus einem anderen Fenster gleich übernehmen, damit sie auch hier zu sehen sind.
+                if (disk[nameof(Genres)] is JsonArray all)
+                {
+                    Genres = Names(all).ToList();
+                    mine[nameof(Genres)] = all.DeepClone();
+                }
             }
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             SealedFile.Write(file, JsonSerializer.SerializeToUtf8Bytes(result));
@@ -100,6 +106,32 @@ public sealed class Settings
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    // In diese Sammlungen trägt jedes Fenster Einzelnes ein. Nur das selbst Hinzugefügte, Geänderte und Entfernte
+    // geht in die Datei, sonst geht verloren, was ein anderes Fenster inzwischen eingetragen hat.
+    private static JsonNode? Merge(string name, JsonNode? before, JsonNode? mine, JsonNode? disk)
+    {
+        if (name == nameof(Genres) && before is JsonArray old && mine is JsonArray now && disk is JsonArray there)
+        {
+            var same = StringComparer.OrdinalIgnoreCase;
+            var names = Names(there).Except(Names(old).Except(Names(now), same), same).Union(Names(now).Except(Names(old), same), same);
+            return new JsonArray(names.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray());
+        }
+        if (name is nameof(Sorting) or nameof(LyricOffsets) && before is JsonObject was && mine is JsonObject entries && disk is JsonObject stored)
+        {
+            var merged = (JsonObject)stored.DeepClone();
+            foreach (var (key, _) in was) if (!entries.ContainsKey(key)) merged.Remove(key);
+            foreach (var (key, value) in entries) if (!JsonNode.DeepEquals(value, was[key])) merged[key] = value?.DeepClone();
+            return merged;
+        }
+        return mine?.DeepClone();
+    }
+
+    private static IEnumerable<string> Names(JsonArray list)
+    {
+        foreach (var node in list)
+            if (node is JsonValue value && value.TryGetValue(out string? name) && !string.IsNullOrWhiteSpace(name)) yield return name;
     }
 
     private JsonObject Values() => (JsonObject)JsonSerializer.SerializeToNode(this)!;

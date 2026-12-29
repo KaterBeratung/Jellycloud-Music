@@ -1045,6 +1045,19 @@ Check(blend.Length == 50 && blend.Select(Mixes.Key).Distinct().Count() == 50 && 
 var genreFile = Path.Combine(AppContext.BaseDirectory, "genres.json");
 new Settings { Genres = ["Hardstyle"] }.Save(genreFile);
 Check(Settings.Load(genreFile).Genres is ["Hardstyle"], "Eigene Genres bleiben gespeichert");
+// Zwei Fenster mit demselben Ausgangsstand: Jedes trägt nur seine eigene Änderung ein.
+var windowA = Settings.Load(genreFile); var windowB = Settings.Load(genreFile);
+windowA.Genres.Add("Trap"); windowA.LyricOffsets["a"] = 1; windowA.Sorting["Tracks"] = new(SortKey.Album, true);
+windowB.Genres.Add("Jazz"); windowB.LyricOffsets["b"] = 2; windowB.Sorting["Albums"] = new(SortKey.Title);
+Check(windowA.Save(genreFile) && windowB.Save(genreFile) && Settings.Load(genreFile) is { Genres: ["Hardstyle", "Trap", "Jazz"] } both
+    && both.LyricOffsets.Count == 2 && both.Sorting.Count == 2, "Zweites Fenster überschreibt Genres, Liedtext und Sortierung des ersten nicht");
+Check(windowB.Genres is ["Hardstyle", "Trap", "Jazz"], "Danach kennt das Fenster auch die Genres des anderen");
+windowA.Genres.Remove("Hardstyle"); windowA.LyricOffsets.Remove("a");
+windowB.Genres.Add("Punk"); windowB.LyricOffsets["b"] = 3;
+Check(windowA.Save(genreFile) && windowB.Save(genreFile) && Settings.Load(genreFile) is { Genres: ["Trap", "Jazz", "Punk"] } after
+    && after.LyricOffsets.Count == 1 && after.LyricOffsets["b"] == 3, "Entferntes holt ein anderes Fenster nicht zurück");
+windowB.Genres.RemoveAll(g => g == "Trap");
+Check(windowB.Save(genreFile) && windowA.Save(genreFile) && Settings.Load(genreFile).Genres is ["Jazz", "Punk"], "Entfernen im zweiten Fenster bleibt auch");
 File.Delete(genreFile);
 
 // Selbst gezeichnete Cover für Top 100 und Genre-Mixe, Zuordnung wie in der Apple-App.
