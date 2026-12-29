@@ -328,6 +328,7 @@ public sealed partial class MainWindow : Window
             candidate = new Downtify(Address.Text) { DeviceName = MyDeviceName };
             var session = await candidate.ConnectAsync(User.Text.Trim(), Password.Password,
                 pairing ? Code.Text.Trim() : null, saved, connecting.Token);
+            CrashLog.Hide(session.Address, session.User);
             Password.Password = Code.Text = "";
             var tracks = await candidate.LibraryAsync(false, connecting.Token);
             connecting.Token.ThrowIfCancellationRequested();

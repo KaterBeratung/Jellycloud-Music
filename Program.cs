@@ -41,6 +41,8 @@ public static class Program
             }
         }, null);
 
+        public override void Send(SendOrPostCallback callback, object? state) => inner.Send(callback, state);
+
         public override SynchronizationContext CreateCopy() => this;
     }
 
