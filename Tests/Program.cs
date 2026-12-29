@@ -1345,18 +1345,20 @@ finally { if (Directory.Exists(cacheRoot)) Directory.Delete(cacheRoot, true); }
             "https://soundcloud.com/a/sets/b", "https://music.youtube.com/watch?v=abc", "https://example.com/open.spotify.com/playlist/1",
             "https://open.spotify.com.example.com/playlist/1", "https://music.youtube.com/playlist?list=a%2Fb", "ftp://open.spotify.com/playlist/1", "Spotify" }
         .All(link => OnlineLinks.Normalize(link) == null), "Alles andere lässt sich nicht merken");
-    var picked = OnlineLinks.FromSpotify.Concat(OnlineLinks.FromYouTube).ToArray();
-    Check(OnlineLinks.FromSpotify.Length == 10 && OnlineLinks.FromYouTube.Length == 5 && picked.Select(l => l.Url).Distinct().Count() == 15
-        && picked.All(l => OnlineLinks.Normalize(l.Url) == l.Url) && OnlineLinks.FromSpotify.All(l => l.Service == "Spotify")
-        && OnlineLinks.FromYouTube.All(l => l.Service == "YouTube Music") && OnlineLinks.Service("https://www.deezer.com/playlist/1") == "Deezer",
-        "Feste Auswahl: zehn von Spotify, fünf von YouTube Music");
-    Check(picked.All(l => MixCovers.Picked(l.Genre, l.Label) is { Tagline: false, Chart: false, Motif: not MixMotif.Bars } style && style.Label == l.Label
-        && style.Motif == MixCovers.Genre(l.Genre).Motif && style.Top == MixCovers.Genre(l.Genre).Top) && MixCovers.Genre("Pop").Tagline,
-        "Ihre Cover: Farben und Muster des Genres, ohne „MIX“");
-    string[] Hits(string query) => picked.Where(l => OnlineLinks.Matches(query, l.Name, l.Label, l.Service)).Select(l => l.Name).ToArray();
-    Check(Hits("today's TOP").SequenceEqual(["Today’s Top Hits"]) && Hits("rock youtube music").SequenceEqual(["Classic Rock’s Greatest Hits"])
-        && Hits("2000er").SequenceEqual(["All Out 2000s"]) && Hits("spotify").Length == 10 && Hits("rock deezer").Length == 0 && Hits("  ").Length == 15,
-        "Suche: jedes Wort in Name, Zeile oder Dienst");
+    var picked = OnlineLinks.AllPicked.ToArray();
+    Check(OnlineLinks.Rows.Select(r => $"{r.Title}:{r.Lists.Length}").SequenceEqual(["Top-Listen:4", "Hits:4", "Nach Genre:7"])
+        && picked.Select(l => l.Url).Distinct().Count() == 15 && picked.All(l => OnlineLinks.Normalize(l.Url) == l.Url)
+        && picked.Count(l => l.Service == "Spotify") == 10 && picked.Count(l => l.Service == "YouTube Music") == 5
+        && OnlineLinks.Service("https://www.deezer.com/playlist/1") == "Deezer", "Feste Auswahl: drei Reihen mit 15 Listen");
+    Check(OnlineLinks.Rows[0].Lists.Select(l => (l.Number, l.Symbol)).SequenceEqual(
+            [(50, PickedSymbol.None), (100, PickedSymbol.None), (50, PickedSymbol.None), (100, PickedSymbol.None)])
+        && picked.Skip(4).All(l => l.Number == 0 && l.Symbol != PickedSymbol.None) && picked.Skip(4).Select(l => l.Symbol).Distinct().Count() == 11
+        && picked.All(l => l.Headline.Split('\n').Length <= 2), "Ihre Cover: Zahl oder eigenes Zeichen, höchstens zwei Zeilen");
+    string[] Hits(string query) => picked.Where(l => OnlineLinks.Matches(query, l.Name, l.Headline.Replace('\n', ' '), l.Service)).Select(l => l.Name).ToArray();
+    Check(Hits("today's TOP").SequenceEqual(["Today’s Top Hits"]) && Hits("rock youtube music").SequenceEqual(["Classic Rock Hits"])
+        && Hits("2000er").SequenceEqual(["All Out 2000s"]) && Hits("deutschland top").SequenceEqual(["Top 50 Deutschland", "Top 100 Deutschland"])
+        && Hits("spotify").Length == 10 && Hits("rock deezer").Length == 0 && Hits("  ").Length == 15,
+        "Suche: jedes Wort in Name, Überschrift oder Dienst");
 
     var server = new SavedServer();
     using var links = new Downtify(host, server);

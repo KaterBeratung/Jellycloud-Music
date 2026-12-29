@@ -225,6 +225,9 @@ public sealed partial class MainWindow
         var savedTask = RefreshSaved(kit.Ct);
         var chartTask = Optional(kit.Api.Get("api/discover/chart?limit=30", kit.Ct), kit.Ct);
         var peopleTask = profile.Length > 0 ? Optional(kit.Api.Post("api/discover", new { library = profile }, kit.Ct), kit.Ct) : null;
+        var records = albums.Take(60).Select(a => new { artist = a.Subtitle, title = a.Name }).ToArray();
+        var moreTask = profile.Length > 0 ? Optional(kit.Api.Post("api/discover/collections/deezer",
+            new Dictionary<string, object> { ["library"] = profile, ["albums"] = records, ["playlist_ids"] = Array.Empty<string>(), ["playlist_names"] = Array.Empty<string>() }, kit.Ct), kit.Ct) : null;
         await savedTask;
         kit.Add(Live(part => SavedRail(part, "")));
         var chart = await chartTask;
@@ -237,23 +240,22 @@ public sealed partial class MainWindow
             OnlineSongs(kit, tracks.Take(8).ToArray(), "Charts", () => Open(DiscoverView()), numbered: true, ahead: 1);
         }
         else kit.Note("Die Charts sind gerade nicht erreichbar. Der Server braucht dafür Internet.", true);
-        kit.Rail("Von Spotify", OnlineLinks.FromSpotify.Select(PickedTile));
-        kit.Rail("Von YouTube Music", OnlineLinks.FromYouTube.Select(PickedTile));
+        // Die „Für dich“-Reihen brauchen am längsten: Ihr Platz steht schon, alles darunter wartet nicht auf sie.
+        var own = new StackPanel { Spacing = 14, Visibility = Visibility.Collapsed };
+        kit.Add(own);
+        foreach (var row in OnlineLinks.Rows) kit.Rail(row.Title, row.Lists.Select(PickedTile));
+        kit.Rail("Beliebte Playlists", chart.Items("playlists").Select(PlaylistTile));
         kit.Rail("Beliebte Alben", chart.Items("albums").Select(AlbumTile));
         kit.Rail("Beliebte Künstler", chart.Items("artists").Select(ArtistTile));
-        kit.Rail("Beliebte Playlists", chart.Items("playlists").Select(PlaylistTile));
-        if (peopleTask != null)
-        {
-            var people = await peopleTask;
-            kit.Rail("Für dich: Künstler", people.Items("artists").Select(ArtistTile));
-        }
-        if (profile.Length == 0) return;
-        var records = albums.Take(60).Select(a => new { artist = a.Subtitle, title = a.Name }).ToArray();
-        var more = await Optional(kit.Api.Post("api/discover/collections/deezer",
-            new Dictionary<string, object> { ["library"] = profile, ["albums"] = records, ["playlist_ids"] = Array.Empty<string>(), ["playlist_names"] = Array.Empty<string>() }, kit.Ct), kit.Ct);
-        kit.Rail("Für dich: Ähnliche Alben", more.Items("albums").Select(AlbumTile));
-        kit.Rail("Mehr von deinen Künstlern", more.Items("more_albums").Select(AlbumTile));
-        kit.Rail("Passende Playlists", more.Items("playlists").Select(PlaylistTile));
+        if (peopleTask == null || moreTask == null) return;
+        var forYou = new PageKit(this, own, kit.Api, kit.Ct);
+        var people = await peopleTask;
+        forYou.Rail("Für dich: Künstler", people.Items("artists").Select(ArtistTile));
+        own.Visibility = V(own.Children.Count > 0);
+        var more = await moreTask;
+        forYou.Rail("Für dich: Ähnliche Alben", more.Items("albums").Select(AlbumTile));
+        forYou.Rail("Mehr von deinen Künstlern", more.Items("more_albums").Select(AlbumTile));
+        own.Visibility = V(own.Children.Count > 0);
     });
 
     // Fehlt ein Teil, bleibt der Rest der Seite trotzdem stehen.

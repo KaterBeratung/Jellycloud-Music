@@ -54,7 +54,8 @@ public sealed partial class MainWindow
         label.MaxWidth = 1680;
         label.TextTrimming = TextTrimming.CharacterEllipsis;
         words.Children.Add(new Viewbox { Child = label, StretchDirection = StretchDirection.DownOnly, MaxWidth = 840, HorizontalAlignment = HorizontalAlignment.Left });
-        if (!style.Chart && style.Tagline)
+        // Unter dem Namen eines Genre-Mixes steht „MIX“.
+        if (!style.Chart)
         {
             var mix = MixWord("MIX", 90, FontWeights.Bold);
             mix.CharacterSpacing = 222;

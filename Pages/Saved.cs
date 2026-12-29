@@ -78,7 +78,7 @@ public sealed partial class MainWindow
 
     private Tile PickedTile(PickedList list) => new(list.Name, list.Service, null,
         () => { Open(LinkView(list.Url)); return Task.CompletedTask; }, () => PlayLink(list.Url, list.Name),
-        Drawn: MixCovers.Picked(list.Genre, list.Label),
+        Drawn: list,
         Context:
         [
             ("Abspielen", "\uE768", () => PlayLink(list.Url, list.Name)),
@@ -122,8 +122,8 @@ public sealed partial class MainWindow
     });
 
     // Treffer der festen Auswahl; schon Gemerktes steht bereits oben.
-    private PickedList[] PickedFor(string query) => OnlineLinks.FromSpotify.Concat(OnlineLinks.FromYouTube)
-        .Where(l => OnlineLinks.Matches(query, l.Name, l.Label, l.Service) && Bookmarks?.Has(l.Url) != true).ToArray();
+    private PickedList[] PickedFor(string query) => OnlineLinks.AllPicked
+        .Where(l => OnlineLinks.Matches(query, l.Name, l.Headline.Replace('\n', ' '), l.Service) && Bookmarks?.Has(l.Url) != true).ToArray();
 
     // „Merken“ und „Gemerkt“ im Kopf einer Playlist oder eines Albums.
     private Button SaveButton(PageKit kit, SavedLink link)

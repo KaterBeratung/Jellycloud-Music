@@ -7,43 +7,59 @@ namespace JellycloudMusic.Core;
 // Eine Playlist oder ein Album bei einem Anbieter, mit „Merken“ aufgehoben.
 public sealed record SavedLink(string Url, string Name, string Cover);
 
-// Eine Liste der festen Auswahl. Label und Genre bestimmen das selbst gezeichnete Cover.
-public sealed record PickedList(string Name, string Label, string Genre, string Url)
+// Die Zeichen auf den Covern der festen Auswahl; None, wo stattdessen eine Zahl steht.
+public enum PickedSymbol { None, Star, Flame, Sparkle, Disc, Microphone, Waveform, Crown, Headphones, Speaker, Guitar, Bolt }
+
+// Eine Liste der festen Auswahl. Überschrift (mit ihrem Umbruch), Zahl oder Zeichen und zwei Farben (0xRRGGBB)
+// bestimmen das selbst gezeichnete Cover.
+public sealed record PickedList(string Name, string Headline, int Number, PickedSymbol Symbol, int From, int To, string Url)
 {
     public string Service => OnlineLinks.Service(Url);
 }
 
+// Eine Reihe der festen Auswahl in „Entdecken“.
+public sealed record PickedRow(string Title, PickedList[] Lists);
+
 // Adressen von Playlists und Alben bei Spotify, YouTube Music und Deezer.
 public static partial class OnlineLinks
 {
-    private static PickedList Spotify(string name, string label, string genre, string id) =>
-        new(name, label, genre, "https://open.spotify.com/playlist/" + id);
-    private static PickedList YouTube(string name, string label, string genre, string id) =>
-        new(name, label, genre, "https://music.youtube.com/playlist?list=" + id);
+    private const string SpotifyList = "https://open.spotify.com/playlist/", YouTubeList = "https://music.youtube.com/playlist?list=";
+
+    private static PickedList Chart(string name, string headline, int number, int from, int to, string url) =>
+        new(name, headline, number, PickedSymbol.None, from, to, url);
+    private static PickedList Pick(string name, string headline, PickedSymbol symbol, int from, int to, string url) =>
+        new(name, headline, 0, symbol, from, to, url);
 
     // Feste Auswahl, dieselbe wie auf dem iPhone. Titel holt erst das Öffnen, wie bei einem eingefügten Link.
-    public static readonly PickedList[] FromSpotify =
+    public static readonly PickedRow[] Rows =
     [
-        Spotify("Today’s Top Hits", "Top Hits", "pop", "37i9dQZF1DXcBWIGoYBM5M"),
-        Spotify("Hot Hits Deutschland", "Hot Hits", "edm", "37i9dQZF1DX4jP4eebSWR9"),
-        Spotify("Deutschrap Brandneu", "Brandneu", "deutschrap", "37i9dQZF1DWSTqUqJcxFk6"),
-        Spotify("Top 50 Deutschland", "Top 50 DE", "drumandbass", "37i9dQZEVXbJiZcmkrIHGU"),
-        Spotify("Top 50 Global", "Top 50", "trance", "37i9dQZEVXbMDoHDwVN2tF"),
-        Spotify("RapCaviar", "RapCaviar", "hiphop", "37i9dQZF1DX0XUsuxWHRQd"),
-        Spotify("mint", "mint", "house", "37i9dQZF1DX4dyzvuaRJ0n"),
-        Spotify("Techno Bunker", "Techno", "techno", "37i9dQZF1DX6J5NfMJS675"),
-        Spotify("Rock Classics", "Rock", "rock", "37i9dQZF1DWXRqgorJj26U"),
-        Spotify("All Out 2000s", "2000er", "soul", "37i9dQZF1DX4o1oenSJRJd")
+        new("Top-Listen",
+        [
+            Chart("Top 50 Deutschland", "Top\nDeutschland", 50, 0xE8364F, 0x5A0C2E, SpotifyList + "37i9dQZEVXbJiZcmkrIHGU"),
+            Chart("Top 100 Deutschland", "Top\nDeutschland", 100, 0xF0642F, 0x6B1020, YouTubeList + "PL4fGSI1pDJn6KpOXlp0MH8qA9tngXaUJ-"),
+            Chart("Top 50 Global", "Top\nGlobal", 50, 0x2F8CF0, 0x0B1F5C, SpotifyList + "37i9dQZEVXbMDoHDwVN2tF"),
+            Chart("Top 100 Global", "Top\nGlobal", 100, 0x17A7B8, 0x0A2754, YouTubeList + "PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i")
+        ]),
+        new("Hits",
+        [
+            Pick("Today’s Top Hits", "Today’s\nTop Hits", PickedSymbol.Star, 0xFF5E7E, 0x8E1D9B, SpotifyList + "37i9dQZF1DXcBWIGoYBM5M"),
+            Pick("Hot Hits Deutschland", "Hot Hits", PickedSymbol.Flame, 0xFFA21F, 0xC9184A, SpotifyList + "37i9dQZF1DX4jP4eebSWR9"),
+            Pick("Pop Hits", "Pop Hits", PickedSymbol.Sparkle, 0xF76BC9, 0x4B3BD6, YouTubeList + "RDCLAK5uy_lvsJjhLzHoBcMJgsjxa-_5_uBys41yJ74"),
+            Pick("All Out 2000s", "All Out\n2000er", PickedSymbol.Disc, 0x21C7C0, 0x3E2A8F, SpotifyList + "37i9dQZF1DX4o1oenSJRJd")
+        ]),
+        new("Nach Genre",
+        [
+            Pick("Deutschrap Brandneu", "Deutschrap\nBrandneu", PickedSymbol.Microphone, 0x5B5F6B, 0x131316, SpotifyList + "37i9dQZF1DWSTqUqJcxFk6"),
+            Pick("German Rap Hits", "German\nRap", PickedSymbol.Waveform, 0xB3242B, 0x1C0608, YouTubeList + "RDCLAK5uy_mY2Ebg_d4FadZ_0YNGiErI26K7Yy-fEcM"),
+            Pick("RapCaviar", "Rap\nCaviar", PickedSymbol.Crown, 0xC9971C, 0x2B1B04, SpotifyList + "37i9dQZF1DX0XUsuxWHRQd"),
+            Pick("mint", "mint", PickedSymbol.Headphones, 0x2FD3A0, 0x0B4A52, SpotifyList + "37i9dQZF1DX4dyzvuaRJ0n"),
+            Pick("Techno Bunker", "Techno\nBunker", PickedSymbol.Speaker, 0x1C6B78, 0x03090D, SpotifyList + "37i9dQZF1DX6J5NfMJS675"),
+            Pick("Rock Classics", "Rock\nClassics", PickedSymbol.Guitar, 0xD9531E, 0x35100A, SpotifyList + "37i9dQZF1DWXRqgorJj26U"),
+            Pick("Classic Rock Hits", "Classic\nRock", PickedSymbol.Bolt, 0x8A5A3B, 0x1F120B, YouTubeList + "RDCLAK5uy_nZiG9ehz_MQoWQxY5yElsLHCcG0tv9PRg")
+        ])
     ];
 
-    public static readonly PickedList[] FromYouTube =
-    [
-        YouTube("Top 100 Songs Germany", "Top 100 DE", "metal", "PL4fGSI1pDJn6KpOXlp0MH8qA9tngXaUJ-"),
-        YouTube("Top 100 Songs Global", "Top 100", "trance", "PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i"),
-        YouTube("German Rap Hits", "Deutschrap", "deutschrap", "RDCLAK5uy_mY2Ebg_d4FadZ_0YNGiErI26K7Yy-fEcM"),
-        YouTube("Pop Hits", "Pop Hits", "pop", "RDCLAK5uy_lvsJjhLzHoBcMJgsjxa-_5_uBys41yJ74"),
-        YouTube("Classic Rock’s Greatest Hits", "Classic Rock", "rock", "RDCLAK5uy_nZiG9ehz_MQoWQxY5yElsLHCcG0tv9PRg")
-    ];
+    public static IEnumerable<PickedList> AllPicked => Rows.SelectMany(r => r.Lists);
 
     // Eine Schreibweise je Liste, wie beim Server. null: Das lässt sich nicht merken.
     public static string? Normalize(string link)

@@ -1,15 +1,13 @@
-using System.Text.Json;
 using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace JellycloudMusic;
 
-// Startseite: Mixe mit Titeln, die zu den eigenen Playlists passen, und passende Playlists aus dem Netz.
+// Startseite: Mixe mit Titeln, die zu den eigenen Playlists passen.
 public sealed partial class MainWindow
 {
     private readonly Dictionary<string, CatalogEntry[]> mixRows = new();
-    private (string Key, Task<JsonElement> Request)? fitting;
 
     private void AddHomeSuggestions()
     {
@@ -20,13 +18,10 @@ public sealed partial class MainWindow
         if (favorites.Length >= 3) sources.Add((Name: "Favoriten", Tracks: favorites));
         if (sources.Count == 0) return;
 
-        var host = new StackPanel { Spacing = 26 };
-        Shelves.Children.Add(host);
         var mixes = new StackPanel { Spacing = 10 };
         mixes.Children.Add(SectionHeading("Mixe aus deinen Playlists"));
         new PageKit(this, mixes, api, lifetime.Token).Rail("", sources.Select(s => MixTile(s.Name, s.Tracks)));
-        host.Children.Add(mixes);
-        FillFittingPlaylists(host, api, sources.SelectMany(s => s.Tracks).DistinctBy(t => t.Id).ToArray());
+        Shelves.Children.Add(mixes);
     }
 
     // Die häufigsten Künstler einer Titelliste, die meistgenannten zuerst.
@@ -86,33 +81,4 @@ public sealed partial class MainWindow
             kit.Button("Als Playlist laden", () => Download(rows, title, playlist: title), Icons.ToServer));
         OnlineSongs(kit, rows, title, Again);
     });
-
-    // Öffentliche Playlists zu Künstlern, die denen aus den Playlists ähneln. Kommt nach, wenn der Server fertig ist.
-    private async void FillFittingPlaylists(StackPanel host, Downtify api, Track[] tracks)
-    {
-        try
-        {
-            var profile = TopArtists(tracks).Take(60)
-                .Select(g => new { name = g.Key, tracks = g.Count(), liked = g.Count(t => likes.Contains(t.Id)) }).ToArray();
-            if (profile.Length == 0) return;
-            var key = api.GetHashCode() + "|" + string.Join("|", profile.Select(p => p.name + p.tracks));
-            if (fitting?.Key != key)
-                fitting = (key, Optional(api.Post("api/discover/collections/deezer", new Dictionary<string, object>
-                {
-                    ["library"] = profile, ["albums"] = Array.Empty<object>(), ["playlist_ids"] = Array.Empty<string>(),
-                    ["playlist_names"] = playlists.Select(p => p.Title).ToArray()
-                }, lifetime.Token), lifetime.Token));
-            var data = await fitting.Value.Request;
-            if (api != server) return;
-            if (data.ValueKind == JsonValueKind.Undefined) { fitting = null; return; }
-            var tiles = data.Items("playlists").Select(PlaylistTile).ToArray();
-            if (tiles.Length == 0) return;
-            var section = new StackPanel { Spacing = 10 };
-            section.Children.Add(SectionHeading("Passende Playlists"));
-            new PageKit(this, section, api, lifetime.Token).Rail("", tiles);
-            host.Children.Add(section);
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) { fitting = null; HandleError(ex); }
-    }
 }

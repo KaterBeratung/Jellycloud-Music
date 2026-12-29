@@ -6,11 +6,7 @@ namespace JellycloudMusic.Core;
 public enum MixMotif { Bubbles, Records, Stripes, Tunnel, Spikes, Sunset, Bolt, Heart, Waves, Lasers, Breakbeat, Shards, Bars, Flag, Globe }
 
 // Aussehen eines selbst gezeichneten Covers: Verlauf von Top nach Bottom, Muster in der Farbe Ink, Farben als 0xRRGGBB.
-public sealed record MixStyle(string Label, bool Chart, int Top, int Bottom, int Ink, MixMotif Motif)
-{
-    // Unter dem Namen eines Genre-Mixes steht „MIX“.
-    public bool Tagline { get; init; } = true;
-}
+public sealed record MixStyle(string Label, bool Chart, int Top, int Bottom, int Ink, MixMotif Motif);
 
 // Cover für Top 100 und Genre-Mixe. Dieselbe Zuordnung wie in der Apple-App.
 public static partial class MixCovers
@@ -53,9 +49,6 @@ public static partial class MixCovers
         var pick = Others[key.EnumerateRunes().Sum(r => r.Value) % Others.Length];
         return new(name, false, pick.Top, pick.Bottom, 0xFFFFFF, MixMotif.Bars);
     }
-
-    // Liste der festen Auswahl: Farben und Muster des Genres, darauf groß nur die eigene Zeile.
-    public static MixStyle Picked(string genre, string label) => Genre(genre) with { Label = label, Tagline = false };
 
     // name ist „Top 100 Deutschland“ oder „Top 100 Global“.
     public static MixStyle Chart(string name)
