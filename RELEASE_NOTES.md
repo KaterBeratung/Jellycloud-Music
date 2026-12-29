@@ -1,6 +1,7 @@
-Die smarte Wiedergabe bringt mehr Neues.
+Gehörte Songs starten beim nächsten Mal sofort.
 
-- Vorschläge wiederholen möglichst nichts: Die App merkt sich die letzten 2000 gespielten und vorgeschlagenen Songs und nimmt zuerst, was noch nicht dran war
-- Bekannte Titel füllen nur auf, wenn es sonst nicht reicht, die am längsten nicht gehörten zuerst
-- Derselbe Song als Remaster oder mit „feat.“ zählt nur einmal
-- Diese Merkliste liegt nur auf deinem PC und wird beim Abmelden gelöscht
+- Neu: Zwischenspeicher. Was einmal ganz geladen war, kommt beim nächsten Mal direkt von deinem PC (Radio, Videos und Podcasts nicht)
+- Unter „Einstellungen“, „Zwischenspeicher“ legst du fest, wie viel Platz er belegen darf (voreingestellt 1 GB), leerst ihn oder schaltest ihn aus
+- Ist er voll, geht zuerst, was du am längsten nicht gehört hast. Beim Abmelden wird er gelöscht
+- „Beobachten“ nach Name: Gibt es mehrere gleichnamige Künstler oder ist der Name anders geschrieben, fragt die App jetzt, wen du meinst
+- Künstlerseite, Künstlerfoto und Künstler-Radio nehmen zuerst den Künstler, der genau so geschrieben ist
