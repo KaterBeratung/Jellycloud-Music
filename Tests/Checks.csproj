@@ -25,6 +25,7 @@
     <Compile Include="../Core/DiscordPresence.cs" />
     <Compile Include="../Core/DiscordCovers.cs" />
     <Compile Include="../Core/Mixes.cs" />
+    <Compile Include="../Core/TasteMixes.cs" />
     <Compile Include="../Core/Devices.cs" />
     <Compile Include="../Core/MixCovers.cs" />
     <Compile Include="../Core/Wishes.cs" />

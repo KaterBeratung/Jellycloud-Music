@@ -1,13 +1,49 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace JellycloudMusic.Core;
 
-// „Für dich gemixt“ und die Genre-Mixe. Alles sind Listen zum Anhören, von selbst wird nichts heruntergeladen.
+// „Für dich gemixt“, die Radios und die Genre-Mixe. Alles sind Listen zum Anhören, von selbst wird nichts heruntergeladen.
 
 // Ein Titel eines Mixes: entweder aus der Mediathek (Id) oder aus dem Netz (Zeile des Katalogs).
 public sealed record MixSong(string? Id = null, JsonElement? Row = null);
-public sealed record Mix(string Name, string[] Artists, MixSong[] Songs);
+public enum MixKind { Tape, Weekly, Radar, Top, Genre, SongRadio, ArtistRadio }
+
+// Name ist die Überschrift: „Dein Mixtape 2“, „Pop-Mix“, beim Radio der Titel oder Künstler.
+public sealed record Mix(string Name, string[] Artists, MixSong[] Songs)
+{
+    public MixKind Kind { get; init; }
+    // Nur gesetzt, wo der Name nicht eindeutig ist.
+    public string Key { get; init; } = "";
+    [JsonIgnore] public string Id => Key.Length > 0 ? Key : Name;
+    [JsonIgnore] public bool IsRadio => Kind is MixKind.SongRadio or MixKind.ArtistRadio;
+    [JsonIgnore] public string Rhythm => Kind is MixKind.Weekly or MixKind.Radar ? "Neu jeden Montag" : "Jeden Tag neu";
+
+    [JsonIgnore]
+    public string Subtitle
+    {
+        get
+        {
+            var names = string.Join(", ", Artists.Take(3));
+            return IsRadio && names.Length > 0 ? "Mit " + names + " und mehr" : names;
+        }
+    }
+
+    // Farbe des Balkens auf dem Cover, beim Radio die ganze Fläche, als 0xRRGGBB. Je Mix immer dieselbe.
+    [JsonIgnore]
+    public int Tint
+    {
+        get
+        {
+            int[] colors = IsRadio
+                ? [0xFFA07A, 0xAFB0FF, 0xF89BD3, 0x9BF0E1, 0xF9E27D, 0xC8F08F]
+                : [0x0FF5F5, 0xFF4632, 0xF59BD2, 0xFFD24C, 0xB49BFF, 0x7CF29C];
+            var number = int.TryParse(Id.Split('-', ' ')[^1], out var n) && n >= 0 ? n : Id.Sum(c => (int)c);
+            return colors[number % colors.Length];
+        }
+    }
+}
 public sealed record Heard(string Id, string Title, string Artist);
 
 // Was zuletzt gemischt wurde, für genau einen Server und ein Konto.
@@ -19,6 +55,11 @@ public sealed record MixBook(string ServerId, string User, bool LibraryOnly)
     public Mix? Weekly { get; init; }
     public string RadarWeek { get; init; } = "";
     public Mix? Radar { get; init; }
+    // Meistgehört, Genre-Mixe aus der eigenen Mediathek und Radios, je Tag neu.
+    public string ExtrasDay { get; init; } = "";
+    public Mix? Top { get; init; }
+    public Mix[] Genres { get; init; } = [];
+    public Mix[] Radios { get; init; } = [];
     // Die zuletzt gehörten Titel, damit sie auch nach einem Neustart zählen.
     public Heard[] Heard { get; init; } = [];
 }
@@ -26,9 +67,9 @@ public sealed record MixBook(string ServerId, string User, bool LibraryOnly)
 // Ein Künstler mit seinem Gewicht und den Titeln, die von ihm bekannt sind.
 public sealed record Favourite(string Name, double Weight, Track[] Tracks);
 
-public static class Mixes
+public static partial class Mixes
 {
-    public const string WeeklyName = "Mix der Woche", RadarName = "Release Radar";
+    public const string WeeklyName = "Mix der Woche", RadarName = "Release Radar", TopName = "Meistgehört";
 
     // Der erste Künstler eines Credits; Sammelangaben zählen nicht.
     public static string Lead(string credit)
@@ -159,7 +200,7 @@ public static class Mixes
     public static Mix? Weekly(Favourite[] artists, CatalogEntry[]?[] similar, Func<CatalogEntry, bool> owned)
     {
         var rows = Turns(similar.Select(found => (found ?? []).Where(r => r.Name.Length > 0 && !owned(r)).ToArray()), Key, 30, []);
-        return rows.Count < 10 ? null : new Mix(WeeklyName, Leads(rows), rows.Select(Fresh).ToArray());
+        return rows.Count < 10 ? null : new Mix(WeeklyName, Leads(rows), rows.Select(Fresh).ToArray()) { Kind = MixKind.Weekly };
     }
 
     private static string[] Leads(IEnumerable<CatalogEntry> rows) =>
@@ -196,7 +237,7 @@ public static class Mixes
     public static Mix? Radar(CatalogEntry[] releases, Func<CatalogEntry, bool> owned)
     {
         var rows = releases.Where(r => !owned(r)).DistinctBy(Key).Take(30).ToArray();
-        return rows.Length == 0 ? null : new Mix(RadarName, Leads(rows), rows.Select(Fresh).ToArray());
+        return rows.Length == 0 ? null : new Mix(RadarName, Leads(rows), rows.Select(Fresh).ToArray()) { Kind = MixKind.Radar };
     }
 
     // Für einen Genre-Mix: nur Playlists brauchbarer Länge, die von Deezer selbst zuerst.
@@ -228,14 +269,21 @@ public static class MixStore
         {
             if (!File.Exists(file)) return empty;
             var book = JsonSerializer.Deserialize<MixBook>(SealedFile.Read(file));
-            return book is { Tapes: not null, Heard: not null } && book.ServerId == serverId && book.User == user
-                && book.LibraryOnly == libraryOnly && book.Tapes.Append(book.Weekly).Append(book.Radar).All(Whole)
-                && book.Heard.All(h => h is { Id: not null, Title: not null, Artist: not null }) ? book : empty;
+            if (book is not { Tapes: not null, Genres: not null, Radios: not null, Heard: not null } || book.ServerId != serverId
+                || book.User != user || book.LibraryOnly != libraryOnly
+                || !book.Tapes.Concat(book.Genres).Concat(book.Radios).Append(book.Weekly).Append(book.Radar).Append(book.Top).All(Whole)
+                || !book.Heard.All(h => h is { Id: not null, Title: not null, Artist: not null })) return empty;
+            // Ältere Dateien nennen die Art noch nicht.
+            return book with
+            {
+                Weekly = book.Weekly is { } weekly ? weekly with { Kind = MixKind.Weekly } : null,
+                Radar = book.Radar is { } radar ? radar with { Kind = MixKind.Radar } : null
+            };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return empty; }
     }
 
-    private static bool Whole(Mix? mix) => mix == null || mix is { Name: not null, Artists: not null, Songs: not null }
+    private static bool Whole(Mix? mix) => mix == null || mix is { Name: not null, Artists: not null, Songs: not null, Key: not null }
         && mix.Songs.All(s => s is { Id: not null } or { Row.ValueKind: JsonValueKind.Object });
 
     public static void Save(string file, MixBook book)

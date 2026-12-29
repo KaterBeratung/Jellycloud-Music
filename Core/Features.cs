@@ -94,6 +94,15 @@ public sealed partial class Downtify
         Write("api/v1/playlists/tracks",new { name, add = new[] { id } },ct);
     public Task Remove(string name, string id, int occurrence, CancellationToken ct) =>
         Write("api/v1/playlists/tracks",new { name, removeEntries = new[] { new { trackId=id, occurrence } } },ct);
+    // Titel nimmt der Server nur in eine Playlist, die es gibt; den Namen darf er beim Anlegen anpassen.
+    // Gibt es den Namen schon, wird diese Liste ergänzt. Gibt den Namen zurück, unter dem die Titel liegen.
+    public async Task<string> SaveAsPlaylist(string name, string[] ids, IEnumerable<string> existing, CancellationToken ct)
+    {
+        if (existing.FirstOrDefault(n => n.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } same) name = same;
+        else if ((await Post("api/v1/playlists", new { name }, ct)).Str("name") is { Length: > 0 } made) name = made;
+        await Post("api/v1/playlists/tracks", new Dictionary<string, object> { ["name"] = name, ["add"] = ids }, ct);
+        return name;
+    }
     public async Task<string[]> Favorites(CancellationToken ct) =>
         (await Send<Likes>("api/v1/likes",ct)).TrackIds?.Where(id => id != null).ToArray() ?? [];
     public Task Like(string id, bool liked, CancellationToken ct) =>

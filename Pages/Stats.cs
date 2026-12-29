@@ -31,9 +31,11 @@ public sealed partial class MainWindow
             (downloads.Int("songs").ToString("N0"), "Neu geladen"), (JsonRead.Size(downloads.Num("bytes")), "Speicher"));
         Chart(kit, data.Items("series"), data.Str("unit"));
         Ranking(kit, "Meistgehörte Titel", listening.Items("top_tracks"), r => r.Str("title"), r => r.Str("artist"), PlayRanked(r => r.Str("title")));
+        SaveTopSongs(kit, listening.Items("top_tracks"), r => r.Str("title"));
         Ranking(kit, "Meistgehörte Künstler", listening.Items("top_artists"), r => r.Str("name"), _ => "", OpenRankedArtist);
+        SaveTopArtists(kit, listening.Items("top_artists"));
         Ranking(kit, "Meistgehörte Alben", listening.Items("top_albums"), r => r.Str("name"), r => r.Str("artist"), OpenRankedAlbum(r => r.Str("name")));
-        Ranking(kit, "Genres", listening.Items("genres"), r => r.Str("name"), _ => "");
+        GenreRanking(kit, "Genres", listening.Items("genres"));
         kit.Actions(kit.Button("Hörverlauf löschen", async () =>
         {
             if (!await ConfirmDelete("Hörverlauf löschen?", kit.Api.Admin
@@ -72,13 +74,44 @@ public sealed partial class MainWindow
     // Ein Klick auf den Eintrag spielt den Titel, sofern er noch in der Mediathek liegt.
     private Func<JsonElement, Func<Task>?> PlayRanked(Func<JsonElement, string> title) => row =>
     {
-        var wanted = title(row);
-        var artist = row.Str("artist");
-        var track = library.FirstOrDefault(t => t.Title.Equals(wanted, StringComparison.OrdinalIgnoreCase)
-            && (artist.Length == 0 || t.Artist.Contains(artist, StringComparison.OrdinalIgnoreCase) || artist.Contains(t.Artist, StringComparison.OrdinalIgnoreCase)));
-        if (track == null) return null;
+        if (RankedTrack(title(row), row.Str("artist")) is not { } track) return null;
         return () => { PlayNow(track); return Task.CompletedTask; };
     };
+
+    private Track? RankedTrack(string title, string artist) => library.FirstOrDefault(t => t.Title.Equals(title, StringComparison.OrdinalIgnoreCase)
+        && (artist.Length == 0 || t.Artist.Contains(artist, StringComparison.OrdinalIgnoreCase) || artist.Contains(t.Artist, StringComparison.OrdinalIgnoreCase)));
+
+    // Die Titel der Bestenliste als Playlist.
+    private void SaveTopSongs(PageKit kit, JsonElement[] rows, Func<JsonElement, string> title)
+    {
+        var tracks = rows.Take(10).Select(r => RankedTrack(title(r), r.Str("artist"))).OfType<Track>().ToArray();
+        if (CanSavePlaylist(tracks)) kit.Actions(kit.Button("Als Playlist speichern", () => SavePlaylist(Mixes.TopName, tracks), "\uE710"));
+    }
+
+    // Bis zu fünf Titel je Künstler der Top 10.
+    private void SaveTopArtists(PageKit kit, JsonElement[] rows)
+    {
+        var owned = rows.Take(10).Select(r => artists.FirstOrDefault(a => a.Name.Equals(r.Str("name"), StringComparison.OrdinalIgnoreCase))?.Tracks ?? []).ToArray();
+        if (CanSavePlaylist(owned.SelectMany(t => t)))
+            kit.Actions(kit.Button("Als Playlist speichern",
+                () => SavePlaylist("Top-Künstler", owned.SelectMany(t => t.OrderBy(_ => Random.Shared.Next()).Take(5)).ToArray()), "\uE710"));
+    }
+
+    // Ein Klick auf ein Genre macht daraus eine Playlist, nach Rückfrage.
+    private void GenreRanking(PageKit kit, string title, JsonElement[] rows)
+    {
+        bool Offered(JsonElement row) => CanSavePlaylist(Mixes.OfGenre(library, row.Str("name"), Random.Shared));
+        Ranking(kit, title, rows, r => r.Str("name"), _ => "", row =>
+        {
+            if (!Offered(row)) return null;
+            var genre = row.Str("name");
+            return async () =>
+            {
+                if (await Confirm("Playlist erstellen", "Playlist aus „" + genre + "“ erstellen?", "Erstellen"))
+                    await SavePlaylist(genre + "-Mix", Mixes.OfGenre(library, genre, Random.Shared));
+            };
+        }, row => Offered(row) ? new FontIcon { Glyph = "\uE710", FontSize = 16, Foreground = (Brush)Application.Current.Resources["Accent"] } : null);
+    }
 
     private Func<Task>? OpenRankedArtist(JsonElement row) => () => { ShowArtist(row.Str("name"), true); return Task.CompletedTask; };
 
@@ -86,7 +119,7 @@ public sealed partial class MainWindow
         () => { ShowAlbum(row.Str("artist"), name(row), true); return Task.CompletedTask; };
 
     private void Ranking(PageKit kit, string title, JsonElement[] rows, Func<JsonElement, string> name, Func<JsonElement, string> detail,
-        Func<JsonElement, Func<Task>?>? open = null)
+        Func<JsonElement, Func<Task>?>? open = null, Func<JsonElement, UIElement?>? mark = null)
     {
         if (rows.Length == 0) return;
         kit.Heading(title);
@@ -100,7 +133,7 @@ public sealed partial class MainWindow
             var count = plays == 1 ? "1 Wiedergabe" : plays + " Wiedergaben";
             var label = place++ + ".  " + name(row);
             if (text.Length > 0) kit.LinkedRow(card, label, Under(Names(text), count, library: true), null, open?.Invoke(row));
-            else kit.Row(card, label, count, null, open?.Invoke(row));
+            else kit.Row(card, label, count, null, open?.Invoke(row), mark?.Invoke(row));
             kit.Bar(card, plays / peak * 100);
         }
     }
@@ -125,8 +158,10 @@ public sealed partial class MainWindow
         if (first.ValueKind == JsonValueKind.Object) kit.Fact(card, "Erster Song", first.Str("title") + " – " + first.Str("artist"));
         kit.Fact(card, "Neue Künstler", data.Obj("new_artists").Int("count").ToString());
         Ranking(kit, "Deine Top-Künstler", data.Items("top_artists"), r => r.Str("name"), _ => "", OpenRankedArtist);
+        SaveTopArtists(kit, data.Items("top_artists"));
         Ranking(kit, "Deine Top-Songs", data.Items("top_songs"), r => r.Str("title", r.Str("name")), r => r.Str("artist"), PlayRanked(r => r.Str("title", r.Str("name"))));
+        SaveTopSongs(kit, data.Items("top_songs"), r => r.Str("title", r.Str("name")));
         Ranking(kit, "Deine Top-Alben", data.Items("top_albums"), r => r.Str("name", r.Str("album")), r => r.Str("artist"), OpenRankedAlbum(r => r.Str("name", r.Str("album"))));
-        Ranking(kit, "Deine Genres", data.Items("genres"), r => r.Str("name"), _ => "");
+        GenreRanking(kit, "Deine Genres", data.Items("genres"));
     });
 }

@@ -34,6 +34,7 @@ public sealed partial class MainWindow
         var list = item.List;
         if (item.Mix != null)
         {
+            if (CanSavePlaylist(item.Tracks)) items.Add(MenuItem("Als Playlist speichern", () => SavePlaylist(item.Name, item.Tracks), "\uE710"));
             if (server is { LibraryOnly: false } && item.Tracks.Any(t => t.Stream != null))
                 items.Add(MenuItem("Neue Songs als Playlist laden", () => DownloadFresh(item), Icons.ToServer));
             return;

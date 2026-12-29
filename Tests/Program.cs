@@ -1444,6 +1444,7 @@ finally { if (Directory.Exists(cacheRoot)) Directory.Delete(cacheRoot, true); }
 CrashProtocol();
 StartNet();
 await LooseAnswers();
+await TasteMixChecks();
 
 // ---------- Sicherheitsnetz ----------
 static void StartNet()
@@ -1521,6 +1522,83 @@ static void CrashProtocol()
         Check(true, "Protokoll: nicht schreibbar beendet nichts");
     }
     finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+}
+
+// ---------- Meistgehört, eigene Genre-Mixe, Radios, Speichern als Playlist ----------
+static async Task TasteMixChecks()
+{
+    Track Own(string artist, int number, string? genre = null) => new($"{artist}-{number}", $"{artist} {number}", artist, "Platte", 200) { Genre = genre };
+    CatalogEntry Net(string title, string artist) =>
+        new(JsonSerializer.SerializeToElement(new Dictionary<string, object> { ["name"] = title, ["artists"] = new[] { artist }, ["song_id"] = title }));
+    JsonElement[] Rows(params (string Title, string Artist, int Plays)[] rows) =>
+        rows.Select(r => JsonSerializer.SerializeToElement(new Dictionary<string, object> { ["title"] = r.Title, ["artist"] = r.Artist, ["plays"] = r.Plays })).ToArray();
+
+    var library = new[] { "Alpha", "Beta", "Gamma", "Delta", "Echo", "Fox", "Golf" }
+        .SelectMany((a, i) => Enumerable.Range(0, 12).Select(n => Own(a, n, new[] { "Pop", "pop ; Dance", "Rock", "Rock/Metal", "Hip-Hop", "Unknown", null }[i])))
+        .ToArray();
+
+    var listened = Mixes.MostPlayed(library, [Rows(("Beta 1", "Beta", 3), ("Fremd", "Niemand", 9), ("ALPHA 2", "Alpha, Gast", 2)), Rows(("Alpha 2", "Alpha", 4))]);
+    Check(listened.Select(x => (x.Track.Id, x.Plays)).SequenceEqual(new[] { ("Alpha-2", 6), ("Beta-1", 3) }),
+        "Meistgehört: Zeiträume zusammengezählt, nur Titel der Mediathek");
+    var many = library.Take(60).Select((t, i) => (t, 100 - i)).ToArray();
+    Check(Mixes.Top(listened) == null && Mixes.Top(many[..4]) == null && Mixes.Top(many)!.Songs.Length == 50
+        && Mixes.Top(many[..5]) is { Name: "Meistgehört", Kind: MixKind.Top, Artists: ["Alpha"] }, "Meistgehört: ab 5 Titeln, bis 50");
+
+    Check(Mixes.MainGenre("Hardstyle; Hard Dance") == "Hardstyle" && Mixes.GenreKey("Hip-Hop/Rap") == Mixes.GenreKey("hip hop") && Mixes.MainGenre(null) == "",
+        "Genre: das erste je Titel zählt, die Schreibweise nicht");
+    var genres = Mixes.GenreMixes(library, listened, ["Gamma-3"], [], "2026-12-30");
+    Check(genres.Select(g => g.Id).Order().SequenceEqual(["genre-hiphop", "genre-pop", "genre-rock"])
+        && genres.Single(g => g.Id == "genre-pop").Songs.Length == 24 && genres.Single(g => g.Id == "genre-rock").Songs.Any(s => s.Id == "Gamma-3")
+        && genres.Select(g => g.Artists[0]).Distinct().Count() == 3 && genres.All(g => g.Name.EndsWith("-Mix") && g.Kind == MixKind.Genre),
+        "Genre-Mixe: aus der Mediathek, ohne unbekannte Genres, jedes Cover mit anderem Künstler");
+    string Order(Mix[] mixes) => string.Join(",", mixes.SelectMany(m => m.Songs).Select(s => s.Id));
+    var large = Enumerable.Range(0, 10).SelectMany(g => Enumerable.Range(0, 50).Select(n => Own("K" + g, n, "Genre " + g))).ToArray();
+    var eight = Mixes.GenreMixes(large, [], ["K3-7"], [], "2026-12-30");
+    Check(eight.Length == 8 && eight.All(m => m.Songs.Length == 40) && eight[0].Id == "genre-genre3" && eight[0].Songs.Any(s => s.Id == "K3-7")
+        && Order(Mixes.GenreMixes(large, [], ["K3-7"], [], "2026-12-30")) == Order(eight)
+        && Order(Mixes.GenreMixes(large, [], ["K3-7"], [], "2026-12-31")) != Order(eight)
+        && Mixes.GenreMixes(large[..3], [], [], [], "x").Length == 0, "Genre-Mixe: höchstens 8 zu je 40, gehörte Genres zuerst, je Tag gleich");
+    Check(Mixes.OfGenre(library, "rock", new Random(1)).Length == 24 && Mixes.OfGenre(library, "Rock / Pop", new Random(1), 10).Length == 10
+        && Mixes.OfGenre(library, "  ", new Random(1)).Length == 0, "Genre als Playlist: alle passenden Titel, bis 100");
+
+    var artists = Mixes.TopArtists(library, ["Gamma-3", "Delta-0"], [], []);
+    var seeds = Mixes.RadioSeeds(library, listened, ["Gamma-3", "Delta-0"], ["Echo-1", "Echo-2"], artists, "2026-12-30");
+    var songSeeds = seeds.Where(s => s.Kind == MixKind.SongRadio).ToArray();
+    var artistSeeds = seeds.Where(s => s.Kind == MixKind.ArtistRadio).ToArray();
+    Check(songSeeds.Length == 5 && artistSeeds.Length == 2 && seeds[0].Id == "radio-song-0" && seeds[1].Id == "radio-artist-1" && seeds[2].Id == "radio-song-2"
+        && songSeeds.Select(s => s.Artist).Distinct().Count() == 5 && !artistSeeds.Select(s => s.Name).Intersect(songSeeds.Select(s => s.Artist)).Any()
+        && artistSeeds.All(s => s.Own.Length == 8 && s.Title == s.Own[0].Title),
+        "Radios: je 5 Titel und Künstler abwechselnd, kein Künstler doppelt");
+    var seed = new RadioSeed("radio-artist-1", MixKind.ArtistRadio, "Alpha", "Alpha", "Alpha 0", [Own("Alpha", 0), Own("Alpha", 1), Own("Alpha", 2)]);
+    var similar = Enumerable.Range(0, 9).Select(n => Net("Neu " + n, "N" + n)).Prepend(Net("Alpha 0", "Alpha")).Append(Net("Neu 1", "N1")).ToArray();
+    var radio = Mixes.Radio(seed, similar, e => e.Name == "Neu 4" ? "Beta-4" : null)!;
+    var played = radio.Songs.Select(s => s.Id ?? new CatalogEntry(s.Row!.Value).Name).ToArray();
+    Check(played.SequenceEqual(["Alpha-0", "Neu 0", "Neu 1", "Neu 2", "Alpha-1", "Neu 3", "Beta-4", "Neu 5", "Alpha-2", "Neu 6", "Neu 7", "Neu 8"])
+        && radio is { Name: "Alpha", Kind: MixKind.ArtistRadio, Id: "radio-artist-1" } && radio.Artists.SequenceEqual(["Alpha", "N0", "N1", "N2", "N3", "N4"])
+        && Mixes.Radio(seed, similar[..8], _ => null) == null, "Radio: Ausgangstitel vorn, eigene eingestreut, ab 8 ähnlichen");
+    Check(radio.Subtitle == "Mit Alpha, N0, N1 und mehr" && radio.Rhythm == "Jeden Tag neu" && radio.Tint == 0xAFB0FF
+        && new Mix("Dein Mixtape 1", ["A", "B", "C", "D"], []) is { Subtitle: "A, B, C", Tint: 0xFF4632 }
+        && Mixes.Top(many)!.Tint == 0xFFD24C && new Mix("Mix der Woche", [], []) { Kind = MixKind.Weekly }.Rhythm == "Neu jeden Montag",
+        "Mixe: Unterzeile, Rhythmus und Farbe wie in der Apple-App");
+
+    var file = Path.Combine(AppContext.BaseDirectory, "taste.json");
+    MixStore.Save(file, new MixBook("s", "u", false)
+    {
+        ExtrasDay = "2026-12-30", Top = Mixes.Top(many), Genres = genres, Radios = [radio],
+        Weekly = new Mix("Mix der Woche", [], [new("1")])
+    });
+    var book = MixStore.Load(file, "s", "u", false);
+    Check(book.ExtrasDay == "2026-12-30" && book.Top!.Kind == MixKind.Top && Order(book.Genres) == Order(genres)
+        && book.Radios is [{ Id: "radio-artist-1" }] && book.Weekly!.Kind == MixKind.Weekly, "Mixe: Meistgehört, Genres und Radios bleiben gemerkt");
+    MixStore.Clear(file);
+
+    var server = new Answers(HttpStatusCode.OK, path => path.EndsWith("/playlists") ? """{"name":"Meistgehört · 30.12"}""" : "{}");
+    using var api = new Downtify("https://demo.invalid/", server);
+    var made = await api.SaveAsPlaylist("Meistgehört · 30.12.", ["a"], ["Andere"], default);
+    var again = await api.SaveAsPlaylist("andere", ["b"], ["Andere"], default);
+    Check(made == "Meistgehört · 30.12" && again == "Andere" && server.Asked.SequenceEqual(
+        ["POST /api/v1/playlists", "POST /api/v1/playlists/tracks", "POST /api/v1/playlists/tracks"]),
+        "Als Playlist speichern: erst anlegen, dann füllen; vorhandene nur ergänzen");
 }
 
 // Ein Server, der Felder weglässt oder leer lässt.

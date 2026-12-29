@@ -7,7 +7,7 @@ using Microsoft.UI.Xaml.Media;
 
 namespace JellycloudMusic;
 
-// „Für dich gemixt“, „Top 100“ und „Genre-Mixe“ auf der Startseite und unter den Playlists.
+// „Für dich gemixt“, „Radios für dich“, „Deine Genre-Mixe“, „Top 100“ und „Genre-Mixe“ auf der Startseite und unter den Playlists.
 // Alles sind Listen zum Anhören; geladen wird nur auf Knopfdruck.
 public sealed partial class MainWindow
 {
@@ -75,6 +75,7 @@ public sealed partial class MainWindow
         mixReady = false;
         mixTried = default;
         genreRows.Clear();
+        ForgetFaces();
         ForYou.Children.Clear();
         ForYou.Visibility = Visibility.Collapsed;
         Tiles.Footer = null;
@@ -95,8 +96,9 @@ public sealed partial class MainWindow
         var today = DateTime.Today;
         var (day, week, online) = (Mixes.Day(today), Mixes.Week(today), !api.LibraryOnly);
         var (tapes, weekly, radar) = (current.Day != day, online && current.Week != week, online && current.RadarWeek != week);
+        var extras = current.ExtrasDay != day;
         // Nach einem Fehlschlag nicht bei jedem Seitenwechsel von vorn.
-        if (!tapes && !weekly && !radar || DateTime.UtcNow - mixTried < TimeSpan.FromMinutes(10)) return;
+        if (!tapes && !weekly && !radar && !extras || DateTime.UtcNow - mixTried < TimeSpan.FromMinutes(10)) return;
         mixingFor = api;
         mixTried = DateTime.UtcNow;
         var ct = lifetime.Token;
@@ -106,12 +108,12 @@ public sealed partial class MainWindow
             if (artists.Length == 0) return;
             bool Have(CatalogEntry entry) => Known(entry) != null;
 
-            async Task<CatalogEntry[]?> Ask(string artist, string title)
+            async Task<CatalogEntry[]?> Ask(string artist, string title, int limit = 25)
             {
                 if (api != server) return null;
                 try
                 {
-                    var data = await Optional(api.Get($"api/similar/tracks?artist={Downtify.Q(artist)}&track={Downtify.Q(title)}&limit=25", ct), ct);
+                    var data = await Optional(api.Get($"api/similar/tracks?artist={Downtify.Q(artist)}&track={Downtify.Q(title)}&limit={limit}", ct), ct);
                     return data.ValueKind == JsonValueKind.Undefined ? null : Entries(data.Items("tracks"));
                 }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
@@ -120,7 +122,7 @@ public sealed partial class MainWindow
             // Danach weiß Known, was der Server unter anderem Namen schon hat.
             async Task<CatalogEntry[]?[]> Similar(Favourite[] who, string seed)
             {
-                var found = await Mixes.Similar(who, seed, Ask);
+                var found = await Mixes.Similar(who, seed, (artist, title) => Ask(artist, title));
                 await FindOnServer(found.SelectMany(rows => rows ?? []).ToArray(), ct);
                 return found;
             }
@@ -148,6 +150,35 @@ public sealed partial class MainWindow
                     DrawMixes();
                 }
             }
+            if (extras)
+            {
+                // Die Statistik gibt Downtify nur einer Anmeldung mit Passwort. Kommt gar nichts, bleibt „Meistgehört“ stehen.
+                var listened = api.SignedIn ? await MostPlayed(api, ct) : [];
+                if (api != server || Book is not { } before) return;
+                var known = listened ?? [];
+                var lately = before.Heard.Select(h => h.Id).ToArray();
+                KeepMixes(before with
+                {
+                    Top = listened == null ? before.Top : Mixes.Top(known),
+                    Genres = Mixes.GenreMixes(library, known, likes, lately, day)
+                });
+                DrawMixes();
+
+                var seeds = online ? Mixes.RadioSeeds(library, known, likes, lately, artists, day) : [];
+                using var gate = new SemaphoreSlim(5);
+                var lanes = await Task.WhenAll(seeds.Select(async seed =>
+                {
+                    await gate.WaitAsync(ct);
+                    try { return await Ask(seed.Artist, seed.Title, 40) ?? []; }
+                    finally { gate.Release(); }
+                }));
+                await FindOnServer(lanes.SelectMany(rows => rows).ToArray(), ct);
+                if (api != server || Book is not { } latest) return;
+                var radios = seeds.Select((seed, i) => Mixes.Radio(seed, lanes[i], entry => Known(entry)?.Id)).OfType<Mix>().ToArray();
+                // Ohne Antwort des Servers bleiben die alten Radios und es wird später noch einmal gefragt.
+                KeepMixes(latest with { Radios = radios.Length > 0 ? radios : latest.Radios, ExtrasDay = !online || radios.Length > 0 ? day : "" });
+                DrawMixes();
+            }
             if (radar)
             {
                 CatalogEntry[] releases;
@@ -168,10 +199,36 @@ public sealed partial class MainWindow
         finally { if (mixingFor == api) mixingFor = null; }
     }
 
-    // ---------- Für dich gemixt ----------
+    // Die meistgehörten eigenen Titel aus der Statistik; null, wenn keine Abfrage beantwortet wurde.
+    private async Task<(Track Track, int Plays)[]?> MostPlayed(Downtify api, CancellationToken ct)
+    {
+        var periods = new List<JsonElement[]>();
+        foreach (var days in new[] { 0, 365, 90, 30, 7 })
+        {
+            if (api != server) return null;
+            try
+            {
+                var data = await Optional(api.Get($"api/stats?days={days}&tz={TimeZoneMinutes()}", ct), ct);
+                if (data.ValueKind != JsonValueKind.Undefined) periods.Add(data.Obj("listening").Items("top_tracks"));
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+        }
+        return periods.Count == 0 ? null : Mixes.MostPlayed(library, periods);
+    }
 
-    private Mix[] CurrentMixes() => Book is not { } current ? []
-        : current.Tapes.Concat(new[] { current.Weekly, current.Radar }.OfType<Mix>()).ToArray();
+    // ---------- Für dich gemixt, Radios, eigene Genre-Mixe ----------
+
+    private Mix[] ForYouMixes() => Book is not { } current ? []
+        : new[] { current.LibraryOnly ? null : current.Weekly, current.LibraryOnly ? null : current.Radar, current.Top }
+            .OfType<Mix>().Concat(current.Tapes).ToArray();
+
+    private Mix[] RadioMixes() => Book is { LibraryOnly: false } current ? current.Radios : [];
+
+    private Mix[] OwnGenreMixes() => Book?.Genres ?? [];
+
+    private Mix[] CurrentMixes() => ForYouMixes().Concat(RadioMixes()).Concat(OwnGenreMixes()).ToArray();
+
+    private Mix? FindMixData(string id) => CurrentMixes().FirstOrDefault(m => m.Id == id);
 
     // Ein Mix als Liste wie eine Playlist. Titel, die es nicht mehr gibt, fallen heraus.
     private Shelf? MixShelf(Mix mix)
@@ -179,21 +236,19 @@ public sealed partial class MainWindow
         var tracks = mix.Songs.Select(s => s.Id != null ? index.GetValueOrDefault(s.Id)
                 : s.Row is { } row && server is { LibraryOnly: false } ? StreamTrack(new CatalogEntry(row)) : null)
             .OfType<Track>().Select(t => t with { }).ToArray();
-        return tracks.Length == 0 ? null : new Shelf(mix.Name, string.Join(", ", mix.Artists.Take(4)), tracks, Mix: mix.Name);
+        return tracks.Length == 0 ? null : new Shelf(mix.Name, mix.Subtitle, tracks, Mix: mix.Id);
     }
 
-    private Shelf? FindMix(string name) => CurrentMixes().FirstOrDefault(m => m.Name == name) is { } mix ? MixShelf(mix) : null;
+    private Shelf? FindMix(string id) => FindMixData(id) is { } mix ? MixShelf(mix) : null;
 
-    private static SolidColorBrush Tone(int number) => (number % 6) switch
+    // Die drei Reihen mit eigenen Mixen; eine leere entfällt.
+    private IEnumerable<StackPanel> MixRowsForYou()
     {
-        0 => Ink(196, 182, 255), 1 => Ink(255, 170, 150), 2 => Ink(150, 222, 180),
-        3 => Ink(255, 214, 120), 4 => Ink(140, 200, 255), _ => Ink(255, 165, 205)
-    };
-
-    private StackPanel? ForYouSection()
-    {
-        var shelves = CurrentMixes().Select(MixShelf).OfType<Shelf>().ToArray();
-        return shelves.Length == 0 ? null : CardRow("Für dich gemixt", shelves.Select(MixCard));
+        foreach (var (title, mixes) in new[] { ("Für dich gemixt", ForYouMixes()), ("Radios für dich", RadioMixes()), ("Deine Genre-Mixe", OwnGenreMixes()) })
+        {
+            var cards = mixes.Select(mix => MixShelf(mix) is { } shelf ? MixCard(mix, shelf) : null).OfType<FrameworkElement>().ToArray();
+            if (cards.Length > 0) yield return CardRow(title, cards);
+        }
     }
 
     private StackPanel CardRow(string title, IEnumerable<FrameworkElement> cards)
@@ -204,25 +259,13 @@ public sealed partial class MainWindow
         return section;
     }
 
-    // Cover eines Titels mit farbigem Balken und Name, darunter die Künstler.
-    private FrameworkElement MixCard(Shelf item, int number)
+    // Das gezeichnete Cover, darunter die Künstler.
+    private FrameworkElement MixCard(Mix mix, Shelf item)
     {
-        var picture = new Image { Stretch = Stretch.UniformToFill };
-        picture.Unloaded += UnloadCover;
-        picture.Loaded += (_, _) => CoverShelf(picture, item);
-        var face = new Grid();
-        face.Children.Add(picture);
-        face.Children.Add(new Border
-        {
-            Background = Tone(number), VerticalAlignment = VerticalAlignment.Bottom, Height = 34, Padding = new Thickness(11, 0, 11, 1),
-            Child = new TextBlock
-            {
-                Text = item.Name, Foreground = Ink(21, 17, 39), FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
-            }
-        });
-        var card = CardShell(new Border { Width = CardCover, Height = CardCover, Child = face }, false, item.ToString(),
-            () => Enter(item), () => PlayShelf(item, false), item.Name, lift: 34);
+        var face = new Border { Width = CardCover, Height = CardCover, Child = TasteCover(mix, item.Tracks, CardCover) };
+        // Über dem Balken mit dem Namen sitzt der Play-Knopf höher.
+        var lift = mix.Kind is MixKind.Tape or MixKind.Top or MixKind.Genre ? 36 : 0;
+        var card = CardShell(face, false, item.ToString(), () => Enter(item), () => PlayShelf(item, false), item.Name, lift: lift);
         card.Children.Add(new TextBlock
         {
             Text = item.Subtitle, FontSize = 13, TextWrapping = TextWrapping.Wrap, MaxLines = 2,
@@ -230,6 +273,23 @@ public sealed partial class MainWindow
         });
         card.ContextRequested += (_, e) => { e.Handled = true; ShelfMenu(item, card); };
         return card;
+    }
+
+    // ---------- Als Playlist speichern ----------
+
+    private bool CanSavePlaylist(IEnumerable<Track> tracks) => server is { CanEdit: true } && !offlineMode && tracks.Any(t => OnServer(t) != null);
+
+    private Track? OnServer(Track track) => InStock(track) is { } own && index.ContainsKey(own.Id) ? own : null;
+
+    // Legt aus den Titeln, die auf dem Server liegen, eine Playlist an. Mit Datum, damit sie keine frühere ergänzt.
+    private async Task SavePlaylist(string title, IEnumerable<Track> tracks)
+    {
+        if (server is not { CanEdit: true } api) return;
+        var ids = tracks.Select(OnServer).OfType<Track>().Select(t => t.Id).Distinct().ToArray();
+        if (ids.Length == 0) { Message(Notice, "Keiner dieser Titel liegt auf deinem Server."); return; }
+        var name = await api.SaveAsPlaylist(Dated(title), ids, playlists.Select(p => p.Name), lifetime.Token);
+        if (api != server) return;
+        await PlaylistsChanged($"„{name}“ gespeichert · {ids.Length} Titel");
     }
 
     // Nur die Titel, die noch nicht auf dem Server liegen.
@@ -365,17 +425,17 @@ public sealed partial class MainWindow
     private void ShowForYou()
     {
         ForYou.Children.Clear();
-        if (ForYouSection() is { } section) ForYou.Children.Add(section);
+        foreach (var section in MixRowsForYou()) ForYou.Children.Add(section);
         ForYou.Visibility = V(ForYou.Children.Count > 0);
         // Auf der Startseite genügt je Mix der erste Titel.
         WishAhead(CurrentMixes().Select(MixShelf).OfType<Shelf>().Select(s => s.Tracks[0].Stream).OfType<CatalogEntry>(), Prefetch.Open);
     }
 
-    // In der Playlist-Übersicht stehen die drei Reihen unter den eigenen Playlists.
+    // In der Playlist-Übersicht stehen dieselben Reihen unter den eigenen Playlists.
     private StackPanel? ListsFooter()
     {
         var panel = new StackPanel { Spacing = 26, Margin = new Thickness(12, 18, 12, 24) };
-        if (ForYouSection() is { } section) panel.Children.Add(section);
+        foreach (var section in MixRowsForYou()) panel.Children.Add(section);
         AddCharts(panel);
         return panel.Children.Count == 0 ? null : panel;
     }

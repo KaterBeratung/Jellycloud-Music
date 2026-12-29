@@ -14,6 +14,7 @@ public sealed partial class MainWindow
     {
         if (item.Portrait) return ArtistHead(item);
         var panel = new StackPanel { Spacing = 18, Margin = new Thickness(12, 14, 12, 0) };
+        var mixed = item.Mix is { } id ? FindMixData(id) : null;
         var room = Stage.ActualWidth;
         var size = Math.Clamp(room * .22, 96, 220);
 
@@ -25,7 +26,7 @@ public sealed partial class MainWindow
         var muted = (Brush)Application.Current.Resources["Muted"];
         text.Children.Add(new TextBlock
         {
-            Text = item.List != null ? "PLAYLIST" : item.Podcast != null ? "PODCAST" : item.Portrait ? "KÜNSTLER" : item.Mix != null ? "FÜR DICH GEMIXT" : "ALBUM",
+            Text = item.List != null ? "PLAYLIST" : item.Podcast != null ? "PODCAST" : item.Portrait ? "KÜNSTLER" : mixed is { IsRadio: true } ? "RADIO" : mixed?.Kind == MixKind.Genre ? "GENRE-MIX" : item.Mix != null ? "FÜR DICH GEMIXT" : "ALBUM",
             FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, CharacterSpacing = 115, Foreground = muted
         });
         text.Children.Add(new TextBlock
@@ -52,6 +53,7 @@ public sealed partial class MainWindow
         var seconds = item.Tracks.Sum(t => t.Duration);
         var count = item.Tracks.Length == 1 ? "1 TITEL" : item.Tracks.Length + " TITEL";
         if (seconds > 0) count += "  (" + Track.Clock(seconds) + ")";
+        if (mixed != null) count = mixed.Rhythm.ToUpper() + "  ·  " + count;
         if (item.List is { Visibility: not "private" } open) count += open.Visibility == "public" ? "  ·  ÖFFENTLICH" : "  ·  GETEILT";
         if (item.List == null && item.Mix == null && item.Art?.ReleaseDate is { Length: >= 4 } released) count += "  ·  " + released[..4];
         text.Children.Add(new TextBlock
@@ -75,6 +77,8 @@ public sealed partial class MainWindow
         shuffle.IsEnabled = item.Tracks.Length > 0;
         var keep = IsAlbumOrList(item) && server != null && offline != null && item.Tracks.Length > 0;
         line.Children.Add(keep ? ActionRow(play, SaveButton(item), shuffle) : ActionRow(play, shuffle));
+        if (item.Mix != null && CanSavePlaylist(item.Tracks))
+            line.Children.Add(new PageKit(this, panel, server, lifetime.Token).Button("Als Playlist speichern", () => SavePlaylist(item.Name, item.Tracks), "\uE710"));
         if (item.Mix != null && server is { LibraryOnly: false } && item.Tracks.Any(t => t.Stream != null))
             line.Children.Add(new PageKit(this, panel, server, lifetime.Token).Button("Neue Songs als Playlist laden", () => DownloadFresh(item), Icons.ToServer));
         // Links nur Abspielen und Shuffle, rechts wenige Symbole. Alles Weitere steckt unter „Mehr“.
@@ -248,7 +252,8 @@ public sealed partial class MainWindow
     {
         var round = item.Portrait ? size / 2 : 18;
         var frame = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(round), VerticalAlignment = VerticalAlignment.Center };
-        frame.Child = DrawnCover(item, size) is { } drawn ? drawn
+        frame.Child = item.Mix is { } id && FindMixData(id) is { } mix ? TasteCover(mix, item.Tracks, size)
+            : DrawnCover(item, size) is { } drawn ? drawn
             : item.List != null ? (FrameworkElement)ListArt(item, size)
             : item.Mix != null ? Mosaic(item, size) : Picture(item.Art, item.Name);
         return frame;
