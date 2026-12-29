@@ -1,6 +1,7 @@
-Smarte Wiedergabe, Lautstärke per Mausrad und Play-Knöpfe in deiner Akzentfarbe.
+Das Herz steht jetzt bei jedem Titel, und Playlists bekommen ein Suchfeld.
 
-- Der Zufallsknopf geht durch aus, Zufall und smarte Wiedergabe. Smart mischt und gibt nach je drei Titeln einen passenden Vorschlag dazu, erkennbar am Funkeln
-- Die Lautstärke lässt sich mit dem Mausrad oder Touchpad über dem Regler verstellen, hier und auf dem anderen Gerät
-- Das große „Abspielen“ auf der Startseite und Play/Pause in der Player-Leiste tragen deine Akzentfarbe
-- Der Lautstärkeregler eines anderen Geräts springt nicht mehr zurück, wenn es den neuen Wert erst spät meldet
+- Auch Titel, die noch nicht auf deinem Server liegen, haben ein Herz: Ein Klick lädt den Titel auf den Server, und sobald er dort ist, wird er Favorit
+- „Auf diesem PC speichern“ (Pfeil) und „Auf den Server laden“ (Wolke) sehen jetzt verschieden aus
+- Playlists ohne eigenes Bild zeigen die Cover von vier Alben
+- Auf Album- und Playlist-Seiten gibt es ein Feld „Suchen“ (Strg+F)
+- Ein Knopf neben „Abspielen“ speichert das Album oder die Playlist auf diesen PC
