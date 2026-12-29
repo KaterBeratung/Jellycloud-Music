@@ -31,6 +31,8 @@ public sealed partial class MainWindow : Window
         fade.Tick += (_, _) => { fade.Stop(); Message(Notice); };
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
+        // Die App ist immer dunkel, gleich was Windows eingestellt hat: Rahmen und Fensterknöpfe ebenso.
+        AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.Dark;
         AppWindow.TitleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
         AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Jellycloud.ico"));

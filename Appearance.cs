@@ -43,9 +43,27 @@ public sealed partial class MainWindow
             filled.Margin = new Thickness(0, 0, -4, 0);
     };
 
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref uint value, int size);
+
+    // Windows zeichnet über der Titelleiste einen eigenen Rahmen, ohne Vorgabe fast weiß (#F3F3F3), auch bei dunklem
+    // Windows-Design. Zu sehen ist er, sobald man das maximierte Fenster anzieht. TitleBar.PreferredTheme allein
+    // ändert daran nichts, erst die beiden Angaben an die Fensterverwaltung.
+    private void PaintFrame(uint page)
+    {
+        var window = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        // 20: dunkles Fenster.
+        var dark = 1u;
+        DwmSetWindowAttribute(window, 20, ref dark, sizeof(uint));
+        // 35: Farbe der Titelleiste, erst ab Windows 11. COLORREF zählt Blau, Grün, Rot.
+        var color = (page & 0xFF) << 16 | page & 0xFF00 | page >> 16;
+        DwmSetWindowAttribute(window, 35, ref color, sizeof(uint));
+    }
+
     private void ApplyAppearance()
     {
         var palette = Palettes.FirstOrDefault(p => p.Name == settings.Theme) ?? Palettes[0];
+        PaintFrame(palette.Page);
         Paint("PageBrush", Rgb(palette.Page));
         Paint("SideBrush", Rgb(palette.Side));
         Paint("BarBrush", Rgb(palette.Bar));
