@@ -428,7 +428,7 @@ public sealed partial class MainWindow
         foreach (var section in MixRowsForYou()) ForYou.Children.Add(section);
         ForYou.Visibility = V(ForYou.Children.Count > 0);
         // Auf der Startseite genügt je Mix der erste Titel.
-        WishAhead(CurrentMixes().Select(MixShelf).OfType<Shelf>().Select(s => s.Tracks[0].Stream).OfType<CatalogEntry>(), Prefetch.Open);
+        WishAhead(CurrentMixes().Select(MixShelf).OfType<Shelf>().Select(s => s.Tracks[0].Stream).OfType<CatalogEntry>(), Prefetch.PerStartPage);
     }
 
     // In der Playlist-Übersicht stehen dieselben Reihen unter den eigenen Playlists.

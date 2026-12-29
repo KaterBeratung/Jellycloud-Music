@@ -76,7 +76,7 @@ public sealed partial class MainWindow
 
     // Titel aus dem Netz als Zeilen: anklicken spielt, rechts laden oder in die Warteschlange.
     // ahead: So viele davon holt der Server vorab.
-    private void OnlineSongs(PageKit kit, CatalogEntry[] rows, string source, Action? reopen, bool numbered = false, int ahead = 5)
+    private void OnlineSongs(PageKit kit, CatalogEntry[] rows, string source, Action? reopen, bool numbered = false, int ahead = Prefetch.PerList)
     {
         if (rows.Length == 0) return;
         WishAhead(rows, ahead);

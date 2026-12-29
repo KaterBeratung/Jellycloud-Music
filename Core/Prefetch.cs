@@ -4,7 +4,9 @@ namespace JellycloudMusic.Core;
 // zugleich: Der Server hat zwei Plätze, einer bleibt für das Angeklickte. Alles auf dem Faden der Oberfläche.
 public sealed class Prefetch(Func<CatalogEntry, CancellationToken, Task> fetch, Func<CatalogEntry, bool> skip)
 {
-    public const int Open = 8;
+    // So viele Wünsche warten höchstens, und so viele kommen je Anlass dazu: aus einer geöffneten Liste, einer
+    // Suche, der laufenden Wiedergabe und von der Startseite.
+    public const int Open = 40, PerList = 15, PerSearch = 8, Upcoming = 5, PerStartPage = 8;
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(60);
     private readonly List<CatalogEntry> waiting = [];
     private readonly HashSet<string> tried = new(StringComparer.Ordinal);

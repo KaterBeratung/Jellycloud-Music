@@ -153,7 +153,7 @@ public sealed partial class MainWindow
         try
         {
             // Passt schon etwas aus der Mediathek, ist wohl das gemeint: Dann genügt vom Katalog der erste Treffer.
-            var ahead = PlayQueue.Filter(library, query).Any() ? 1 : 5;
+            var ahead = PlayQueue.Filter(library, query).Any() ? 1 : Prefetch.PerSearch;
             void Again() => ShowSearch(query);
             var playlists = FindPlaylists(query, ct);
             var finder = await Optional(api.Get($"api/finder/search?query={Downtify.Q(query)}&limit=25", ct), ct);

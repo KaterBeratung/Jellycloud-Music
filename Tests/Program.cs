@@ -621,12 +621,22 @@ using(var live=new Downtify(host,net))
     fetched.Clear();
     var hold = ahead.Hold();
     var second = ahead.Hold();
-    ahead.Want(Wish(Enumerable.Range(0, 12).Select(i => "n" + i).ToArray()));
+    ahead.Want(Wish(Enumerable.Range(0, 45).Select(i => "n" + i).ToArray()));
     hold.Dispose(); hold.Dispose();
     Check(fetched.Count == 0, "Während der Player wartet, beginnt nichts");
     second.Dispose();
     Drain();
-    Check(fetched.SequenceEqual(Enumerable.Range(0, Prefetch.Open).Select(i => "n" + i)), "Höchstens acht Wünsche offen");
+    Check(Prefetch.Open == 40 && fetched.SequenceEqual(Enumerable.Range(0, 40).Select(i => "n" + i)), "Höchstens 40 Wünsche offen");
+
+    // Zwei Listen nacheinander geöffnet, dann die erste noch einmal: Ihre offenen Titel rücken nach vorn.
+    fetched.Clear();
+    var switching = ahead.Hold();
+    ahead.Want(Wish("erste1", "erste2"));
+    ahead.Want(Wish("zweite1", "zweite2"));
+    ahead.Want(Wish("erste1", "erste2"));
+    switching.Dispose();
+    Drain();
+    Check(fetched.SequenceEqual(["erste1", "erste2", "zweite1", "zweite2"]), "Erneut geöffnete Liste kommt zuerst");
 
     fetched.Clear();
     ahead.Tried(Wish("selbst")[0]);

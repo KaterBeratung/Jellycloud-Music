@@ -16,12 +16,12 @@ public sealed partial class MainWindow
     private bool InCache(CatalogEntry entry) => CacheId(entry.ToTrack()) is { } id && audioCache.Has(id.Account, id.Key, id.Version);
 
     // Die ersten Treffer einer Suche oder einer geöffneten Liste.
-    private void WishAhead(IEnumerable<CatalogEntry> rows, int count = 5) => Ahead.Want(rows.Take(count));
+    private void WishAhead(IEnumerable<CatalogEntry> rows, int count = Prefetch.PerList) => Ahead.Want(rows.Take(count));
 
-    // Die beiden nächsten der Wiedergabe.
+    // Die nächsten der Wiedergabe.
     private void WishNext()
     {
         if (media == null || mirror != null) return;
-        Ahead.Want(queue.Items.Skip(queue.Index + 1).Take(2).Select(t => t.Stream).OfType<CatalogEntry>());
+        Ahead.Want(queue.Items.Skip(queue.Index + 1).Take(Prefetch.Upcoming).Select(t => t.Stream).OfType<CatalogEntry>());
     }
 }
