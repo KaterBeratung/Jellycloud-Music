@@ -1332,6 +1332,145 @@ finally { if (Directory.Exists(cacheRoot)) Directory.Delete(cacheRoot, true); }
     Check(!new Settings().NormalizeVolume, "Lautstärke angleichen ist voreingestellt aus");
 }
 
+// Playlists von Spotify und YouTube Music: feste Auswahl und „Merken“
+{
+    Check(OnlineLinks.Normalize("https://open.spotify.com/intl-de/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc") == "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
+        && OnlineLinks.Normalize(" http://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy/ ") == "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy"
+        && OnlineLinks.Normalize("https://deezer.com/de/playlist/123?utm=1") == "https://www.deezer.com/playlist/123"
+        && OnlineLinks.Normalize("https://www.deezer.com/album/5") == "https://www.deezer.com/album/5", "Spotify und Deezer: eine Schreibweise ohne Sprachteil");
+    Check(OnlineLinks.Normalize("https://www.youtube.com/watch?v=abc&list=PL4fGSI1pDJn6KpOXlp0MH8qA9tngXaUJ-&index=2") == "https://music.youtube.com/playlist?list=PL4fGSI1pDJn6KpOXlp0MH8qA9tngXaUJ-"
+        && OnlineLinks.Normalize("https://youtu.be/abc?list=RDCLAK5uy_x") == "https://music.youtube.com/playlist?list=RDCLAK5uy_x"
+        && OnlineLinks.Normalize("https://youtube.com/browse/MPREb_ab-1?si=2") == "https://music.youtube.com/browse/MPREb_ab-1", "YouTube: Liste und Seite bei YouTube Music");
+    Check(new[] { "https://open.spotify.com/artist/1", "https://open.spotify.com/track/1", "https://www.deezer.com/de/artist/1", "https://link.deezer.com/s/abc",
+            "https://soundcloud.com/a/sets/b", "https://music.youtube.com/watch?v=abc", "https://example.com/open.spotify.com/playlist/1",
+            "https://open.spotify.com.example.com/playlist/1", "https://music.youtube.com/playlist?list=a%2Fb", "ftp://open.spotify.com/playlist/1", "Spotify" }
+        .All(link => OnlineLinks.Normalize(link) == null), "Alles andere lässt sich nicht merken");
+    var picked = OnlineLinks.FromSpotify.Concat(OnlineLinks.FromYouTube).ToArray();
+    Check(OnlineLinks.FromSpotify.Length == 10 && OnlineLinks.FromYouTube.Length == 5 && picked.Select(l => l.Url).Distinct().Count() == 15
+        && picked.All(l => OnlineLinks.Normalize(l.Url) == l.Url) && OnlineLinks.FromSpotify.All(l => l.Service == "Spotify")
+        && OnlineLinks.FromYouTube.All(l => l.Service == "YouTube Music") && OnlineLinks.Service("https://www.deezer.com/playlist/1") == "Deezer",
+        "Feste Auswahl: zehn von Spotify, fünf von YouTube Music");
+    Check(picked.All(l => MixCovers.Picked(l.Genre, l.Label) is { Tagline: false, Chart: false, Motif: not MixMotif.Bars } style && style.Label == l.Label
+        && style.Motif == MixCovers.Genre(l.Genre).Motif && style.Top == MixCovers.Genre(l.Genre).Top) && MixCovers.Genre("Pop").Tagline,
+        "Ihre Cover: Farben und Muster des Genres, ohne „MIX“");
+    string[] Hits(string query) => picked.Where(l => OnlineLinks.Matches(query, l.Name, l.Label, l.Service)).Select(l => l.Name).ToArray();
+    Check(Hits("today's TOP").SequenceEqual(["Today’s Top Hits"]) && Hits("rock youtube music").SequenceEqual(["Classic Rock’s Greatest Hits"])
+        && Hits("2000er").SequenceEqual(["All Out 2000s"]) && Hits("spotify").Length == 10 && Hits("rock deezer").Length == 0 && Hits("  ").Length == 15,
+        "Suche: jedes Wort in Name, Zeile oder Dienst");
+
+    var server = new SavedServer();
+    using var links = new Downtify(host, server);
+    var folder = Path.Combine(Path.GetTempPath(), "jc-saved-" + Guid.NewGuid().ToString("N"));
+    var file = Path.Combine(folder, "saved-links.json");
+    var keptOne = new SavedLink("https://open.spotify.com/playlist/eins", "Eins", "https://bild.invalid/1.jpg");
+    var keptTwo = new SavedLink("https://music.youtube.com/playlist?list=zwei", "Zwei", "");
+    try
+    {
+        var shelf = new SavedShelf(links, new SavedDevice(file, "s", "u"));
+        server.Links.Add(keptOne);
+        await shelf.Refresh(default);
+        Check(shelf.Links.SequenceEqual([keptOne]) && shelf.Has("https://open.spotify.com/intl-de/playlist/eins?si=1") && !File.Exists(file), "Gemerktes kommt vom Server");
+        await shelf.Add(keptTwo, default);
+        Check(server.Links.SequenceEqual([keptOne, keptTwo]) && shelf.Links.SequenceEqual([keptOne, keptTwo]) && server.Body is var body
+            && body.Contains("\"url\":\"https://music.youtube.com/playlist?list=zwei\"") && body.Contains("\"name\":\"Zwei\"") && body.Contains("\"cover\":\"\"")
+            && !File.Exists(file), "Merken legt Adresse, Name und Cover auf dem Server ab");
+        await shelf.Remove(keptTwo.Url, default);
+        Check(server.Asked[^1] == "DELETE /music/api/library/saved-links?url=https%3A%2F%2Fmusic.youtube.com%2Fplaylist%3Flist%3Dzwei"
+            && shelf.Links.SequenceEqual([keptOne]) && server.Links.SequenceEqual([keptOne]), "Entfernen mit kodierter Adresse");
+
+        server.Down = true;
+        await shelf.Refresh(default);
+        Check(shelf.Links.SequenceEqual([keptOne]), "Ohne Netz bleibt stehen, was da ist");
+        await Reject<HttpRequestException>(() => shelf.Add(keptTwo, default), "Ohne Netz lässt sich nichts auf dem Server merken");
+        await Reject<HttpRequestException>(() => shelf.Remove(keptOne.Url, default), "Ohne Netz lässt sich nichts vom Server entfernen");
+        Check(shelf.Links.SequenceEqual([keptOne]) && !File.Exists(file), "Ein Fehlschlag ändert nichts");
+        server.Down = false;
+        server.Raw = "<!doctype html>";
+        await shelf.Refresh(default);
+        Check(shelf.Links.SequenceEqual([keptOne]), "Eine unbrauchbare Antwort ändert nichts");
+        server.Raw = null;
+
+        foreach (var (status, who) in new[] { (HttpStatusCode.Forbidden, "Gekoppelte App"), (HttpStatusCode.NotFound, "Älterer Server") })
+        {
+            server.Links.Clear();
+            server.Status = status;
+            var here = new SavedShelf(links, new SavedDevice(file, "s", "u"));
+            await here.Refresh(default);
+            await here.Add(keptOne, default);
+            await here.Add(keptTwo, default);
+            Check(here.Links.SequenceEqual([keptOne, keptTwo]) && SealedFile.IsSealed(File.ReadAllBytes(file)) && server.Links.Count == 0, who + ": verschlüsselt auf dem Gerät");
+            var again = new SavedShelf(links, new SavedDevice(file, "s", "u"));
+            await again.Refresh(default);
+            Check(again.Links.SequenceEqual([keptOne, keptTwo]) && new SavedDevice(file, "s", "anderer").Read().Length == 0
+                && new SavedDevice(file, "anderer", "u").Read().Length == 0, who + ": nach dem Neustart da, nur im selben Konto");
+            await again.Remove(keptOne.Url, default);
+            server.Down = true;
+            await again.Remove(keptTwo.Url, default);
+            server.Down = false;
+            Check(again.Links.Length == 0 && !File.Exists(file), who + ": Entfernen, auch ohne Netz");
+        }
+
+        server.Status = HttpStatusCode.Forbidden;
+        var waiting = new SavedShelf(links, new SavedDevice(file, "s", "u"));
+        await waiting.Add(keptOne, default);
+        await waiting.Add(keptTwo, default);
+        server.Status = HttpStatusCode.OK;
+        server.Raw = "{}";
+        await waiting.Refresh(default);
+        Check(waiting.Links.SequenceEqual([keptOne, keptTwo]) && File.Exists(file) && server.Links.Count == 0, "Antwortet der Server ohne Liste, bleiben die Links auf dem Gerät");
+        server.Raw = null;
+        server.Links.Add(keptTwo with { Name = "Vom Browser" });
+        server.Asked.Clear();
+        await waiting.Refresh(default);
+        Check(waiting.Links.SequenceEqual([keptTwo with { Name = "Vom Browser" }, keptOne]) && server.Links.Count == 2 && !File.Exists(file)
+            && server.Asked.Count(a => a.StartsWith("PUT")) == 1, "Nimmt der Server sie an, ziehen sie um, ohne Doppelte, und gehen vom Gerät");
+
+        server.Status = HttpStatusCode.Forbidden;
+        var forgetful = new SavedShelf(links, new SavedDevice(null, "s", "u"));
+        await forgetful.Add(keptOne, default);
+        await forgetful.Refresh(default);
+        Check(forgetful.Links.SequenceEqual([keptOne]) && !File.Exists(file), "Ohne „Angemeldet bleiben“ nur bis zum Beenden");
+        await waiting.Add(keptOne, default);
+        SavedDevice.Clear(file);
+        Check(!File.Exists(file), "Abmelden entfernt die gemerkten Links vom Gerät");
+        server.Status = HttpStatusCode.Unauthorized;
+        await Reject<HttpRequestException>(() => new SavedShelf(links, new SavedDevice(file, "s", "u")).Refresh(default), "Eine abgelehnte Anmeldung führt zum Anmelden");
+    }
+    finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+}
+
+// „Gemerkt“ auf dem Server, wahlweise ablehnend oder nicht erreichbar.
+sealed class SavedServer : HttpMessageHandler
+{
+    public List<SavedLink> Links = [];
+    public List<string> Asked = [];
+    public HttpStatusCode Status = HttpStatusCode.OK;
+    public string Body = "";
+    public string? Raw;
+    public bool Down;
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+    {
+        Asked.Add(req.Method + " " + req.RequestUri!.PathAndQuery);
+        if (Down) throw new HttpRequestException("Kein Netz");
+        if (Status != HttpStatusCode.OK) return new(Status) { Content = new StringContent("{\"detail\":\"nein\"}") };
+        var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        if (req.Method == HttpMethod.Put)
+        {
+            Body = await req.Content!.ReadAsStringAsync(ct);
+            var link = JsonSerializer.Deserialize<SavedLink>(Body, web)!;
+            Links.RemoveAll(l => l.Url == link.Url);
+            Links.Add(link);
+        }
+        if (req.Method == HttpMethod.Delete)
+        {
+            var url = Uri.UnescapeDataString(req.RequestUri.Query["?url=".Length..]);
+            Links.RemoveAll(l => l.Url == url);
+        }
+        return new(HttpStatusCode.OK) { Content = new StringContent(Raw ?? JsonSerializer.Serialize(new { links = Links }, web)) };
+    }
+}
+
 sealed class Answers(HttpStatusCode code, Func<string, string> body) : HttpMessageHandler
 {
     public List<string> Asked = [];

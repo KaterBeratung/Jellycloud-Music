@@ -60,6 +60,8 @@ public sealed partial class MainWindow
         audioCache.Clear();
         LoudnessStore.Clear(LoudnessFile);
         loudness = null;
+        SavedDevice.Clear(SavedFile);
+        saved = null;
         book = null;
         wishes = null;
         played = null;

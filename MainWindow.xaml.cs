@@ -50,7 +50,7 @@ public sealed partial class MainWindow : Window
             AppWindow.MoveAndResize(new(area.X + (area.Width-w)/2, area.Y + (area.Height-h)/2, w, h));
         foreach (var slider in new[] { Position, Volume, RemoteVolume }) RoundThumb(slider);
         // Noch im Klartext liegende Dateien früherer Versionen jetzt alle verschlüsseln.
-        SealedFile.Upgrade([SettingsFile, CacheFile, MixFile, WishFile, PlayedFile, HistoryFile, LoudnessFile], Offline.Root);
+        SealedFile.Upgrade([SettingsFile, CacheFile, MixFile, WishFile, PlayedFile, HistoryFile, LoudnessFile, SavedFile], Offline.Root);
         InitPlayer();
         InitBrowser();
         InitLive();
@@ -387,6 +387,8 @@ public sealed partial class MainWindow : Window
         queued.Clear();
         posting.Clear();
         wishes = null;
+        saved = null;
+        savedFor = null;
         ResetBrowser();
         covers.Clear();
         ResetPlayer();

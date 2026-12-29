@@ -199,6 +199,7 @@ public sealed partial class MainWindow
         Message(Notice);
         Unpin();
         Render();
+        if (next == "Search") Run(() => RefreshSaved(lifetime.Token));
         returnTo=back;
         if (page=="View") _ = BuildView(false);
         else
@@ -487,6 +488,8 @@ public sealed partial class MainWindow
         if(key==headerKey && Songs.Header!=null) { MarkColumns(); return; }
         headerKey=key;
         var panel=new StackPanel{Spacing=18,Margin=new Thickness(0,0,0,4)};
+        // „Gemerkt“ steht in der Suche ganz oben.
+        if(page=="Search" && CatalogAllowed) panel.Children.Add(Inset(Live(part=>SavedRail(part,query))));
         if(page=="Search" && query.Length>0)
         {
             var (people,records)=LibraryShelves(query);

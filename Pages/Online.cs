@@ -222,8 +222,11 @@ public sealed partial class MainWindow
         kit.Title("Entdecken", "Charts und Empfehlungen. Alles hier kannst du sofort hören oder auf deinen Server laden.");
         kit.Add((FrameworkElement)OnlineBox(""));
         var profile = artists.Select(a => new { name = a.Name, tracks = a.Tracks.Length, liked = a.Tracks.Count(t => likes.Contains(t.Id)) }).ToArray();
+        var savedTask = RefreshSaved(kit.Ct);
         var chartTask = Optional(kit.Api.Get("api/discover/chart?limit=30", kit.Ct), kit.Ct);
         var peopleTask = profile.Length > 0 ? Optional(kit.Api.Post("api/discover", new { library = profile }, kit.Ct), kit.Ct) : null;
+        await savedTask;
+        kit.Add(Live(part => SavedRail(part, "")));
         var chart = await chartTask;
         var tracks = await FindOnServer(Entries(chart.Items("tracks")), kit.Ct);
         if (tracks.Length > 0)
@@ -234,6 +237,8 @@ public sealed partial class MainWindow
             OnlineSongs(kit, tracks.Take(8).ToArray(), "Charts", () => Open(DiscoverView()), numbered: true, ahead: 1);
         }
         else kit.Note("Die Charts sind gerade nicht erreichbar. Der Server braucht dafür Internet.", true);
+        kit.Rail("Von Spotify", OnlineLinks.FromSpotify.Select(PickedTile));
+        kit.Rail("Von YouTube Music", OnlineLinks.FromYouTube.Select(PickedTile));
         kit.Rail("Beliebte Alben", chart.Items("albums").Select(AlbumTile));
         kit.Rail("Beliebte Künstler", chart.Items("artists").Select(ArtistTile));
         kit.Rail("Beliebte Playlists", chart.Items("playlists").Select(PlaylistTile));
@@ -302,7 +307,10 @@ public sealed partial class MainWindow
 
     private View LinkView(string url) => new("Discover", async kit =>
     {
+        // Für „Merken“ oder „Gemerkt“ im Kopf.
+        var savedTask = RefreshSaved(kit.Ct);
         var data = await kit.Api.Get("api/url/resolve?url=" + Downtify.Q(url), kit.Ct);
+        await savedTask;
         var kind = data.Str("kind");
         var name = data.Str("name", "Ohne Namen");
         var cover = data.Str("cover_url");
@@ -335,6 +343,8 @@ public sealed partial class MainWindow
                 Icons.ToServer, enabled: rows.Length > 0)
         };
         if (kind == "playlist") actions.Add(kit.Button("Beobachten", () => AddWatch(url, "playlist", name), "\uE7B3"));
+        if (kind is "playlist" or "album" && Bookmarks != null && OnlineLinks.Normalize(url) is { } link)
+            actions.Add(SaveButton(kit, new(link, name, cover.Length > 0 ? cover : rows.FirstOrDefault()?.Cover ?? "")));
         // Bei Alben und Titeln steht vorn der Künstler, bei Playlists nur, wer sie angelegt hat.
         var by = kind == "playlist" ? [] : Names(data.Str("subtitle"));
         var head = kit.Hero(label, name, by.Length > 0 ? "" : subtitle, cover.Length > 0 ? cover : rows.FirstOrDefault()?.Cover, false, actions.ToArray());

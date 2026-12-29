@@ -15,6 +15,8 @@ const jobs=[];
 const episode={id:1,title:"Im Studio",filename:"Podcasts/Studio/Test.wav",duration_seconds:24,position_seconds:5};
 const sockets=new Set(), activity=[], commands=[];
 let lag=0;
+// „Gemerkt“; /test/saved?status=403 spielt eine gekoppelte App, 404 einen älteren Server.
+let saved=[], savedStatus=200;
 // Zwei andere Geräte: ein iPhone mit Lautstärke und ein Browser ohne.
 const players=[
  {id:"dev2:phone",player:"phone",client:"iPhone · Testhandy",track:{track_id:"t2",title:"Wellen",artist:"Studio Nord",duration:24},paused:false,position:7,volume:0.6,queue:{items:[{track_id:"t1",title:"Abendrot",artist:"Studio Nord",duration:24},{track_id:"t2",title:"Wellen",artist:"Studio Nord",duration:24},{track_id:"t3",title:"Stadtlichter",artist:"Orion",duration:24}],index:1},current:false},
@@ -35,6 +37,12 @@ const server=http.createServer(async(req,res)=>{
  if(path==="/test/activity")return send(activity);
  if(path==="/test/commands")return send(commands);
  if(path==="/test/lag"){lag=Number(url.searchParams.get("ms"))||0;return send({lag});}
+ if(path==="/test/saved"){
+   savedStatus=Number(url.searchParams.get("status"))||savedStatus;
+   if(url.searchParams.has("add"))saved.push({url:url.searchParams.get("add"),name:url.searchParams.get("name"),cover:""});
+   if(url.searchParams.has("clear"))saved=[];
+   return send({status:savedStatus,links:saved});
+ }
  if(path==="/api/server/info")return send({product:"Downtify",server_id:"test",api_version:1,capabilities:{password_sign_in:true,signed_urls:true,playlist_editing:true,lyrics:true,podcasts:true}});
  if(path==="/api/auth/pair"||path==="/api/auth/token")return send({token:"local-test",user:{username:"Testkonto"}});
  if((path.endsWith("/stream") || path.startsWith("/downloads/")) && (url.searchParams.get("sig")==="local" || req.headers.authorization==="Bearer local-test")){
@@ -74,6 +82,12 @@ const server=http.createServer(async(req,res)=>{
    return send(p);
  }
  if(path.endsWith("/lyrics"))return send({synced:"[00:00.00]Testzeile eins\n[00:07.12]Testzeile zwei\n[00:15.10]Testzeile drei"});
+ if(path==="/api/library/saved-links"){
+   if(savedStatus!==200){res.writeHead(savedStatus,{"Content-Type":"application/json"});return res.end('{"detail":"nein"}')}
+   if(req.method==="PUT")saved=[...saved.filter(l=>l.url!==body.url),body];
+   if(req.method==="DELETE")saved=saved.filter(l=>l.url!==url.searchParams.get("url"));
+   return send({links:saved});
+ }
  if(path==="/api/discover/listens")return send({ok:true});
  if(path==="/api/songs/search"){
    const q=url.searchParams.get("query");

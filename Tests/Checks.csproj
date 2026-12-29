@@ -34,6 +34,7 @@
     <Compile Include="../Core/Loudness.cs" />
     <Compile Include="../Core/Prefetch.cs" />
     <Compile Include="../Core/SealedFile.cs" />
+    <Compile Include="../Core/SavedLinks.cs" />
  </ItemGroup>
  <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />

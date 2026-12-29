@@ -11,6 +11,11 @@ public static class Icons
     public const string ToPc = "\uE896";
     public const string ToServer = "cloud-up";
     public const string OnServer = "cloud-check";
+    // „Merken“ und „Gemerkt“: das Lesezeichen leer und gefüllt, was die Schrift nur leer kennt.
+    public const string Bookmark = "bookmark";
+    public const string Bookmarked = "bookmark-filled";
+    private const string Ribbon = "M3.5,2.5C3.5,1.67 4.17,1 5,1L11,1C11.83,1 12.5,1.67 12.5,2.5L12.5,14.5C12.5,14.9 12.05,15.14 11.72,14.91L8,12.3L4.28,14.91C3.95,15.14 3.5,14.9 3.5,14.5Z";
+    private const string Hollow = "M4.5,2.5C4.5,2.22 4.72,2 5,2L11,2C11.28,2 11.5,2.22 11.5,2.5L11.5,13.04L8.29,10.79C8.12,10.67 7.88,10.67 7.71,10.79L4.5,13.04Z";
     public const string PcText = "Auf diesem PC speichern";
     public const string ServerText = "Auf den Server laden";
 
@@ -22,8 +27,9 @@ public static class Icons
     // Verhält sich wie ein FontIcon derselben Größe, auch in Knöpfen und Menüs.
     public static IconElement Make(string glyph, double size = 16)
     {
-        if (glyph != ToServer && glyph != OnServer) return new FontIcon { Glyph = glyph, FontSize = size };
-        var shape = (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), glyph == ToServer ? CloudUp : CloudCheck);
+        var drawn = glyph switch { ToServer => CloudUp, OnServer => CloudCheck, Bookmark => "F0 " + Ribbon + Hollow, Bookmarked => "F1 " + Ribbon, _ => null };
+        if (drawn == null) return new FontIcon { Glyph = glyph, FontSize = size };
+        var shape = (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), drawn);
         // Bei Faktor 1 darf keine Skalierung gesetzt werden: Windows zeichnet die Form dann gar nicht.
         if (size != 16) shape.Transform = new ScaleTransform { ScaleX = size / 16, ScaleY = size / 16 };
         return new PathIcon { Data = shape, Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };

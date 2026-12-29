@@ -168,6 +168,7 @@ public sealed partial class MainWindow
             kit.Rail("Alben, Singles und EPs", finder.Items("albums").Select(AlbumTile));
             var found = await playlists;
             ct.ThrowIfCancellationRequested();
+            panel.Children.Add(Live(part => part.Rail("Spotify und YouTube Music", PickedFor(query).Select(PickedTile))));
             kit.Rail("Playlists bei Deezer", found.Select(DeezerTile));
             var video = await FindOnServer(await api.SearchCatalog(query, ct), ct);
             ct.ThrowIfCancellationRequested();
@@ -176,7 +177,7 @@ public sealed partial class MainWindow
                 kit.Heading("Auf YouTube Music");
                 OnlineSongs(kit, video.Take(12).ToArray(), "Suche „" + query + "“", Again, ahead: songs.Length > 0 ? 0 : ahead);
             }
-            if (songs.Length == 0 && video.Length == 0 && found.Length == 0) kit.Note("Im Katalog wurde nichts gefunden.");
+            if (songs.Length == 0 && video.Length == 0 && found.Length == 0 && PickedFor(query).Length == 0) kit.Note("Im Katalog wurde nichts gefunden.");
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)
