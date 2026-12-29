@@ -57,6 +57,7 @@ public sealed partial class MainWindow
         ReportSwitch.IsOn = settings.ReportListens;
         LiveSwitch.IsOn = settings.LiveActivity;
         DiscordSwitch.IsOn = settings.ShowOnDiscord;
+        NormalizeSwitch.IsOn = settings.NormalizeVolume;
         DiscordRow.Visibility = V(Core.DiscordPresence.ApplicationId.Length > 0);
         AutoUpdateSwitch.IsOn = settings.AutoUpdate;
         CacheBox.SelectedIndex = Array.FindIndex(CacheSizes, s => s.Megabytes == settings.CacheMegabytes) is var size and >= 0 ? size : 2;
@@ -104,6 +105,11 @@ public sealed partial class MainWindow
         settings.LiveActivity = LiveSwitch.IsOn;
         settings.ShowOnDiscord = DiscordSwitch.IsOn;
         settings.AutoUpdate = AutoUpdateSwitch.IsOn;
+        if (settings.NormalizeVolume != NormalizeSwitch.IsOn)
+        {
+            settings.NormalizeVolume = NormalizeSwitch.IsOn;
+            LevelingChanged();
+        }
         CacheSizeChanged();
         if (!settings.ResumeQueue) settings.Last = null;
         ApplyAppearance();

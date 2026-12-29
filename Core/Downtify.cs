@@ -239,6 +239,23 @@ public sealed partial class Downtify : IDisposable
         return await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
     }
 
+    // Missing: Der Server kennt den Titel, hat ihn aber noch nie gemessen. Ältere Server antworten 404.
+    public async Task<(Loudness? Measured, bool Missing)> TrackLoudness(Track t, CancellationToken ct)
+    {
+        try
+        {
+            var row = await Get(Route(t, "loudness"), ct);
+            return (Loudness.From(row), row.Str("state") == "unanalysed");
+        }
+        catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound) { return (null, false); }
+    }
+
+    // Die Messung der ganzen Mediathek anstoßen; nur mit Web-Anmeldung als Administrator.
+    public async Task StartLoudnessScan(CancellationToken ct)
+    {
+        if (LoudnessBook.Idle(await Get("api/library/loudness/status", ct))) await Post("api/library/loudness/start", null, ct);
+    }
+
     public Task<byte[]> CoverAsync(Track t, CancellationToken ct, int size = 300) =>
         http.GetByteArrayAsync(Route(t, "cover") + "?size=" + size, ct);
 

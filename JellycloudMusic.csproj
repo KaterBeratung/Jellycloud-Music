@@ -29,6 +29,13 @@
     <Compile Remove="Tests\**;out\**" />
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
+  <!-- Der Audioeffekt für „Lautstärke angleichen“ ist nativ; er wird mit den C++-Buildtools gebaut. -->
+  <ItemGroup>
+    <Content Include="obj\native\JellycloudLoudness.dll" Link="JellycloudLoudness.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="BuildLoudness" BeforeTargets="BeforeBuild" Inputs="Native\Loudness.cpp;Native\Loudness.def;Native\build.cmd" Outputs="obj\native\JellycloudLoudness.dll">
+    <Exec Command="&quot;$(MSBuildProjectDirectory)\Native\build.cmd&quot; &quot;$(MSBuildProjectDirectory)\obj\native&quot;" />
+  </Target>
   <!-- dotnet publish may omit the resource index and compiled XAML of an unpackaged app. -->
   <Target Name="PublishWinUIResources" AfterTargets="Publish">
     <ItemGroup>

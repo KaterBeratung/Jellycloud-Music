@@ -25,6 +25,10 @@ public sealed class Settings
     // Titel im Discord-Status zeigen. Nur, wer es selbst einschaltet.
     public bool ShowOnDiscord { get; set; }
     public bool AutoUpdate { get; set; } = true;
+    // Alle Titel etwa gleich laut. Nur, wer es selbst einschaltet.
+    public bool NormalizeVolume { get; set; }
+    // Wann der Server zuletzt nach der Messung gefragt wurde.
+    public DateTime? LoudnessAsked { get; set; }
     // Grenze des Zwischenspeichers für gehörte Songs in MB; 0 heißt aus.
     public int CacheMegabytes { get; set; } = 1024;
     // Was in den Titellisten zu sehen ist.

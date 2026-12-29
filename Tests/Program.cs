@@ -1043,6 +1043,71 @@ try
     Check(new Settings().CacheMegabytes == 1024, "Voreinstellung Zwischenspeicher: 1 GB");
 }
 finally { if (Directory.Exists(cacheRoot)) Directory.Delete(cacheRoot, true); }
+
+// Lautstärke angleichen
+{
+    static bool Near(double a, double b) => Math.Abs(a - b) < 0.001;
+    Check(Near(new Loudness(-20, -10).Gain, 6) && Near(new Loudness(-8, -0.2).Gain, -6) && Near(new Loudness(-30, -2).Gain, 1)
+        && Near(new Loudness(-60, -40).Gain, 12) && Near(new Loudness(-14, 1.5).Gain, -2.5), "Verstärkung: Ziel -14 LUFS, Spitzen bis -1, höchstens +12 dB");
+    static Loudness? Parsed(string json) => Loudness.From(System.Text.Json.JsonDocument.Parse(json).RootElement);
+    var ready = """{"state":"ready","algorithm_version":1,"integrated_lufs":-10.5,"true_peak_dbtp":0.3}""";
+    Check(Parsed(ready) == new Loudness(-10.5, 0.3)
+        && Parsed(ready.Replace("ready", "silent")) == null && Parsed(ready.Replace("\"algorithm_version\":1", "\"algorithm_version\":2")) == null
+        && Parsed(ready.Replace("-10.5", "25")) == null && Parsed(ready.Replace("-10.5", "-130")) == null && Parsed(ready.Replace("0.3", "30")) == null
+        && Parsed(ready.Replace("-10.5", "null")) == null && Parsed("""{"state":"unanalysed","gain_db":0}""") == null,
+        "Messung nur, wenn fertig, Verfahren 1 und plausibel");
+    var heard = new LoudnessBook("s", "u", new());
+    Check(heard.Average == 0 && heard.GainFor("x") == 0, "Ohne gemerkte Werte: unverändert");
+    heard.Note("laut", new Loudness(-8, -1)); heard.Note("leise", new Loudness(-18, -12));
+    Check(Near(heard.GainFor("laut"), -6) && Near(heard.GainFor("leise"), 4) && Near(heard.Average, -1) && Near(heard.GainFor("neu"), -1) && Near(heard.GainFor(null), -1),
+        "Ohne eigene Messung: Schnitt der gemerkten Werte");
+    heard.Note("laut", null);
+    Check(heard.Average == 0 && heard.GainFor("neu") == 0, "Ein Schnitt über 0 dB hebt Unbekanntes nicht an");
+    var levelFile = Path.Combine(Path.GetTempPath(), "jellycloud-loudness-" + Guid.NewGuid().ToString("N") + ".json");
+    try
+    {
+        LoudnessStore.Save(levelFile, heard);
+        Check(LoudnessStore.Load(levelFile, "s", "u").Tracks["leise"] == new Loudness(-18, -12)
+            && LoudnessStore.Load(levelFile, "s", "anderer").Tracks.Count == 0, "Messungen überstehen den Neustart, je Konto");
+        File.WriteAllText(levelFile, """{"ServerId":"s","User":"u","Tracks":{"a":{"Lufs":500,"Peak":0}}}""");
+        Check(LoudnessStore.Load(levelFile, "s", "u").Tracks.Count == 0, "Unsinnige Messungen werden verworfen");
+        LoudnessStore.Clear(levelFile);
+        Check(!File.Exists(levelFile), "Abmelden entfernt die Messungen");
+    }
+    finally { File.Delete(levelFile); }
+    var midday = new DateTime(2027, 1, 2, 12, 0, 0, DateTimeKind.Utc);
+    Check(LoudnessBook.Due(null, midday) && !LoudnessBook.Due(midday.AddHours(-23), midday) && LoudnessBook.Due(midday.AddHours(-24), midday)
+        && LoudnessBook.Due(midday.AddDays(3), midday), "Messung höchstens einmal am Tag anstoßen");
+    var levelSong = new Track("a/b", "A", "B", "C", 1);
+    var levelRoutes = new Routes(address => address.EndsWith("/api/v1/tracks/a%2Fb/loudness") ? ready : null);
+    using (var measuringApi = new Downtify(host, levelRoutes))
+        Check(await measuringApi.TrackLoudness(levelSong, default) == (new Loudness(-10.5, 0.3), false), "Messung je Titel abfragen");
+    levelRoutes.Answer = _ => """{"state":"unanalysed","gain_db":0}""";
+    using (var measuringApi = new Downtify(host, levelRoutes))
+        Check(await measuringApi.TrackLoudness(levelSong, default) == (null, true), "Noch nicht gemessen");
+    using (var older = new Downtify(host, new Answers(HttpStatusCode.NotFound, _ => "{}")))
+        Check(await older.TrackLoudness(levelSong, default) == (null, false), "Älterer Server: keine Messung, kein Fehler");
+    foreach (var (state, starts) in new[] { ("""{"active":false,"paused":false}""", true), ("""{"active":true,"paused":false}""", false),
+        ("""{"active":false,"paused":true}""", false) })
+    {
+        var scan = new Answers(HttpStatusCode.OK, path => path.EndsWith("/status") ? state : "{}");
+        using var admin = new Downtify(host, scan);
+        await admin.StartLoudnessScan(default);
+        Check(scan.Asked.SequenceEqual(starts ? ["GET /api/library/loudness/status", "POST /api/library/loudness/start"] : ["GET /api/library/loudness/status"]),
+            "Messung nur anstoßen, wenn nichts läuft und nichts angehalten ist: " + state);
+    }
+    Check(!new Settings().NormalizeVolume, "Lautstärke angleichen ist voreingestellt aus");
+}
+
+sealed class Answers(HttpStatusCode code, Func<string, string> body) : HttpMessageHandler
+{
+    public List<string> Asked = [];
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+    {
+        Asked.Add(req.Method + " " + req.RequestUri!.AbsolutePath[req.RequestUri.AbsolutePath.IndexOf("/api/", StringComparison.Ordinal)..]);
+        return Task.FromResult(new HttpResponseMessage(code) { Content = new StringContent(body(req.RequestUri.AbsolutePath)) });
+    }
+}
 sealed class DeezerMock(string answer) : HttpMessageHandler
 {
     // null stellt einen Netzfehler nach.

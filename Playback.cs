@@ -282,6 +282,8 @@ public sealed partial class MainWindow
                     UpdatePlayer();
                 }
             }
+            // Die Messung läuft neben dem Laden her.
+            var measuring = settings.NormalizeVolume ? Measure(track) : Task.CompletedTask;
             if (track.Id == "radio:live")
             {
                 if (server is not { } station) return;
@@ -352,10 +354,20 @@ public sealed partial class MainWindow
             info.MusicProperties.Artist = track.Artist;
             info.MusicProperties.AlbumTitle = track.Album;
             item.ApplyDisplayProperties(info);
+            // Noch nie gemessen: kurz auf die Antwort warten, damit die Lautstärke ab dem ersten Ton stimmt.
+            if (settings.NormalizeVolume && !measuring.IsCompleted && !Loudnesses.Tracks.ContainsKey(track.Id))
+            {
+                await Task.WhenAny(measuring, Task.Delay(250, ct));
+                ct.ThrowIfCancellationRequested();
+            }
+            LevelNext(track);
             player.Source = item;
             if (!hold) player.Play();
             timer.Start();
             ShowSystemCover(item, track);
+            // Der folgende Titel steht dann schon fest.
+            if (settings.NormalizeVolume && queue.Index + 1 < queue.Items.Count && queue.Items[queue.Index + 1] is var next
+                && !Loudnesses.Tracks.ContainsKey(next.Id)) _ = Measure(next);
         }
         catch (Exception ex)
         {

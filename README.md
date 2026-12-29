@@ -38,6 +38,7 @@ Die Seitenleiste enthält oben Start, Suche, Entdecken und Downloads, darunter d
 - **Schon auf dem Server?** – Gleicher Titel vom gleichen Künstler gilt als vorhanden, auch von einem anderen Album. Live-, Remix- und Akustikfassungen bleiben eigene Titel. Beim Abspielen wird die Datei auf dem Server bevorzugt.
 
 - **Zwischenspeicher** – Was einmal ganz geladen war (Mediathek und gestreamte Titel, kein Radio, keine Videos und Podcasts), startet beim nächsten Mal von diesem PC, ohne den Server zu fragen. Die Grenze steht unter „Einstellungen“, „Zwischenspeicher“: Aus, 500 MB, 1 GB (voreingestellt), 2, 5 oder 10 GB; darüber geht zuerst, was am längsten nicht gehört wurde. Mediathek-Titel werden beim Abspielen mitgeschrieben; wurde gespult, holt die App am Ende des Titels nur das Fehlende. Meldet die Mediathek für einen Titel eine andere Größe oder Bitrate, lädt er neu. Abmelden leert den Zwischenspeicher, ohne „Angemeldet bleiben“ auch das Beenden. Er liegt unter `%LOCALAPPDATA%\JellycloudMusic\Cache`.
+- **Lautstärke angleichen** – Schalter unter „Einstellungen“, „Wiedergabe“, voreingestellt aus. Downtify misst die Titel; die App holt je Titel die Werte und bringt ihn auf -14 LUFS, angehoben höchstens um 12 dB und nur so weit, dass Spitzen bei -1 dBTP bleiben. Titel ohne Messung, auch aus dem Netz, werden wie der Schnitt der bekannten behandelt, aber nie angehoben. Radio, Podcasts und Videos bleiben unverändert. Fehlt eine Messung und ist ein Administrator mit Passwort angemeldet, stößt die App höchstens einmal am Tag die Messung der Mediathek an.
 - **Offline** – Der Pfeil nach unten an der Titelzeile oder „Auf diesem PC speichern“ unter „…“. Vorhandene Kopien werden bei der Wiedergabe bevorzugt. Für einen Neustart ohne Netzwerk „Angemeldet bleiben“ aktivieren. Dann ist auf der Anmeldeseite „Gespeicherte Musik offline öffnen“ erreichbar. Die Dateien unter `%LOCALAPPDATA%\\JellycloudMusic\\Offline` sind kontoabhängig abgelegt und unverschlüsselt. Abmelden entfernt den lokalen Zugang, die Kopien bleiben bis zum Entfernen über das Titelmenü erhalten.
 
 ## Downtify-Verbindung
@@ -56,7 +57,7 @@ Die App meldet sich als „Windows · Rechnername“ an; unten in der Liste läs
 
 ## Einstellungen und Tastenkürzel
 
-Die Einstellungen bieten vier Farbwelten aus dem Jellycloud Player, sechs Akzentfarben, „Endlos weiterspielen“ (voreingestellt an: nach dem Ende der Warteschlange folgen zufällige Titel), einen Einschlaf-Timer, die Grenze des Zwischenspeichers, die Verwaltung des Offline-Speichers und darunter die Downtify-Einstellungen aus der Weboberfläche. Gespeichert werden sie unter `%LOCALAPPDATA%\JellycloudMusic\settings.json`, ebenso Fenstergröße, Lautstärke und die letzte Warteschlange.
+Die Einstellungen bieten vier Farbwelten aus dem Jellycloud Player, sechs Akzentfarben, „Endlos weiterspielen“ (voreingestellt an: nach dem Ende der Warteschlange folgen zufällige Titel), einen Einschlaf-Timer, „Lautstärke angleichen“, die Grenze des Zwischenspeichers, die Verwaltung des Offline-Speichers und darunter die Downtify-Einstellungen aus der Weboberfläche. Gespeichert werden sie unter `%LOCALAPPDATA%\JellycloudMusic\settings.json`, ebenso Fenstergröße, Lautstärke und die letzte Warteschlange.
 
 | Taste | Wirkung |
 | --- | --- |
@@ -80,7 +81,7 @@ Ganz unten in den Einstellungen führt „Info“ zu Version, Datenschutz und Li
 
 ## Entwicklungsumgebung
 
-Windows x64, .NET 10 SDK und eine Windows-Entwicklungsumgebung für WinUI 3. Die Projektmappe heißt `JellycloudMusic.sln`. Das Buildskript erkennt auch die lokale SDK-Installation unter `%LOCALAPPDATA%\JellycloudMusic-Tools\dotnet`. Für die erste Wiederherstellung wird Zugriff auf NuGet benötigt.
+Windows x64, .NET 10 SDK und eine Windows-Entwicklungsumgebung für WinUI 3. Die Projektmappe heißt `JellycloudMusic.sln`. Das Buildskript erkennt auch die lokale SDK-Installation unter `%LOCALAPPDATA%\JellycloudMusic-Tools\dotnet`. Für die erste Wiederherstellung wird Zugriff auf NuGet benötigt. Dazu die C++-Buildtools von Visual Studio (Workload „Desktopentwicklung mit C++“): Der Audioeffekt für „Lautstärke angleichen“ unter `Native` ist nativ und wird bei jedem Build mit übersetzt.
 
 In T3 stehen Start, Build und Test bereit. In PowerShell im Projektordner funktionieren die folgenden Befehle.
 

@@ -213,6 +213,7 @@ public sealed partial class MainWindow
                 Message(Notice, $"Wird auf diesem PC gespeichert · {i + 1} von {missing.Length}");
                 ShowLoads();
                 await cache.Save(api, missing[i], lifetime.Token);
+                _ = Measure(missing[i]);
             }
             finally { saving.Remove(missing[i].Id); ShowLoads(); }
         }

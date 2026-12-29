@@ -258,6 +258,8 @@ public sealed partial class MainWindow
                 Message(Notice,"Wird auf diesem PC gespeichert · "+t.Title);
                 ShowLoads();
                 await cache.Save(api,t,lifetime.Token);
+                // Ohne Netz soll der gespeicherte Titel genauso laut sein.
+                _ = Measure(t);
                 if(api==server) Message(Notice,"Auf diesem PC gespeichert · "+t.Title);
             }
         }
