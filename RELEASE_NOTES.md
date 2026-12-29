@@ -1,7 +1,9 @@
-Gehörte Songs starten beim nächsten Mal sofort.
+Neue Warteschlange, eine Suche für alles und verschlüsselte Datendateien.
 
-- Neu: Zwischenspeicher. Was einmal ganz geladen war, kommt beim nächsten Mal direkt von deinem PC (Radio, Videos und Podcasts nicht)
-- Unter „Einstellungen“, „Zwischenspeicher“ legst du fest, wie viel Platz er belegen darf (voreingestellt 1 GB), leerst ihn oder schaltest ihn aus
-- Ist er voll, geht zuerst, was du am längsten nicht gehört hast. Beim Abmelden wird er gelöscht
-- „Beobachten“ nach Name: Gibt es mehrere gleichnamige Künstler oder ist der Name anders geschrieben, fragt die App jetzt, wen du meinst
-- Künstlerseite, Künstlerfoto und Künstler-Radio nehmen zuerst den Künstler, der genau so geschrieben ist
+- Neu: „Lautstärke angleichen“ (Einstellungen, Wiedergabe). Alle Titel klingen etwa gleich laut. Anfangs ausgeschaltet
+- Die Warteschlange ist jetzt eine Liste mit Verlauf, in der du Titel verschieben und entfernen kannst
+- Neu: „Endlos weiterspielen“. Nach deiner Liste laufen ähnliche Titel weiter (abschaltbar)
+- Eine Suche für alles: oben deine Mediathek, darunter der Katalog
+- Titel aus dem Katalog starten schneller
+- Runder Griff an den Reglern, kein weißer Streifen mehr beim Ziehen des maximierten Fensters
+- Einstellungen und Datendateien sind jetzt verschlüsselt und an dein Windows-Konto gebunden. Wichtig: Nach dem Update kann eine ältere Version sie nicht mehr lesen
