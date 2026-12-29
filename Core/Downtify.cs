@@ -25,6 +25,8 @@ public sealed record Track(string Id, string Title, string Artist, string Album,
     [System.Text.Json.Serialization.JsonIgnore] public bool InLibrary => Podcast == null && Stream == null && Video == null;
     // Von der smarten Wiedergabe dazugegeben; so trägt er in Warteschlange und Player ein Funkeln.
     [System.Text.Json.Serialization.JsonIgnore] public bool Suggested { get; init; }
+    // Von „Endlos weiterspielen“ hinten angehängt.
+    [System.Text.Json.Serialization.JsonIgnore] public bool Auto { get; init; }
     public string Credit => string.IsNullOrWhiteSpace(AlbumArtist) ? Artist : AlbumArtist;
     public string Key => string.IsNullOrWhiteSpace(AlbumId) ? Credit + "\n" + Album : AlbumId;
     public override string ToString() => string.IsNullOrEmpty(Artist) ? Title : $"{Title} – {Artist}";

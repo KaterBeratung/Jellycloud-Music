@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace JellycloudMusic.Core;
 
 public sealed record WindowPlacement(int X, int Y, int Width, int Height, bool Maximized);
-public sealed record LastQueue(string Account, string[] TrackIds, string? CurrentId);
+public sealed record LastQueue(string Account, string[] TrackIds, string? CurrentId, string? Source = null);
 
 // Persönliche Einstellungen. Zugangsdaten gehören nicht hierher, die liegen verschlüsselt im SessionStore.
 public sealed class Settings

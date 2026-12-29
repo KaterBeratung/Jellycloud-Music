@@ -13,12 +13,30 @@ public sealed class PlayQueue
     public bool Smart { get; private set; }
     // Zählt jede neue Liste.
     public int Version { get; private set; }
+    // Woraus die Liste stammt, etwa der Name der Playlist.
+    public string? Source { get; set; }
+
+    // „Endlos weiterspielen“: So viele Titel kommen auf einmal dazu, sobald weniger als AutoplayLow anstehen.
+    public const int AutoplayBatch = 15, AutoplayLow = 6;
+    // Was noch aus der eigenen Liste kommt, und dahinter die angehängten ähnlichen Titel.
+    public Track[] UpcomingOwn => Items.Skip(Index + 1).Take(OwnEnd - Index - 1).ToArray();
+    public Track[] UpcomingAuto => Items.Skip(OwnEnd).ToArray();
+    private int OwnEnd
+    {
+        get
+        {
+            for (var i = Index + 1; i < Items.Count; i++)
+                if (Items[i].Auto) return i;
+            return Items.Count;
+        }
+    }
 
     // keepOrder: Die Reihenfolge kommt schon fertig, etwa von der Fernsteuerung oder vom letzten Start.
     public void Set(IEnumerable<Track> tracks, Track? first = null, bool keepOrder = false)
     {
-        var list = tracks.Select(t => t.Suggested ? t with { Suggested = false } : t).ToList();
+        var list = tracks.Select(t => t.Suggested || t.Auto ? t with { Suggested = false, Auto = false } : t).ToList();
         Items = list;
+        Source = null;
         Version++;
         Index = first == null ? -1 : list.FindIndex(t => ReferenceEquals(t, first));
         if (Index < 0 && first != null) Index = list.FindIndex(t => t.Id == first.Id);
@@ -31,9 +49,76 @@ public sealed class PlayQueue
     {
         if (on == Shuffle) return;
         Shuffle = on;
-        if (on) { Mix(); return; }
-        SetSmart(false);
-        Unmix();
+        if (!on) SetSmart(false);
+        KeepingAutoplay(on ? Mix : Unmix);
+    }
+
+    // Die ähnlichen Titel hinten bleiben beim Mischen, wie sie sind; schon gespielte fallen weg.
+    private void KeepingAutoplay(Action change)
+    {
+        var song = Current;
+        var tail = Items.Skip(Index + 1).Where(t => t.Auto).ToArray();
+        Items = Items.Where(t => !t.Auto || ReferenceEquals(t, song)).ToList();
+        Index = song == null ? -1 : IndexOf(song);
+        change();
+        Items = [.. Items, .. tail];
+    }
+
+    public int IndexOf(Track track)
+    {
+        for (var i = 0; i < Items.Count; i++)
+            if (ReferenceEquals(Items[i], track)) return i;
+        return -1;
+    }
+
+    public void AppendAutoplay(IEnumerable<Track> tracks) =>
+        Items = [.. Items, .. tracks.Select(t => t with { Auto = true, Suggested = false })];
+
+    // Nimmt die ähnlichen Titel bis auf den laufenden heraus und gibt die noch nicht gespielten zurück.
+    public Track[] DropAutoplay()
+    {
+        var song = Current;
+        var dropped = Items.Skip(Index + 1).Where(t => t.Auto).ToArray();
+        Items = Items.Where(t => !t.Auto || ReferenceEquals(t, song)).ToList();
+        Index = song == null ? -1 : IndexOf(song);
+        return dropped;
+    }
+
+    // Ausgangspunkte für ähnliche Titel: der laufende und bis zu drei eigene.
+    public Track[] Seeds(Func<Track, bool> fits)
+    {
+        var own = Items.Where((t, i) => i != Index && !t.Auto && !t.Suggested && fits(t)).ToArray();
+        Random.Shared.Shuffle(own);
+        return Current is { } song ? [song, .. own.Take(3)] : own.Take(3).ToArray();
+    }
+
+    // Was hinten angehängt wird: reihum aus den Listen, noch nicht Gehörtes zuerst. Zufälliges aus der Mediathek nur,
+    // wenn sich nichts Ähnliches findet und sonst nichts mehr käme.
+    public Track[] Autoplay(IReadOnlyList<Track[]> similar, IReadOnlySet<string> rejected, PlayedSongs played, IReadOnlyList<Track> library)
+    {
+        var picked = played.Order(Fresh(similar, rejected)).Take(AutoplayBatch).ToArray();
+        if (picked.Length > 0 || Index < Items.Count - 1) return picked;
+        var queued = Items.Select(t => t.Id).ToHashSet();
+        var more = library.Where(t => !queued.Contains(t.Id)).ToArray();
+        if (more.Length == 0) more = library.Where(t => t.Id != Current?.Id).ToArray();
+        Random.Shared.Shuffle(more);
+        return more.Take(AutoplayBatch).ToArray();
+    }
+
+    // Von Hand umsortiert: Eigene Titel bleiben vor den ähnlichen, keiner rückt vor den laufenden.
+    public bool Reorder(int from, int to)
+    {
+        if (from <= Index || from >= Items.Count) return false;
+        var end = OwnEnd;
+        var (low, high) = from < end ? (Index + 1, end - 1) : (end, Items.Count - 1);
+        to = Math.Clamp(to, low, high);
+        if (to == from) return false;
+        var items = Items.ToList();
+        var track = items[from];
+        items.RemoveAt(from);
+        items.Insert(to, track);
+        Items = items;
+        return true;
     }
 
     // Ausschalten nimmt die Vorschläge heraus, nur ein gerade laufender bleibt.
@@ -53,7 +138,7 @@ public sealed class PlayQueue
         get
         {
             if (!Smart || Current == null) return 0;
-            var following = Items.Skip(Index + 1).ToArray();
+            var following = UpcomingOwn;
             if (following.Length == 0 || following.Any(t => t.Suggested)) return 0;
             return Math.Clamp(following.Length / 3, 1, 10);
         }
@@ -65,8 +150,13 @@ public sealed class PlayQueue
         var count = Math.Min(Wanted, found.Count);
         if (count == 0) return [];
         var items = Items.ToList();
-        for (var i = 0; i < count; i++)
-            items.Insert(Math.Min(Index + 1 + (i + 1) * 3 + i, items.Count), found[i] with { Suggested = true });
+        // Nur im eigenen Teil, die ähnlichen Titel dahinter bleiben, wie sie sind.
+        var (at, end) = (Index + 1, OwnEnd);
+        for (var i = 0; i < count; i++, at++, end++)
+        {
+            at = Math.Min(at + 3, end);
+            items.Insert(at, found[i] with { Suggested = true });
+        }
         Items = items;
         return found.Take(count).ToArray();
     }
@@ -88,24 +178,25 @@ public sealed class PlayQueue
     {
         var items = Items.ToList();
         // Wer einen Vorschlag selbst einreiht, hat ihn gewählt.
-        var copy = track with { Suggested = false };
+        var copy = track with { Suggested = false, Auto = false };
         if (original != null)
         {
-            var at = next && Current is { } song ? Position(original, song) + 1 : original.Count;
-            original.Insert(at, copy);
+            var was = next && Current is { } song ? Position(original, song) : -1;
+            original.Insert(was < 0 ? original.Count : was + 1, copy);
         }
-        items.Insert(next ? Index + 1 : items.Count, copy);
+        // „Zuletzt spielen“ heißt: hinter den eigenen, vor den ähnlichen Titeln.
+        items.Insert(next ? Index + 1 : OwnEnd, copy);
         Items = items;
     }
 
     // Liegt ein Titel aus dem Netz inzwischen auf dem Server, tritt die Datei an seine Stelle.
     public Track Replace(Track old, Track next)
     {
-        var copy = next with { Suggested = old.Suggested };
+        var copy = next with { Suggested = old.Suggested, Auto = old.Auto };
         var items = Items.ToList();
         if (items.FindIndex(t => ReferenceEquals(t, old)) is var at and >= 0) items[at] = copy;
         Items = items;
-        if (!old.Suggested && original != null && Position(original, old) is var was and >= 0) original[was] = copy;
+        if (!old.Suggested && !old.Auto && original != null && Position(original, old) is var was and >= 0) original[was] = copy;
         return copy;
     }
 
@@ -114,7 +205,7 @@ public sealed class PlayQueue
     {
         if (index < 0 || index >= Items.Count || index == Index) return false;
         var items = Items.ToList();
-        if (!items[index].Suggested && original != null && Position(original, items[index]) is var at and >= 0) original.RemoveAt(at);
+        if (!items[index].Suggested && !items[index].Auto && original != null && Position(original, items[index]) is var at and >= 0) original.RemoveAt(at);
         items.RemoveAt(index);
         Items = items;
         if (index < Index) Index--;
@@ -130,7 +221,7 @@ public sealed class PlayQueue
     // Der laufende Titel kommt an den Anfang, der Rest wird gemischt.
     public void Mix()
     {
-        original ??= Items.Where(t => !t.Suggested).ToList();
+        original ??= Items.Where(t => !t.Suggested && !t.Auto).ToList();
         var rest = Items.Where((_,i) => i != Index).ToArray();
         Random.Shared.Shuffle(rest);
         Items = Current is { } song ? [song, ..rest] : rest;
@@ -144,9 +235,11 @@ public sealed class PlayQueue
         // Ein laufender Vorschlag steht nicht in der eigentlichen Liste: Er bleibt hinter dem Titel, nach dem er kam.
         if (song is { Suggested: true })
         {
-            var before = Items.Take(Index).LastOrDefault(t => !t.Suggested);
+            var before = Items.Take(Index).LastOrDefault(t => !t.Suggested && !t.Auto);
             original.Insert(before == null ? 0 : Position(original, before) + 1, song);
         }
+        // Ein laufender ähnlicher Titel kommt hinter die eigene Liste.
+        else if (song is { Auto: true }) original.Add(song);
         Items = original;
         Index = song == null ? -1 : Position(original, song);
         original = null;

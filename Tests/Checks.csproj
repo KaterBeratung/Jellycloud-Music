@@ -30,6 +30,7 @@
     <Compile Include="../Core/Wishes.cs" />
     <Compile Include="../Core/PlayedSongs.cs" />
     <Compile Include="../Core/AudioCache.cs" />
+    <Compile Include="../Core/PlayHistory.cs" />
     <Compile Include="../Core/Loudness.cs" />
  </ItemGroup>
 </Project>

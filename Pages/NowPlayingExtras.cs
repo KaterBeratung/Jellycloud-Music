@@ -138,7 +138,11 @@ public sealed partial class MainWindow
         // Läuft er auf dem anderen Gerät, bekommt es die neue Liste an derselben Stelle.
         var at = mirror is { Active: true } there && there.Session.Track.Id == first.Id ? there.Position(DateTime.UtcNow) : 0;
         if (mirror is { Active: true } || !running || media == null) PlayChosen(first, at);
-        else if (page == "Player") DisplayPlayer();
+        else
+        {
+            KeepAutoplay();
+            if (page == "Player") DisplayPlayer();
+        }
     }
 
     private async Task ArtistRadio(string artist)

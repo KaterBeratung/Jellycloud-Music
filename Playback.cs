@@ -57,7 +57,8 @@ public sealed partial class MainWindow
             }
             if(repeatMode==2 && queue.Current is { } same)StartTrack(same);
             else if (queue.Move(1, repeatMode==1) is { } next) StartTrack(next);
-            else if (settings.KeepPlaying && queue.Current is { Podcast: null } && Extend() && queue.Move(1, false) is { } more) StartTrack(more);
+            // Gleich geht es weiter, sobald die ähnlichen Titel da sind.
+            else if (WantsAutoplay) WaitForSimilar(atEnd: true);
             else Halt();
         });
         player.MediaFailed += (_, error) => ui.TryEnqueue(() =>
@@ -74,6 +75,8 @@ public sealed partial class MainWindow
             }
             StopSource();
             broke = true;
+            // Ohne Tongerät läge es nicht am Vorschlag.
+            if (HasSpeaker && SkipUnavailable()) return;
             ShowVideo();
             Message(Notice, !HasSpeaker
                 ? NoSpeaker
@@ -110,22 +113,11 @@ public sealed partial class MainWindow
         UpdatePlayer();
     }
 
-    // Endlos-Wiedergabe: zufällige Titel aus der Mediathek anhängen, zuerst solche, die noch nicht dran waren.
-    private bool Extend()
-    {
-        var queued = queue.Items.Select(t => t.Id).ToHashSet();
-        var more = library.Where(t => !queued.Contains(t.Id)).ToArray();
-        // Stand schon alles in der Liste, beginnt die Auswahl von vorn.
-        if (more.Length == 0) more = library.Where(t => t.Id != queue.Current?.Id).ToArray();
-        Random.Shared.Shuffle(more);
-        foreach (var track in more.Take(20)) queue.Insert(track, false);
-        return more.Length > 0;
-    }
-
     private void StopSource()
     {
         loading?.Cancel();
         loading = null;
+        similarWait = null;
         pausing = false;
         timer.Stop();
         player.Pause();
@@ -157,6 +149,8 @@ public sealed partial class MainWindow
         StopSource();
         queue.Set([]);
         playSource = null;
+        history = null;
+        parked = (-1, []);
         others = [];
         LeaveMirror();
         ShowNothing();
@@ -227,8 +221,9 @@ public sealed partial class MainWindow
 
     private void Skip(int step)
     {
-        // Auch wer am Ende weiterklickt, bekommt Neues statt wieder den ersten Titel.
-        if (step > 0 && repeatMode == 0 && settings.KeepPlaying && queue.Current is { Podcast: null } && queue.Index == queue.Items.Count - 1) Extend();
+        // Auch wer am Ende weiterklickt, bekommt Neues statt wieder den ersten Titel. Sind die ähnlichen Titel noch
+        // unterwegs, geht es mit ihnen weiter.
+        if (step > 0 && queue.Index == queue.Items.Count - 1 && WantsAutoplay) { WaitForSimilar(atEnd: Awaiting && ranOut); return; }
         var paused = Resting;
         if (queue.Move(step, true) is { } track) StartTrack(track, paused: paused);
     }
@@ -259,6 +254,8 @@ public sealed partial class MainWindow
         // Wer hier etwas startet, sieht wieder die eigene Leiste.
         LeaveMirror();
         BeginReport();
+        // Beim Wiederholen gehört ein gespielter ähnlicher Titel nicht zur Liste.
+        if (repeatMode != 0) queue.DropAutoplay();
         var ct = request.Token;
         ShowCurrent(track);
         Songs.SelectedItem = track;
@@ -266,6 +263,7 @@ public sealed partial class MainWindow
         if(page=="Player")DisplayPlayer();
         Message(Notice);
         UpdatePlayer();
+        KeepAutoplay();
         try
         {
             // Liegt er schon im Zwischenspeicher, startet er sofort, ohne beim Server nachzufragen.
@@ -374,6 +372,9 @@ public sealed partial class MainWindow
             if (ct.IsCancellationRequested) return;
             StopSource();
             broke = true;
+            // Eine abgelaufene Anmeldung träfe den nächsten genauso.
+            if (ex is not (HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized }
+                or ApiException { Status: System.Net.HttpStatusCode.Unauthorized }) && server?.ServerChanged != true && SkipUnavailable()) return;
             ShowVideo();
             HandleError(ex);
         }
@@ -407,6 +408,8 @@ public sealed partial class MainWindow
 
     private void Toggle(object sender, RoutedEventArgs e)
     {
+        // Wartet das Ende auf ähnliche Titel, heißt ein Druck: anhalten.
+        if (Awaiting && ranOut) { StopWaiting(); return; }
         // Beim pausierten Weiterschalten heißt ein Druck während des Ladens: doch gleich abspielen.
         if (loading != null) { if (hold) hold = false; else StopSource(); UpdatePlayer(); return; }
         if (media == null)
@@ -447,7 +450,7 @@ public sealed partial class MainWindow
         Elapsed.Text = Track.Clock(position);
         Total.Text = Track.Clock(duration);
         var shown = PlayIcon.Glyph;
-        PlayIcon.Glyph = loading != null && !hold ? "\uE71A" : media != null &&
+        PlayIcon.Glyph = loading != null && !hold || Awaiting && ranOut ? "\uE71A" : media != null &&
             session.PlaybackState == MediaPlaybackState.Playing ? "\uF8AE" : "\uF5B0";
         PlayIcon.Margin = new Thickness(PlayIcon.Glyph == "\uF5B0" ? 2 : 0, 0, 0, 0);
         if (shown != PlayIcon.Glyph) Motion.Pop(PlayIcon);
@@ -467,7 +470,11 @@ public sealed partial class MainWindow
             remoteSeek.Start();
         }
         else if (media != null && player.PlaybackSession.CanSeek)
+        {
+            // Wer zurückspult, wartet nicht mehr auf den nächsten.
+            similarWait = null;
             player.PlaybackSession.Position = TimeSpan.FromSeconds(e.NewValue);
+        }
     }
 
     private void Mute(object sender, RoutedEventArgs e)

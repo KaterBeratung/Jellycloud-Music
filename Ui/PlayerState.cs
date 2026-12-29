@@ -26,6 +26,7 @@ public sealed partial class MainWindow
     private void SetSource(string key, string name, Action? open)
     {
         playSource = (key, name, open);
+        queue.Source = name;
         MarkSource();
     }
 

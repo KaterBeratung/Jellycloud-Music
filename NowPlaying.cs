@@ -29,7 +29,7 @@ public sealed partial class MainWindow
         queue.Insert(t,next);
         sought=default;
         if(queue.Current==null && mirror is not { Active: true })StartTrack(queue.Pick(0));
-        else { Message(Notice,(next?"Als Nächstes · ":"Zur Warteschlange hinzugefügt · ")+t.Title); UpdatePlayer(); }
+        else { Message(Notice,(next?"Als Nächstes · ":"Zur Warteschlange hinzugefügt · ")+t.Title); UpdatePlayer(); RefreshQueue(); }
     }
     private void AddQueue(Track[] tracks,bool next)
     {
@@ -42,7 +42,7 @@ public sealed partial class MainWindow
             UpdatePlayer();
             Message(Notice,(next?"Als Nächstes · ":"Zur Warteschlange hinzugefügt · ")+(tracks.Length==1?tracks[0].Title:tracks.Length+" Titel"));
         }
-        if(page=="Player")DisplayPlayer();
+        RefreshQueue();
     }
     // Sofort spielen, ohne die Warteschlange zu ersetzen.
     private void PlayNow(Track track)
@@ -51,39 +51,6 @@ public sealed partial class MainWindow
         if(queue.Current==null)PlayChosen(queue.Pick(0));
         else if(queue.Current.Id!=track.Id && queue.Move(1,true) is { } next)PlayChosen(next);
     }
-    private void QueueContext(UIElement sender,Microsoft.UI.Xaml.Input.ContextRequestedEventArgs e)
-    {
-        if(e.OriginalSource is not FrameworkElement source)return;
-        var container=source as ListViewItem ?? Ancestor<ListViewItem>(source);
-        if(container==null || QueueList.ItemFromContainer(container) is not Track t)return;
-        e.Handled=true;
-        var i=queue.Items.ToList().FindIndex(x=>ReferenceEquals(x,t));
-        var menu=new MenuFlyout();
-        void Item(string label,Action action,bool enabled=true)
-        {
-            var option=new MenuFlyoutItem{Text=label,IsEnabled=enabled};
-            option.Click+=(_,_)=>action();
-            menu.Items.Add(option);
-        }
-        Item("Aus der Warteschlange entfernen",()=>
-        {
-            if(!queue.Remove(i))return;
-            if(t.Suggested)rejected.Add(PlayQueue.SongKey(t));
-            DisplayPlayer();
-        },i!=queue.Index);
-        if(t.Stream is {} entry && server is {LibraryOnly:false}) menu.Items.Add(ServerItem(entry,false));
-        if(t.Podcast==null && t.Artist.Length>0) Item("Link zum Teilen kopieren",()=>Run(()=>ShareTrack(t)));
-        if(FindAlbum(t)!=null)Item("Zum Album",()=>OpenAlbum(t));
-        Item("Zum Künstler",()=>OpenArtist(t));
-        if(ShowInPlaylist(t) is {} shown)menu.Items.Add(shown);
-        menu.ShowAt(container);
-    }
-    private void PickQueue(object sender,ItemClickEventArgs e)
-    {
-        var i=queue.Items.ToList().FindIndex(t=>ReferenceEquals(t,e.ClickedItem));
-        if(i>=0)PlayChosen(queue.Pick(i));
-    }
-
     // Beim Überfahren des kleinen Covers: Pfeile zum Vergrößern, in der großen Ansicht zum Verkleinern.
     private void ShowExpandHint(object sender,RoutedEventArgs e)
     {
@@ -138,20 +105,18 @@ public sealed partial class MainWindow
         Selected(ShowLyrics,playerTab==1);
         Selected(ShowSimilar,playerTab==2);
         Selected(ShowCredits,playerTab==3);
-        QueueList.Visibility=V(playerTab==0);
+        QueueArea.Visibility=V(playerTab==0);
         LyricsList.Visibility=V(playerTab==1);
         ExtraPane.Visibility=V(playerTab>=2);
         ExtraPane.Margin=default;
         TextStatus.Text="";
         LyricsTools.Visibility=Visibility.Collapsed;
-        QueueList.ItemsSource=null;
-        QueueList.ItemsSource=queue.Items;
-        QueueList.SelectedIndex=queue.Index;
-        QueueList.ScrollIntoView(t);
+        if(shownTab!=playerTab) queueScroll=true;
+        if(playerTab==0) RenderQueue();
         if(shownTab!=playerTab)
         {
             shownTab=playerTab;
-            foreach(var pane in new FrameworkElement[]{QueueList,LyricsList,ExtraPane})
+            foreach(var pane in new FrameworkElement[]{QueueArea,LyricsList,ExtraPane})
                 if(pane.Visibility==Visibility.Visible) Motion.Enter(pane,14);
         }
         if(shownTrack!=t.Id)
@@ -179,6 +144,7 @@ public sealed partial class MainWindow
         ShowModes();
         settings.Repeat=repeatMode;
         SaveSettings();
+        RepeatChanged();
         Message(Notice,repeatMode switch {1=>"Warteschlange wiederholen",2=>"Titel wiederholen",_=>"Wiederholung aus"});
     }
 
@@ -197,6 +163,8 @@ public sealed partial class MainWindow
         tick=now;
         if(media==null || queue.Current is not { } t)return;
         var playing=player.PlaybackSession.PlaybackState==MediaPlaybackState.Playing;
+        // In den Verlauf kommt nur, was wirklich läuft, nicht beim angehaltenen Durchklicken.
+        if (playing && !wasPlaying && t.Id!="radio:live") { skipped=0; NoteHistory(t); }
         if (playing && !wasPlaying && t.Podcast==null)
         {
             recent.RemoveAll(x=>x.Id==t.Id);

@@ -134,8 +134,8 @@ public sealed partial class MainWindow
         switch (value.Action)
         {
             // Was andere Geräte befehlen, läuft hier und geht nie über PlayChosen weiter.
-            case "play" when !playing && (loading == null || hold) && queue.Items.Count > 0: Toggle(this, new RoutedEventArgs()); break;
-            case "pause": hold = true; player.Pause(); UpdatePlayer(); break;
+            case "play" when !playing && (loading == null || hold) && !(Awaiting && ranOut) && queue.Items.Count > 0: Toggle(this, new RoutedEventArgs()); break;
+            case "pause": StopWaiting(); hold = true; player.Pause(); UpdatePlayer(); break;
             case "next": Skip(1); break;
             case "previous": Skip(-1); break;
             case "seek" when value.Position is { } to && media != null && player.PlaybackSession.CanSeek:

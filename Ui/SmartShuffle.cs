@@ -64,7 +64,7 @@ public sealed partial class MainWindow
         var list = queue.Version;
         try
         {
-            var seeds = queue.Items.Where(t => !t.Suggested && SmartFits(t)).ToArray();
+            var seeds = queue.Items.Where(t => !t.Suggested && !t.Auto && SmartFits(t)).ToArray();
             Random.Shared.Shuffle(seeds);
             var sources = await Task.WhenAll(seeds.Take(4).Select(SimilarTracks));
             if (closed || list != queue.Version || !queue.Smart || queue.Wanted == 0) return;
@@ -72,7 +72,7 @@ public sealed partial class MainWindow
             var found = Played.Order(queue.Fresh(sources, rejected));
             if (found.Length == 0) return;
             NotePlayed(queue.Suggest(found));
-            if (page == "Player" && playerTab == 0) DisplayPlayer();
+            RefreshQueue();
             UpdatePlayer();
         }
         // Ohne Vorschläge läuft die Liste einfach so weiter.
@@ -97,6 +97,7 @@ public sealed partial class MainWindow
     {
         ShowModes();
         ShowSuggested();
+        RefreshQueue();
         if (settings.Shuffle == queue.Shuffle && settings.SmartShuffle == queue.Smart) return;
         (settings.Shuffle, settings.SmartShuffle) = (queue.Shuffle, queue.Smart);
         SaveSettings();

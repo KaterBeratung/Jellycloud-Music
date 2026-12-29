@@ -37,6 +37,7 @@ public sealed partial class MainWindow
         SettingsPane.SizeChanged += (_,e) => SettingsColumn.Width=Math.Clamp(e.NewSize.Width-56,200,780);
         foreach(var pane in new[]{HomePane,ViewPane,SettingsPane,ExtraPane,SideScroll}) SmoothScroll.Attach(pane);
         // Listen bringen ihren ScrollViewer erst mit, wenn sie sichtbar sind.
+        InitQueueView();
         foreach(var list in new ListViewBase[]{Songs,Tiles,QueueList,LyricsList})
         {
             void Soften(){if(Descendant<ScrollViewer>(list) is {} inner)SmoothScroll.Attach(inner);}
@@ -136,7 +137,8 @@ public sealed partial class MainWindow
         Shelves.Children.Clear();
         Songs.Header=null;
         Unpin();
-        Tiles.ItemsSource=QueueList.ItemsSource=LyricsList.ItemsSource=null;
+        Tiles.ItemsSource=LyricsList.ItemsSource=null;
+        ClearQueueView();
         ViewPane.Content=ExtraPane.Content=null;
         current=null; playerTab=0; playSource=null; similar.Clear();
         foreach(var img in new[]{LargeImage,Backdrop,FeatureImage}) UnloadCover(img,new RoutedEventArgs());
@@ -183,6 +185,8 @@ public sealed partial class MainWindow
         if (remember && (page!=next || detail!=item || current!=view)) trail.Push((page,detail,Search.Text,CurrentScroller()?.VerticalOffset ?? 0,current));
         else if (next=="Home") trail.Clear();
         this.view.Cancel(); this.view.Dispose(); this.view=new CancellationTokenSource();
+        // Beim Öffnen steht in der Wiedergabeliste der laufende Titel oben.
+        if (next=="Player" && page!="Player") queueScroll=true;
         switching=true;
         page=next; detail=item; current=view; detailSort=new(); headerKey="";
         // Video läuft nur, solange man im großen Player gewählt hat.

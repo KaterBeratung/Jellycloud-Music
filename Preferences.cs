@@ -100,7 +100,11 @@ public sealed partial class MainWindow
         settings.Accent = AccentBox.SelectedItem as string ?? settings.Accent;
         settings.CoverBackground = BackdropSwitch.IsOn;
         settings.ResumeQueue = ResumeSwitch.IsOn;
-        settings.KeepPlaying = AutoplaySwitch.IsOn;
+        if (settings.KeepPlaying != AutoplaySwitch.IsOn)
+        {
+            settings.KeepPlaying = AutoplaySwitch.IsOn;
+            AutoplayChanged();
+        }
         settings.ReportListens = ReportSwitch.IsOn;
         settings.LiveActivity = LiveSwitch.IsOn;
         settings.ShowOnDiscord = DiscordSwitch.IsOn;
@@ -164,12 +168,13 @@ public sealed partial class MainWindow
         settings.Repeat = repeatMode;
         if (settings.ResumeQueue && AccountKey is { } account && queue.Items.Count > 0)
         {
-            // Vorschläge der smarten Wiedergabe gehören nicht dazu. Läuft gerade einer, zählt der Titel davor.
-            var own = queue.Items.Where(t => t.Podcast == null && !t.Suggested).ToArray();
-            var at = queue.Current is { Suggested: true }
-                ? queue.Items.Take(queue.Index).LastOrDefault(t => !t.Suggested) ?? own.FirstOrDefault()
-                : queue.Current;
-            settings.Last = new(account, own.Select(t => t.Id).Take(500).ToArray(), at?.Id);
+            // Vorschläge und angehängte Titel gehören nicht dazu, nur der gerade laufende, wenn er in der Mediathek
+            // liegt. Sonst zählt der eigene Titel davor.
+            bool Own(Track t) => t.Podcast == null && !t.Suggested && !t.Auto;
+            var running = queue.Current is { } now && (Own(now) || index.ContainsKey(now.Id)) ? now : null;
+            var own = queue.Items.Where(t => ReferenceEquals(t, running) || Own(t)).ToArray();
+            var at = running ?? queue.Items.Take(queue.Index).LastOrDefault(Own) ?? own.FirstOrDefault();
+            settings.Last = new(account, own.Select(t => t.Id).Take(500).ToArray(), at?.Id, queue.Source);
         }
         if (AppWindow.Presenter is OverlappedPresenter presenter && presenter.State != OverlappedPresenterState.Minimized)
         {
@@ -201,6 +206,7 @@ public sealed partial class MainWindow
         var tracks = Music.Resolve(last.TrackIds, index);
         if (tracks.FirstOrDefault(t => t.Id == last.CurrentId) is not { } current) return;
         queue.Set(tracks, current, keepOrder: true);
+        queue.Source = last.Source;
         ShowCurrent(current);
         UpdatePlayer();
     }

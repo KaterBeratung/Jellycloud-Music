@@ -313,26 +313,59 @@
        </local:WrapPanel>
        <Button x:Name="CollapseButton" Grid.Column="1" VerticalAlignment="Top" Style="{StaticResource IconButton}" AutomationProperties.Name="Player verkleinern" ToolTipService.ToolTip="Player verkleinern" Click="Back"><FontIcon Glyph="&#xE70D;" FontSize="17"/></Button>
       </Grid>
-      <ListView x:Name="QueueList" Grid.Row="1" IsItemClickEnabled="True" ItemClick="PickQueue" ContextRequested="QueueContext">
-       <ListView.ItemTemplate><DataTemplate x:DataType="core:Track">
-        <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="12" Height="60">
-         <Border Width="48" Height="48" CornerRadius="10" Background="#1E1E2A">
-          <Grid><FontIcon Glyph="&#xE8D6;" Foreground="{StaticResource Accent}" FontSize="17"/><Image Stretch="UniformToFill" DataContextChanged="LoadCover" Unloaded="UnloadCover"/><local:PlayBadge/></Grid>
-         </Border>
-         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-          <Grid ColumnDefinitions="Auto,*">
-           <PathIcon Visibility="{x:Bind Suggested}" Data="M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z" Foreground="{StaticResource Accent}" Margin="0,0,7,0" VerticalAlignment="Center" AutomationProperties.Name="Vorschlag"/>
-           <TextBlock Grid.Column="1" Text="{x:Bind Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+      <Grid x:Name="QueueArea" Grid.Row="1">
+       <ListView x:Name="QueueList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="PickQueue" ContextRequested="QueueContext"
+                 CanDragItems="True" CanReorderItems="True" AllowDrop="True" AutomationProperties.Name="Wiedergabeliste">
+        <ListView.Resources>
+         <!-- Die Zeilen leuchten selbst auf, Überschriften und Knöpfe darin nicht als Ganzes. -->
+         <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent"/>
+         <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="Transparent"/>
+         <DataTemplate x:Key="QueueSong" x:DataType="local:QueueRow">
+          <Grid DataContext="{x:Bind Track}" ColumnDefinitions="48,*,Auto,Auto" ColumnSpacing="12" Height="60" Padding="8,0" CornerRadius="16">
+           <Border Width="48" Height="48" CornerRadius="10" Background="#1E1E2A">
+            <Grid><FontIcon Glyph="&#xE8D6;" Foreground="{StaticResource Accent}" FontSize="17"/><Image Stretch="UniformToFill" DataContextChanged="LoadCover" Unloaded="UnloadCover"/><local:PlayBadge/></Grid>
+           </Border>
+           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+            <Grid ColumnDefinitions="Auto,*">
+             <PathIcon Visibility="{x:Bind Track.Suggested}" Data="M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z" Foreground="{StaticResource Accent}" Margin="0,0,7,0" VerticalAlignment="Center" AutomationProperties.Name="Vorschlag"/>
+             <TextBlock Grid.Column="1" Text="{x:Bind Track.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*">
+             <Border Style="{StaticResource QualityChip}" Visibility="{x:Bind Track.HasQuality}"><TextBlock Style="{StaticResource QualityText}" Text="{x:Bind Track.Quality}"/></Border>
+             <local:LinkButton Grid.Column="1" Content="{x:Bind Track.Artist}" Style="{StaticResource Link}" Click="ArtistClick"/>
+            </Grid>
+           </StackPanel>
+           <TextBlock Grid.Column="2" Text="{x:Bind Track.Time}" Foreground="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center"/>
+           <FontIcon Grid.Column="3" Visibility="{x:Bind Movable}" Glyph="&#xE700;" FontSize="14" Width="20" Foreground="#66FFFFFF" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"/>
           </Grid>
-          <Grid ColumnDefinitions="Auto,*">
-           <Border Style="{StaticResource QualityChip}" Visibility="{x:Bind HasQuality}"><TextBlock Style="{StaticResource QualityText}" Text="{x:Bind Quality}"/></Border>
-           <local:LinkButton Grid.Column="1" Content="{x:Bind Artist}" Style="{StaticResource Link}" Click="ArtistClick"/>
+         </DataTemplate>
+         <DataTemplate x:Key="QueueNow" x:DataType="local:QueueRow">
+          <Grid DataContext="{x:Bind Track}" ColumnDefinitions="56,*,Auto" ColumnSpacing="12" Height="68" Padding="8,0" CornerRadius="18" Background="#14FFFFFF">
+           <Border Width="56" Height="56" CornerRadius="12" Background="#1E1E2A">
+            <Grid><FontIcon Glyph="&#xE8D6;" Foreground="{StaticResource Accent}" FontSize="19"/><Image Stretch="UniformToFill" DataContextChanged="LoadCover" Unloaded="UnloadCover"/></Grid>
+           </Border>
+           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+            <TextBlock Text="{x:Bind Track.Title}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Accent}" TextTrimming="CharacterEllipsis"/>
+            <local:LinkButton Content="{x:Bind Track.Artist}" Style="{StaticResource Link}" Click="ArtistClick"/>
+           </StackPanel>
+           <FontIcon Grid.Column="2" Glyph="&#xE767;" FontSize="16" Margin="0,0,6,0" Foreground="{StaticResource Accent}" VerticalAlignment="Center" AutomationProperties.Name="Läuft gerade"/>
           </Grid>
-         </StackPanel>
-         <TextBlock Grid.Column="2" Text="{x:Bind Time}" Foreground="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center"/>
-        </Grid>
-       </DataTemplate></ListView.ItemTemplate>
-      </ListView>
+         </DataTemplate>
+         <DataTemplate x:Key="QueuePart" x:DataType="local:QueueRow"><Border/></DataTemplate>
+        </ListView.Resources>
+        <ListView.ItemContainerStyle>
+         <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+          <Setter Property="Padding" Value="0"/>
+          <Setter Property="MinHeight" Value="0"/>
+          <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+         </Style>
+        </ListView.ItemContainerStyle>
+       </ListView>
+       <!-- Die stehende Überschrift, sobald die in der Liste oben hinausgescrollt ist. -->
+       <Border x:Name="QueuePin" VerticalAlignment="Top" Visibility="Collapsed" CornerRadius="0,0,18,18">
+        <Border.Background><AcrylicBrush TintColor="#121216" TintOpacity="0.92" FallbackColor="#F5121216"/></Border.Background>
+       </Border>
+      </Grid>
       <ListView x:Name="LyricsList" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True" ItemClick="JumpLine" ContainerContentChanging="LyricRow" Padding="0,0,0,40">
        <ListView.ItemTemplate><DataTemplate x:DataType="core:Line"><TextBlock Text="{x:Bind Words}" TextWrapping="Wrap" Margin="0,9" FontSize="28" FontWeight="Bold" Foreground="White"/></DataTemplate></ListView.ItemTemplate>
       </ListView>
@@ -389,7 +422,7 @@
          <ToggleSwitch x:Name="ResumeSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Letzte Wiedergabe merken"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Endlos weiterspielen"/><TextBlock Text="Nach dem letzten Titel folgen zufällige aus der Mediathek" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="Endlos weiterspielen"/><TextBlock Text="Danach laufen ähnliche Titel weiter" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
          <ToggleSwitch x:Name="AutoplaySwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Endlos weiterspielen"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">

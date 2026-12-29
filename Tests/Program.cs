@@ -122,6 +122,102 @@ try
 }
 finally { File.Delete(playedFile); }
 
+// Endlos weiterspielen: ähnliche Titel hinter der eigenen Liste
+CheckAutoplay();
+void CheckAutoplay()
+{
+    Track[] Named(string prefix, int n) => Enumerable.Range(0, n).Select(i => new Track(prefix + i, prefix + " " + i, prefix, "", 1)).ToArray();
+    string Ids(IEnumerable<Track> list) => string.Join(" ", list.Select(t => t.Id));
+    var endless = new PlayQueue();
+    endless.Set(Named("o", 3), keepOrder: true);
+    endless.Pick(0);
+    endless.AppendAutoplay(Named("a", 3));
+    Check(Ids(endless.UpcomingOwn) == "o1 o2" && Ids(endless.UpcomingAuto) == "a0 a1 a2" && endless.UpcomingAuto.All(t => t.Auto),
+        "Ähnliche Titel stehen markiert hinter den eigenen");
+    endless.Insert(Named("z", 1)[0], false);
+    endless.Insert(Named("n", 1)[0], true);
+    Check(Ids(endless.Items) == "o0 n0 o1 o2 z0 a0 a1 a2", "„Zuletzt spielen“ kommt vor den ähnlichen Titeln, „Als Nächstes“ direkt nach dem laufenden");
+    Check(endless.Remove(1) && endless.Remove(3) && Ids(endless.Items) == "o0 o1 o2 a0 a1 a2", "Entfernen lässt die Teile, wie sie sind");
+
+    endless.SetShuffle(true);
+    var tailKept = Ids(endless.UpcomingAuto) == "a0 a1 a2" && endless.UpcomingOwn.Length == 2;
+    endless.SetShuffle(false);
+    Check(tailKept && Ids(endless.Items) == "o0 o1 o2 a0 a1 a2", "Mischen und Zurück lassen die ähnlichen Titel hinten");
+    endless.Pick(4);
+    endless.SetShuffle(true);
+    var afterMix = Ids(endless.Items.Take(1)) == "a1" && Ids(endless.UpcomingAuto) == "a2" && endless.UpcomingOwn.Length == 3;
+    endless.SetShuffle(false);
+    Check(afterMix && Ids(endless.Items) == "o0 o1 o2 a1 a2" && endless.Current!.Id == "a1", "Läuft ein ähnlicher Titel, fallen die gespielten beim Mischen weg und er bleibt");
+
+    var blend = new PlayQueue();
+    blend.Set(Named("o", 5), keepOrder: true);
+    blend.Pick(0);
+    blend.AppendAutoplay(Named("a", 3));
+    blend.SetSmart(true);
+    var ownWanted = blend.Wanted;
+    blend.Suggest(Named("v", 5));
+    Check(ownWanted == 1 && blend.UpcomingOwn.Count(t => t.Suggested) == 1 && blend.UpcomingAuto.Length == 3 && !blend.UpcomingAuto.Any(t => t.Suggested),
+        "Smarte Vorschläge stehen nur im eigenen Teil");
+
+    var drop = new PlayQueue();
+    drop.Set(Named("o", 2), keepOrder: true);
+    drop.Pick(0);
+    drop.AppendAutoplay(Named("a", 3));
+    drop.Pick(2);
+    var gone = drop.DropAutoplay();
+    Check(Ids(gone) == "a1 a2" && Ids(drop.Items) == "o0 o1 a0" && drop.Current!.Id == "a0", "Beim Wiederholen verschwinden sie, der laufende bleibt, die noch offenen kommen zurück");
+    drop.Set(drop.Items.ToArray(), keepOrder: true);
+    Check(!drop.Items.Any(t => t.Auto), "Eine neu gesetzte Liste hat keine ähnlichen Titel");
+
+    var sorted = new PlayQueue();
+    sorted.Set(Named("o", 4), keepOrder: true);
+    sorted.Pick(0);
+    sorted.AppendAutoplay(Named("a", 3));
+    Check(sorted.Reorder(3, 1) && Ids(sorted.Items) == "o0 o3 o1 o2 a0 a1 a2", "Ziehen sortiert die eigenen Titel");
+    Check(sorted.Reorder(1, 6) && Ids(sorted.Items) == "o0 o1 o2 o3 a0 a1 a2", "Ein eigener Titel rutscht nicht unter die ähnlichen");
+    Check(sorted.Reorder(6, 0) && Ids(sorted.Items) == "o0 o1 o2 o3 a2 a0 a1" && !sorted.Reorder(0, 2), "Ein ähnlicher Titel rückt nicht über die eigenen, der laufende bleibt");
+
+    var seeded = sorted.Seeds(_ => true);
+    Check(seeded.Length == 4 && seeded[0].Id == "o0" && seeded.Skip(1).All(t => t.Id.StartsWith('o') && t.Id != "o0"), "Ausgangspunkte: der laufende und bis zu drei eigene");
+
+    var short1 = new PlayQueue();
+    short1.Set(Named("o", 1), keepOrder: true);
+    short1.Pick(0);
+    var heardOnce = new PlayedSongs("s", "u", []).With(Named("x", 2)[0]);
+    var mixed = short1.Autoplay([Named("x", 12), Named("y", 12)], new HashSet<string> { PlayQueue.SongKey(Named("y", 1)[0]) }, heardOnce, Named("lib", 30));
+    Check(mixed.Length == PlayQueue.AutoplayBatch && mixed[0].Id == "x1" && mixed[1].Id == "y1" && !mixed.Any(t => t.Id is "x0" or "y0" || t.Id.StartsWith("lib")),
+        "Nachfüllen: reihum, 15 Stück, Gehörtes hinten, Entferntes gar nicht");
+    var fallback = short1.Autoplay([[]], new HashSet<string>(), heardOnce, Named("lib", 30));
+    Check(fallback.Length == 15 && fallback.All(t => t.Id.StartsWith("lib")), "Findet sich nichts Ähnliches und kommt sonst nichts, hilft die Mediathek");
+    short1.Insert(Named("o", 2)[1], false);
+    Check(short1.Autoplay([[]], new HashSet<string>(), heardOnce, Named("lib", 30)).Length == 0, "Folgt noch etwas, kommt nichts Zufälliges");
+
+    var streamed = new Track("stream-1", "Netz", "A", "", 1) { Stream = new CatalogEntry(JsonDocument.Parse("{}").RootElement) };
+    var trail = new PlayHistory("srv", "u");
+    var library = Named("h", 150);
+    foreach (var t in library) trail.Add(t);
+    Check(!trail.Add(library[^1]) && trail.Tracks(new Dictionary<string, Track>()).Length == PlayHistory.Limit, "Verlauf: höchstens 100, nie derselbe zweimal hintereinander");
+    trail.Add(streamed);
+    trail.Add(new Track(@"C:\x.mp3", "Datei", "", "", 1, LocalPath: @"C:\x.mp3"));
+    var historyFile = Path.Combine(Path.GetTempPath(), "jc-history-" + Guid.NewGuid().ToString("N") + ".json");
+    try
+    {
+        HistoryStore.Save(historyFile, trail);
+        var back = HistoryStore.Load(historyFile, "srv", "u");
+        var known = library.ToDictionary(t => t.Id);
+        Check(back.Tracks(known).Length == 98 && back.Tracks(known)[^1].Id == "h149" && !back.Tracks(known).Any(t => t.Id == "stream-1"),
+            "Über den Neustart bleiben nur Titel der Mediathek");
+        Check(HistoryStore.Load(historyFile, "srv", "anderer").Tracks(known).Length == 0, "Der Verlauf gehört zum Konto");
+        back.Clear("h149");
+        Check(back.Tracks(known).Select(t => t.Id).SequenceEqual(["h149"]), "„Entfernen“ leert den Verlauf, der laufende Titel bleibt stehen");
+        back.Clear(null);
+        Check(back.Tracks(known).Length == 0, "Ohne laufenden Titel ist der Verlauf ganz leer");
+        HistoryStore.Clear(historyFile);
+        Check(!File.Exists(historyFile), "Abmelden entfernt den Verlauf");
+    }
+    finally { File.Delete(historyFile); }
+}
+
 Check(api.SignedIn && api.Admin, "Mit Passwort zusätzlich Web-Sitzung für die Verwaltung");
 await api.Post("api/users", new { username = "neu" }, default);
 Check(handler.Cookie == "downtify_session=web-1" && handler.Bearer == null && handler.Body.Contains("\"username\":\"neu\""), "Verwaltung nur mit Sitzung, ohne Geräteschlüssel");

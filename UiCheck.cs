@@ -476,9 +476,9 @@ public sealed partial class MainWindow
         LyricsReset(this,new RoutedEventArgs());
         ShowExpandHint(this,new RoutedEventArgs()); await shot("hint"); HideExpandHint(this,new RoutedEventArgs());
         QueueView(ExpandButton,new RoutedEventArgs()); await shot("collapsed");
-        // Am Ende der Warteschlange muss es zufällig weitergehen.
+        // „Weiter“ am Ende der Warteschlange: ähnliche Titel abwarten und dann weiterspielen.
         Go("Tracks"); PlayFrom(visible[^1]); await Task.Delay(1500);
-        var before=queue.Items.Count; var last=queue.Index; Skip(1); await Task.Delay(1500);
+        var before=queue.Items.Count; var last=queue.Index; Skip(1); await Task.Delay(4000);
         File.AppendAllText("obj/pages.log",$"Ende der Liste: Titel {before}→{queue.Items.Count}, Stelle {last}→{queue.Index}, läuft {queue.Current?.Title}"+Environment.NewLine);
     }
     // Kopfzeile beim Scrollen, Spaltenköpfe, „Playlist bearbeiten“, Seitenleiste und Abstände.
