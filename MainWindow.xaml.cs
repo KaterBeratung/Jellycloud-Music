@@ -41,6 +41,8 @@ public sealed partial class MainWindow : Window
         var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         int w = Math.Min((int)(1180 * scale), area.Width - 40);
         int h = Math.Min((int)(760 * scale), area.Height - 40);
+        // Vor allem anderen, was am Fenster scheitern kann: Danach lässt sich ein Absturz nachstellen.
+        CrashLog.Note($"Bildschirm {area.Width}×{area.Height} · Skalierung {scale:0.##} · Textgröße {new Windows.UI.ViewManagement.UISettings().TextScaleFactor:0.##}");
         if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
         {
             presenter.PreferredMinimumWidth = Math.Min(w, (int)(490 * scale));
@@ -59,7 +61,12 @@ public sealed partial class MainWindow : Window
         InitLastState();
         DownloadsIcon.Child = Icons.Make(Icons.ToServer, 17);
         try { remembered = SessionStore.Read(); }
-        catch { Message(LoginError, "Die gespeicherte Anmeldung konnte nicht gelesen werden."); }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Gespeicherte Anmeldung", ex);
+            Message(LoginError, "Die gespeicherte Anmeldung konnte nicht gelesen werden.");
+        }
+        CrashLog.Hide(remembered?.Address, remembered?.User);
         InitCache();
 #if TEST_BUILD
         InitTestBuild();
@@ -82,13 +89,28 @@ public sealed partial class MainWindow : Window
             lifetime.Cancel();
             server?.Dispose();
             ShutdownPlayer();
+            CrashLog.Note("Beendet");
         };
+        Root.Loaded += NoteStart;
         Root.Loaded += Restore;
         Root.Loaded += (_, _) => Breathe(Welcome.Visibility == Visibility.Visible);
         Root.Loaded += StartUpdates;
 #if DEBUG
         if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_FIXTURE")=="1") Root.Loaded+=ShowFixture;
 #endif
+    }
+
+    // Fehlt im Protokoll nach „geladen“ das „läuft“, ist die App beim Start gescheitert, auch ohne Fehlermeldung.
+    private async void NoteStart(object sender, RoutedEventArgs e)
+    {
+        Root.Loaded -= NoteStart;
+        CrashLog.Note($"Oberfläche geladen · gemerkte Anmeldung: {(remembered != null ? "ja" : "nein")}");
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10), lifetime.Token);
+            CrashLog.Note("Läuft seit 10 Sekunden");
+        }
+        catch (OperationCanceledException) { }
     }
 
     private void StartUpdates(object sender, RoutedEventArgs e)
@@ -194,7 +216,7 @@ public sealed partial class MainWindow : Window
             OpenOffline.Visibility = V(offline.Read().Length > 0);
         }
         catch { OpenOffline.Visibility = Visibility.Collapsed; }
-        if (OpenLastState(saved)) return;
+        if (OpenLastState(saved)) { CrashLog.Note("Letzter Stand angezeigt"); return; }
         ShowStart();
         await LoginAsync(saved);
     }

@@ -1439,6 +1439,47 @@ finally { if (Directory.Exists(cacheRoot)) Directory.Delete(cacheRoot, true); }
     finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
 }
 
+CrashProtocol();
+
+// ---------- Absturzprotokoll ----------
+static void CrashProtocol()
+{
+    var folder = Path.Combine(Path.GetTempPath(), "jc-protokoll-" + Guid.NewGuid().ToString("N"));
+    var file = Path.Combine(folder, "protokoll.log");
+    try
+    {
+        CrashLog.Open(file);
+        CrashLog.Hide("https://musik.example.org:8443/basis/", "heimkonto");
+        var dirty = CrashLog.Clean("GET https://andere.example.org/a?sig=abc ging nicht, ebenso 192.168.10.20:8000 und nas.fritz.box:8123; " +
+            "Konto heimkonto an musik.example.org; Authorization: Bearer q1w2e3 token=r4t5z6 Schlüssel 9f8e7d6c5b4a39281706f5e4d3c2b1a0");
+        Check(!new[] { "andere.example", "sig=abc", "192.168", "fritz", "heimkonto", "musik.example", "q1w2e3", "r4t5z6", "9f8e7d6c" }.Any(dirty.Contains),
+            "Protokoll: Adressen, Konto und Schlüssel werden ersetzt");
+        Check(CrashLog.Clean("Version=10.0.0.0 ms-appx:///MainWindow.xaml Windows 10.0.26100.0 DispatcherQueueSynchronizationContext") ==
+            "Version=10.0.0.0 ms-appx:///MainWindow.xaml Windows 10.0.26100.0 DispatcherQueueSynchronizationContext",
+            "Protokoll: Versionen, XAML-Pfade und Typnamen bleiben lesbar");
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Check(!CrashLog.Clean("Datei " + Path.Combine(profile, "Musik", "a.mp3")).Contains(profile), "Protokoll: kein Benutzerordner");
+        try
+        {
+            try { throw new IOException("innen an https://musik.example.org/x"); }
+            catch (IOException inner) { throw new InvalidOperationException("außen", inner); }
+        }
+        catch (Exception ex) { CrashLog.Error("Probe", ex, "Zusatz heimkonto"); }
+        var text = File.ReadAllText(file);
+        Check(text.Contains("FEHLER · Probe") && text.Contains("Zusatz <privat>") && text.Contains("System.InvalidOperationException (0x80131509): außen")
+            && text.Contains("System.IO.IOException") && text.Contains("CrashProtocol") && !text.Contains("musik.example") && !text.Contains("heimkonto"),
+            "Protokoll: Fehlerart, Nummer, Ursache und Aufrufweg stehen drin");
+        for (var i = 0; i < 2000; i++) CrashLog.Note($"Zeile {i} " + new string('x', 80));
+        var full = File.ReadAllText(file);
+        Check(new FileInfo(file).Length < 70 * 1024 && full.Contains("Zeile 1999 ") && !full.Contains("Zeile 0 ") && full.StartsWith("20"),
+            "Protokoll: bleibt klein und behält das Neueste");
+        CrashLog.Open(Path.Combine(file, "geht-nicht.log"));
+        CrashLog.Note("x");
+        Check(true, "Protokoll: nicht schreibbar beendet nichts");
+    }
+    finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+}
+
 // „Gemerkt“ auf dem Server, wahlweise ablehnend oder nicht erreichbar.
 sealed class SavedServer : HttpMessageHandler
 {

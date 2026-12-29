@@ -1,3 +1,4 @@
+using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 
 namespace JellycloudMusic;
@@ -5,11 +6,25 @@ namespace JellycloudMusic;
 public sealed partial class App : Application
 {
     private Window? window;
-    public App() => InitializeComponent();
+    public App()
+    {
+        // Nur festhalten; die App verhält sich bei einem Fehler wie bisher.
+        UnhandledException += (_, e) => CrashLog.Error("Oberfläche", e.Exception, e.Message);
+        InitializeComponent();
+    }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        window = new MainWindow();
-        window.Activate();
+        try
+        {
+            window = new MainWindow();
+            window.Activate();
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Error("Fensteraufbau", ex);
+            throw;
+        }
+        CrashLog.Note("Fenster geöffnet");
     }
 }

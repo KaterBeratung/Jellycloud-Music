@@ -42,7 +42,7 @@ if ($Action -in 'Pack','Release') {
     dotnet vpk download github --repoUrl $repository -o .\out\release
     dotnet vpk pack --packId KaterBeratung.JellycloudMusic --packVersion $version `
         --packDir .\out\publish --mainExe JellycloudMusic.exe --outputDir .\out\release --runtime win-x64 `
-        --packTitle 'Jellycloud Music' --packAuthors KaterBeratung --icon .\Assets\Jellycloud.ico `
+        --packTitle 'Jellycloud Music' --packAuthors Jellycloud --icon .\Assets\Jellycloud.ico `
         --releaseNotes .\RELEASE_NOTES.md
     Stop-OnError
     # Die Downloads heißen ohne Herausgeber davor. Die Paketkennung bleibt, sonst reißen die Updates ab.
