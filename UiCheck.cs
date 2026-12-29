@@ -214,7 +214,7 @@ public sealed partial class MainWindow
     private async Task CaptureOnline(string query,Func<string,Task> shot)
     {
         var api=server!;
-        Open(OnlineSearchView(query)); await Task.Delay(9000); await shot("search");
+        ShowSearch(query); await Task.Delay(9000); await shot("search");
         if(Environment.GetEnvironmentVariable("JELLYCLOUD_UI_DEEZER")=="1"){await CaptureDeezer(shot);return;}
         Open(ArtistView(null,query)); await Task.Delay(9000); await shot("artist");
         Press(n=>n=="Mehr anzeigen"); await Task.Delay(1500); ViewPane.ChangeView(null,380,null,true); await Task.Delay(1500); await shot("artistmore");
@@ -333,7 +333,7 @@ public sealed partial class MainWindow
         void Log(string text)=>File.AppendAllText("obj/pages.log",text+Environment.NewLine);
         var found=await FindPlaylists("lofi",default);
         Log($"Deezer: {found.Length} Playlists, erste: {found.FirstOrDefault()?.Tracks} Titel");
-        Open(OnlineSearchView("lofi")); await Task.Delay(9000);
+        ShowSearch("lofi"); await Task.Delay(9000);
         Bottom(ViewPane); await Task.Delay(2500); Bottom(ViewPane); await shot("deezersearch");
         var searchOffset=ViewPane.VerticalOffset;
         Open(LinkView(found[0].Url)); await Task.Delay(9000); await shot("deezerlist");
@@ -389,7 +389,7 @@ public sealed partial class MainWindow
         ViewPane.ChangeView(null,900,null,true); await Hovered("hover-artist2",4000);
         Open(DiscoverView()); await Hovered("hover-discover",9000);
         Open(DownloadsView()); await Hovered("hover-downloads");
-        Open(OnlineSearchView("lofi")); await Task.Delay(9000); ViewPane.ChangeView(null,ViewPane.ScrollableHeight*.45,null,true); await Hovered("hover-search",1500);
+        ShowSearch("lofi"); await Task.Delay(9000); if(CurrentScroller() is {} found2) found2.ChangeView(null,found2.ScrollableHeight*.45,null,true); await Hovered("hover-search",1500);
         Go("Tracks"); PlayFrom(visible[0]); await Task.Delay(1500);
         QueueView(this,new RoutedEventArgs()); SimilarView(this,new RoutedEventArgs()); await Hovered("hover-similar",3500);
     }

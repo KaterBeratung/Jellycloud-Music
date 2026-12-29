@@ -143,6 +143,7 @@ public sealed partial class MainWindow
         current=null; playerTab=0; playSource=null; similar.Clear();
         foreach(var img in new[]{LargeImage,Backdrop,FeatureImage}) UnloadCover(img,new RoutedEventArgs());
         Search.Text="";
+        ResetSearch();
         FeatureTitle.Text="";
         BigTitle.Content=BigArtist.Content=Credit.Content="";
         resume.Clear(); ResetReports();
@@ -311,7 +312,8 @@ public sealed partial class MainWindow
         Songs.Visibility=V(!tile);
         BrowseHeader.Visibility=V(page!="Detail");
         SearchBar.Visibility=V(page=="Search");
-        CatalogButton.Visibility=V(server is { LibraryOnly:false });
+        Search.PlaceholderText=server is { LibraryOnly:false } ? "Titel, Künstler, Album oder Link" : "Titel, Künstler oder Album";
+        Order.Visibility=Visibility.Visible;
         NewList.Visibility=V(page=="Lists" && (server?.CanEdit ?? true));
         DetailMenu.Visibility=V(page=="Podcasts" && server!=null || page=="Lists" && server!=null);
         PlayRow.Visibility=V(!tile);
@@ -451,10 +453,18 @@ public sealed partial class MainWindow
         if(order.Key==SortKey.Default && page is not ("Recent" or "Likes" or "Detail")) order=order with {Key=SortKey.Artist};
         visible=Sorting.Tracks(PlayQueue.Filter(pool,Search.Text),order);
         Songs.Visibility=Visibility.Visible;
+        var query=Search.Text.Trim();
+        if(query!=searchShown) { searchShown=query; searchAll=false; }
         BuildHeader();
-        Songs.ItemsSource=visible;
+        Songs.ItemsSource=SearchRows(query);
         Songs.SelectedItem=queue.Current;
-        Empty.Text=visible.Length!=0 || page=="Detail" || page=="Search" && Search.Text.Trim().Length>0 ? "" : Search.Text.Trim().Length>0 ? "Keine Treffer für „"+Search.Text.Trim()+"“." : page switch {
+        ArrangeSearch();
+        // Ohne eigene Treffer spricht bei der Suche der Katalog; ohne Katalog steht es mitten auf der Seite.
+        var searching=page=="Search" && query.Length>0;
+        var none=searching && visible.Length==0;
+        if(page=="Search") PlayRow.Visibility=Order.Visibility=V(!none);
+        var nothing=none && !CatalogAllowed && LibraryShelves(query) is { People.Length:0, Records.Length:0 };
+        Empty.Text=visible.Length!=0 || page=="Detail" || searching && !nothing ? "" : query.Length>0 ? "Keine Treffer für „"+query+"“." : page switch {
             "Recent"=>"Noch keine Wiedergabe in dieser Sitzung.",
             "Likes"=>"Über das Herz neben einem Titel zu Favoriten hinzufügen.",
             "Offline"=>"Über „Auf diesem PC speichern“ in den Titeloptionen.",
@@ -465,7 +475,7 @@ public sealed partial class MainWindow
             headNone.Text="Keine Treffer für „"+Search.Text.Trim()+"“.";
             headNone.Visibility=V(visible.Length==0 && Search.Text.Trim().Length>0);
         }
-        Summary.Text=visible.Length+" Titel";
+        Summary.Text=none ? "" : visible.Length+" Titel";
         PlayAll.IsEnabled=ShuffleAll.IsEnabled=visible.Length>0;
     }
 
@@ -479,14 +489,11 @@ public sealed partial class MainWindow
         var panel=new StackPanel{Spacing=18,Margin=new Thickness(0,0,0,4)};
         if(page=="Search" && query.Length>0)
         {
-            var people=artists.Where(a=>a.Name.Contains(query,StringComparison.OrdinalIgnoreCase)).ToArray();
-            var records=albums.Where(a=>a.Name.Contains(query,StringComparison.OrdinalIgnoreCase)
-                || a.Subtitle.Contains(query,StringComparison.OrdinalIgnoreCase)).ToArray();
-            if(people.Length>0) panel.Children.Add(Inset(Section("Künstler",people)));
-            if(records.Length>0) panel.Children.Add(Inset(Section("Alben",records)));
-            if(server is {LibraryOnly:false})
-                panel.Children.Add(OnlineHint(query));
-            if(people.Length+records.Length>0)
+            var (people,records)=LibraryShelves(query);
+            if(people.Length+records.Length+visible.Length>0) panel.Children.Add(Inset(SearchTitle("In deiner Mediathek")));
+            if(people.Length>0) panel.Children.Add(Inset(Section("Künstler",people.Take(ArtistsShown))));
+            if(records.Length>0) panel.Children.Add(Inset(Section("Alben",records.Take(AlbumsShown))));
+            if(people.Length+records.Length>0 && visible.Length>0)
                 panel.Children.Add(new TextBlock{Text="Titel",FontSize=21,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Margin=new Thickness(12,4,0,0)});
         }
         else if(page=="Detail" && detail is { } open)
@@ -498,7 +505,7 @@ public sealed partial class MainWindow
                 if(records.Length>0) panel.Children.Add(Inset(Section("Alben",records,all:true)));
             }
         }
-        panel.Children.Add(ColumnHead());
+        if(page!="Search" || query.Length==0 || visible.Length>0) panel.Children.Add(ColumnHead());
         Songs.Header=panel;
     }
 

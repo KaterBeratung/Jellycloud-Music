@@ -35,7 +35,7 @@ public sealed partial class MainWindow
             if (key.Length == 0)
             {
                 kit.Title(name, "Kein passender Künstler gefunden.", "KÜNSTLER");
-                kit.Actions(kit.Button("Nach „" + name + "“ suchen", () => { Open(OnlineSearchView(name)); return Task.CompletedTask; }, "\uE721", true));
+                kit.Actions(kit.Button("Nach „" + name + "“ suchen", () => { ShowSearch(name); return Task.CompletedTask; }, "\uE721", true));
                 return;
             }
             var data = await kit.Api.Get($"api/finder/artist?artist_id={Downtify.Q(key)}&lang=de", kit.Ct);

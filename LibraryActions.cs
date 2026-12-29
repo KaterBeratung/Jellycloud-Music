@@ -296,15 +296,9 @@ public sealed partial class MainWindow
 
     private void SearchKey(object sender,KeyRoutedEventArgs e)
     {
-        if(e.Key==VirtualKey.Enter && server is {LibraryOnly:false})
-        {e.Handled=true; CatalogSearch(sender,e);}
-    }
-    // Sucht außerhalb der Mediathek; dort lässt sich alles direkt hören und laden.
-    private void CatalogSearch(object sender,RoutedEventArgs e)
-    {
-        var q=Search.Text.Trim();
-        if(q.Length==0){Search.Focus(FocusState.Programmatic);return;}
-        OpenOnline(q);
+        if(e.Key!=VirtualKey.Enter || !CatalogAllowed) return;
+        e.Handled=true;
+        SearchNow();
     }
     private async void DownloadEpisode(Track t,bool play)
     {

@@ -207,20 +207,10 @@ public sealed partial class MainWindow
         return grid;
     }
 
-    private void OpenOnline(string query) =>
-        Open(query.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || query.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-            ? LinkView(query) : OnlineSearchView(query));
-
-    private FrameworkElement OnlineHint(string query)
+    private void OpenOnline(string query)
     {
-        var button = new PillButton
-        {
-            Content = "Auch außerhalb der Mediathek nach „" + query + "“ suchen", Style = (Style)Application.Current.Resources["Pill"],
-            HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(20, 0, 20, 0), Margin = new Thickness(12, 0, 0, 0),
-            MinHeight = 38, Height = 38
-        };
-        button.Click += (_, _) => OpenOnline(query);
-        return button;
+        if (IsLink(query)) Open(LinkView(query));
+        else ShowSearch(query);
     }
 
     // ---------- Entdecken ----------
@@ -290,32 +280,7 @@ public sealed partial class MainWindow
         OnlineSongs(kit, rows, "Ähnlich wie " + title, () => Open(SimilarPage(artist, title)));
     });
 
-    // ---------- Online-Suche ----------
-
-    private View OnlineSearchView(string query) => new("Discover", async kit =>
-    {
-        kit.Title("Suche: " + query, "Treffer außerhalb deiner Mediathek", "ONLINE");
-        kit.Add((FrameworkElement)OnlineBox(query));
-        var playlists = FindPlaylists(query, kit.Ct);
-        var finder = await Optional(kit.Api.Get($"api/finder/search?query={Downtify.Q(query)}&limit=25", kit.Ct), kit.Ct);
-        var songs = await FindOnServer(Entries(finder.Items("songs")), kit.Ct);
-        kit.Rail("Künstler", finder.Items("artists").Select(ArtistTile));
-        if (songs.Length > 0)
-        {
-            kit.Heading("Songs");
-            OnlineSongs(kit, songs.Take(10).ToArray(), "Suche „" + query + "“", () => Open(OnlineSearchView(query)));
-        }
-        kit.Rail("Alben, Singles und EPs", finder.Items("albums").Select(AlbumTile));
-        var found = await playlists;
-        kit.Rail("Playlists bei Deezer", found.Select(DeezerTile));
-        var video = await FindOnServer(await kit.Api.SearchCatalog(query, kit.Ct), kit.Ct);
-        if (video.Length > 0)
-        {
-            kit.Heading("Auf YouTube Music");
-            OnlineSongs(kit, video.Take(12).ToArray(), "Suche „" + query + "“", () => Open(OnlineSearchView(query)));
-        }
-        if (songs.Length == 0 && video.Length == 0 && found.Length == 0) kit.Note("Nichts gefunden.");
-    });
+    // ---------- Playlists bei Deezer ----------
 
     // Ohne Antwort von Deezer bleibt die übrige Suche vollständig.
     private static async Task<DeezerPlaylist[]> FindPlaylists(string query, CancellationToken ct)
@@ -411,6 +376,7 @@ public sealed partial class MainWindow
         var found = await api.Get($"api/finder/search?query={Downtify.Q(query)}&limit=15", lifetime.Token);
         if (api != server) return;
         var match = found.Items("albums").FirstOrDefault(a => a.Str("name").Equals(album, StringComparison.OrdinalIgnoreCase));
-        Open(match.Str("url") is { Length: > 0 } url ? LinkView(url) : OnlineSearchView(query));
+        if (match.Str("url") is { Length: > 0 } url) Open(LinkView(url));
+        else ShowSearch(query);
     }
 }

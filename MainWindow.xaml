@@ -214,9 +214,8 @@
       <Button x:Name="NewList" Style="{StaticResource IconButton}" AutomationProperties.Name="Playlist erstellen" ToolTipService.ToolTip="Playlist erstellen" Click="NewPlaylist" Grid.Column="3" Background="#26FFFFFF"><FontIcon Glyph="&#xE710;" FontSize="17"/></Button>
       <Button x:Name="DetailMenu" Grid.Column="4" Style="{StaticResource IconButton}" Background="#1CFFFFFF" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="Weitere Optionen" ToolTipService.ToolTip="Weitere Optionen" Click="DetailMenuClick"><FontIcon Glyph="&#xE712;" FontSize="16"/></Button>
      </Grid>
-     <Grid Grid.Row="1" x:Name="SearchBar" ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="30,0,30,10">
-      <TextBox x:Name="Search" PlaceholderText="Titel, Künstler oder Album" AutomationProperties.Name="Mediathek durchsuchen" Padding="16,10" TextChanged="QueryChanged" KeyDown="SearchKey"/>
-      <local:PillButton Grid.Column="1" x:Name="CatalogButton" Content="Katalog durchsuchen" Style="{StaticResource Pill}" Padding="18,0" Click="CatalogSearch"/>
+     <Grid Grid.Row="1" x:Name="SearchBar" Margin="30,0,30,10">
+      <TextBox x:Name="Search" PlaceholderText="Titel, Künstler oder Album" AutomationProperties.Name="Suchen" Padding="16,10" TextChanged="QueryChanged" KeyDown="SearchKey"/>
      </Grid>
      <Grid Grid.Row="2">
       <GridView x:Name="Tiles" Margin="18,0" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OpenShelf">
