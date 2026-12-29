@@ -47,6 +47,10 @@
    <SolidColorBrush x:Key="SliderThumbBackground" Color="#CBC2FF"/>
    <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#CBC2FF"/>
    <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#CBC2FF"/>
+   <!-- Reglergriff: 20 ist bei 100, 125, 150 und 175 % eine ganze Zahl an Pixeln. Siehe RoundThumb. -->
+   <x:Double x:Key="SliderHorizontalThumbWidth">20</x:Double>
+   <x:Double x:Key="SliderHorizontalThumbHeight">20</x:Double>
+   <CornerRadius x:Key="SliderThumbCornerRadius">10</CornerRadius>
    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#CBC2FF"/>
    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#CBC2FF"/>
    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#CBC2FF"/>

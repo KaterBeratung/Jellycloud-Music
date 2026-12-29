@@ -1,5 +1,8 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 using Windows.UI;
 
 namespace JellycloudMusic;
@@ -26,6 +29,19 @@ public sealed partial class MainWindow
 
     private static void Paint(string key, Color color) =>
         ((SolidColorBrush)Application.Current.Resources[key]).Color = color;
+
+    // Die Windows-Vorlage zeichnet den Ring eines Reglergriffs 2 px über den Griff hinaus. Je nach Skalierung wird
+    // dieser Überstand abgeschnitten und der Punkt eckig. Hier ist der Ring genau so groß wie der Griff (App.xaml).
+    private static void RoundThumb(Slider slider) => slider.SizeChanged += (_, _) =>
+    {
+        if (Descendant<Thumb>(slider) is not { } thumb) return;
+        thumb.ApplyTemplate();
+        if (Descendant<Border>(thumb) is { } ring) ring.Margin = new Thickness(0);
+        // Die gefüllte Spur reicht dafür unter den Griff, sonst blitzt vor dem Kreis eine Lücke durch.
+        if (VisualTreeHelper.GetParent(thumb) is Panel track
+            && track.Children.OfType<Rectangle>().FirstOrDefault(r => r.Name == "HorizontalDecreaseRect") is { } filled)
+            filled.Margin = new Thickness(0, 0, -4, 0);
+    };
 
     private void ApplyAppearance()
     {

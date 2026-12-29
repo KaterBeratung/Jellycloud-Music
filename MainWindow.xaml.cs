@@ -46,6 +46,7 @@ public sealed partial class MainWindow : Window
         }
         if (!RestoreWindow())
             AppWindow.MoveAndResize(new(area.X + (area.Width-w)/2, area.Y + (area.Height-h)/2, w, h));
+        foreach (var slider in new[] { Position, Volume, RemoteVolume }) RoundThumb(slider);
         InitPlayer();
         InitBrowser();
         InitLive();
