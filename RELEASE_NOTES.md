@@ -1,9 +1,8 @@
-Geräte erscheinen schon, wenn dort die App geöffnet ist, und die Downloads sind unterteilt.
+Titel gehen ineinander über, der große Player füllt das ganze Fenster, und Radios starten schneller.
 
-- Unter „Geräte“ steht jedes Gerät, auf dem die App geöffnet ist, auch ohne laufende Musik; ein Klick, und die Wiedergabe wechselt dorthin. So lässt sich der PC auch von deinen anderen Geräten aus wählen
-- Dafür muss „Live-Aktivität und Fernsteuerung“ auf beiden Geräten eingeschaltet sein, und die App dort braucht einen aktuellen Stand
-- Ein neuer Gerätename gilt sofort: Die App fragt bei Bedarf einmal nach deinem Passwort
-- „Downloads“ ist in „Läuft“, „Fertig“ und „Probleme“ unterteilt, mit Anzahl; Fehlgeschlagenes lässt sich auf einmal erneut versuchen
-- Kann sich der PC beim Server nicht melden, steht das jetzt in der Geräteliste
+- Neu unter „Einstellungen“, „Wiedergabe“: „Überblenden“. Kurz vor dem Ende geht ein Titel in den nächsten über, 0,5 bis 5 Sekunden. Voreingestellt ist „Aus“
+- Der große Player ist jetzt eine Ansicht über das ganze Fenster, mit den Reglern unter dem Cover. Läuft die Musik auf einem anderen Gerät, sieht er genauso aus und zeigt dessen Warteschlange
+- „Titel-Radio“ und „Künstler-Radio“ starten schneller: Der laufende Titel spielt weiter, und die Warteschlange zeigt, welches Radio folgt
+- Leitet deine Serveradresse weiter, etwa von der Hauptdomain auf eine Unteradresse, klappt die Anmeldung jetzt
 
 **Schließt sich deine App gleich nach dem Start wieder?** Lade unten `Jellycloud-Music-Setup.exe` herunter und führe sie aus. Anmeldung, Einstellungen und Offline-Titel bleiben erhalten. Meldet Windows SmartScreen eine unbekannte App: „Weitere Informationen“, dann „Trotzdem ausführen“.
