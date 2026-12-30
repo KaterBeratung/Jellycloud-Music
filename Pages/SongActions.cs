@@ -21,7 +21,7 @@ public sealed partial class MainWindow
         }
         if (server == null || !track.InLibrary || track.LocalPath != null) return;
         var file = new MenuFlyoutSubItem { Text = "Datei", Icon = new FontIcon { Glyph = "\uE8A5" } };
-        file.Items.Add(MenuItem("Angaben bearbeiten", () => EditTags(track)));
+        if (!server.IsSubsonic) file.Items.Add(MenuItem("Angaben bearbeiten", () => EditTags(track)));
         file.Items.Add(MenuItem("Speichern unter", () => SaveAs(track)));
         if (track.File != null)
         {
@@ -102,7 +102,7 @@ public sealed partial class MainWindow
         if (await picker.PickSaveFileAsync() is not { } target) return;
         Message(Notice, "Wird gespeichert · " + track.Title);
         await using (var stream = File.Create(target.Path))
-            await api.CopyAudio(track, stream, lifetime.Token);
+            await api.CopyAudio(track, stream, lifetime.Token, original: true);
         Message(Notice, "Gespeichert · " + target.Name);
     }
 

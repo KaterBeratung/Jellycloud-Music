@@ -224,6 +224,7 @@ public sealed partial class Downtify
     // Läuft, bis die Verbindung endet oder abgebrochen wird.
     public async Task Events(string player, Action<ServerEvent> received, Func<bool> present, CancellationToken ct)
     {
+        if (IsSubsonic) throw DowntifyOnly();
         if (Current == null) return;
         // Der WebSocket läuft nicht über den HttpClient und wartet deshalb selbst auf die Prüfung.
         await VerifyAsync(ct);

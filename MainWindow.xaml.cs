@@ -200,11 +200,11 @@ public sealed partial class MainWindow : Window
         HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "Zugangsdaten oder Kopplungscode ungültig. Bitte erneut anmelden.",
         HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } => "Zu viele Versuche. Bitte warte einen Moment.",
         HttpRequestException { StatusCode: HttpStatusCode.NotFound } when server != null => "Eintrag oder Funktion nicht gefunden. Bitte aktualisieren.",
-        HttpRequestException { StatusCode: HttpStatusCode.NotFound } => "Downtify wurde unter dieser Adresse nicht gefunden.",
+        HttpRequestException { StatusCode: HttpStatusCode.NotFound } => "Unter dieser Adresse wurde weder Downtify noch Subsonic gefunden.",
         HttpRequestException { StatusCode: { } s } => $"Der Server antwortet mit HTTP {(int)s}.",
         HttpRequestException => "Server nicht erreichbar. Prüfe Adresse, Verbindung und Zertifikat.",
         OperationCanceledException => "Zeitüberschreitung beim Verbindungsaufbau.",
-        System.Text.Json.JsonException => "Unerwartete Antwort. Prüfe die Adresse und die Downtify-Version.",
+        System.Text.Json.JsonException => "Unerwartete Antwort. Prüfe die Adresse und die Version des Servers.",
         _ => "Die Aktion ist fehlgeschlagen. Bitte versuche es erneut."
     };
 
@@ -306,7 +306,7 @@ public sealed partial class MainWindow : Window
     {
         if (busy) { connecting?.Cancel(); return; }
         if (string.IsNullOrWhiteSpace(Address.Text))
-        { Missing(Address, "Bitte gib die Adresse deines Downtify-Servers ein."); return; }
+        { Missing(Address, "Bitte gib die Adresse deines Servers ein."); return; }
         if (pairing && Code.Text.Length < CodeInput.Length)
         { Missing(Code.Box, "Bitte gib die acht Zeichen deines Kopplungscodes ein."); return; }
         if (!pairing && (string.IsNullOrWhiteSpace(User.Text) || Password.Password.Length == 0))
@@ -568,7 +568,8 @@ public sealed partial class MainWindow : Window
     private void ShowCapabilities()
     {
         PodcastLink.Visibility = V(server?.HasPodcasts == true);
-        DownloadsLink.Visibility = V(server != null);
+        DownloadsLink.Visibility = V(server is { IsSubsonic: false });
+        DevicesButton.Visibility = V(server is not { IsSubsonic: true });
         VideosLink.Visibility = V(server is { LibraryOnly: false });
         DiscoverLink.Visibility = V(server is { LibraryOnly: false });
     }

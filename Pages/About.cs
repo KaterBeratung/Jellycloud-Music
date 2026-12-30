@@ -67,7 +67,7 @@ public sealed partial class MainWindow
     {
         var page = Reading(kit);
         page.Title("Lizenzen");
-        page.Add(Prose("Jellycloud Music ist eine unabhängige App für Downtify und nicht Teil dieses Projekts."));
+        page.Add(Prose("Jellycloud Music ist eine unabhängige App für Downtify und Subsonic-Server und nicht Teil dieser Projekte."));
         page.Add(Prose("Downtify läuft auf deinem Server, ist nicht in der App enthalten und steht unter der GNU Affero General Public License 3.0:\nhttps://github.com/henriquesebastiao/downtify"));
 
         page.Heading("In der App enthalten");

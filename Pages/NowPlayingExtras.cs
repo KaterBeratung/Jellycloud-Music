@@ -266,7 +266,7 @@ public sealed partial class MainWindow
             button.Click += (_, _) => Run(run, button);
             return button;
         }
-        if (server != null && track.Podcast == null && track.Artist.Length > 0)
+        if (server is { IsSubsonic: false } && track.Podcast == null && track.Artist.Length > 0)
             buttons.Children.Add(Pill("Kaufen", () => BuyLinks(track.Artist, track.Title, track.Album)));
         if (track.Stream is { } entry && server is { LibraryOnly: false })
             {
@@ -284,7 +284,7 @@ public sealed partial class MainWindow
             });
             buttons.Children.Add(load);
         }
-        if (server != null && track.InLibrary && track.LocalPath == null)
+        if (server is { IsSubsonic: false } && track.InLibrary && track.LocalPath == null)
             buttons.Children.Add(Pill("Angaben bearbeiten", () => EditTags(track)));
         panel.Children.Add(buttons);
     }

@@ -22,6 +22,8 @@ public sealed partial class Downtify
 
     public async Task SignInWeb(string user, string password, CancellationToken ct)
     {
+        // Sonst ginge das Passwort an eine Adresse, die es bei Subsonic gar nicht gibt.
+        if (IsSubsonic) throw DowntifyOnly();
         using var response = await web.PostAsJsonAsync("api/auth/login", new { username = user, password }, ct);
         await Ensure(response, false, ct);
         var cookie = response.Headers.TryGetValues("Set-Cookie", out var values)

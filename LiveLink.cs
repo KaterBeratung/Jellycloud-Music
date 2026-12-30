@@ -22,7 +22,8 @@ public sealed partial class MainWindow
     private void StartLive()
     {
         StopLive();
-        if (server is not { } api) return;
+        // Live-Aktivität, Fernsteuerung und Gerätewechsel gibt es nur mit Downtify.
+        if (server is not { IsSubsonic: false } api) return;
         live = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         activity.Start();
         Listen(api, live.Token);

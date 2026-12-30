@@ -90,8 +90,12 @@ public sealed partial class MainWindow
             if(api!=null)
             {
                 if(track==null)await api.Create(name,lifetime.Token);
-                else if(remove)await api.Remove(name,track.Id,occurrence,lifetime.Token);
-                else await api.Add(name,track.Id,lifetime.Token);
+                else
+                {
+                    var list=playlists.FirstOrDefault(p=>p.Name==name) ?? throw new InvalidDataException("Diese Playlist gibt es nicht mehr.");
+                    if(remove)await api.Remove(list,[(track.Id,occurrence)],lifetime.Token);
+                    else await api.Add(list,[track.Id],lifetime.Token);
+                }
                 if(api!=server)return;
                 var updated=await api.Playlists(lifetime.Token);
                 if(api!=server)return;
@@ -208,6 +212,12 @@ public sealed partial class MainWindow
     private static MenuFlyoutItem Named(string label,string name,string glyph,Action action)
     {
         var item=Entry(label,glyph,action);
+        TwoLines(item,label,name);
+        return item;
+    }
+
+    private static void TwoLines(MenuFlyoutItem item,string label,string name)
+    {
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item,label+" · "+name);
         item.Loaded+=(_,_)=>
         {
@@ -219,7 +229,6 @@ public sealed partial class MainWindow
             text.Inlines.Add(new Microsoft.UI.Xaml.Documents.LineBreak());
             text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run{Text=name,FontSize=12,Foreground=(Brush)Application.Current.Resources["Muted"]});
         };
-        return item;
 
         static TextBlock? Field(DependencyObject root)
         {

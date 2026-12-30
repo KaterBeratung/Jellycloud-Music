@@ -231,7 +231,7 @@ public sealed partial class MainWindow
 
     private void PlayShelf(Shelf item, bool shuffle)
     {
-        var tracks = Playable(item.Tracks);
+        var tracks = Playable(Arranged(item));
         if (tracks.Length == 0) { Enter(item); return; }
         if (shuffle) SetShuffle(true);
         queue.Set(tracks, tracks[queue.Shuffle ? Random.Shared.Next(tracks.Length) : 0]);
@@ -243,10 +243,10 @@ public sealed partial class MainWindow
     {
         var menu = new MenuFlyout();
         void Item(string label, string glyph, Action action) => menu.Items.Add(Entry(label, glyph, action));
-        if (server != null && item.List is { Liked: false } own)
+        if (server is { IsSubsonic: false } && item.List is { Liked: false } own)
             menu.Items.Add(MenuItem(own.Favorite ? "Playlist aus Favoriten entfernen" : "Playlist zu Favoriten hinzufügen",
                 () => PinList(own), own.Favorite ? "\uEB52" : "\uEB51"));
-        var tracks = Playable(item.Tracks);
+        var tracks = Playable(Arranged(item));
         var here = page == "Detail" && detail == item;
         if (tracks.Length > 0)
         {

@@ -29,7 +29,7 @@ public sealed class Offline
 #endif
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),AppFolder,"Offline");
     private string Prefix(string id) => Path.Combine(folder,Key(id));
-    internal static string Ext(Track t) => t.Format switch
+    internal static string Ext(Track t) => (t.NeedsConversion ? "MP3" : t.Format) switch
     {
         "FLAC"=>".flac", "WAV"=>".wav", "OPUS"=>".opus", "OGG" or "VORBIS"=>".ogg",
         "MP4" or "M4A" or "AAC" or "ALAC"=>".m4a", _=>".mp3"

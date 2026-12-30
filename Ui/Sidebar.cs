@@ -61,9 +61,10 @@ public sealed partial class MainWindow
     {
         var inside = page == "View" && current?.Nav is "Watches" or "Stats" or "Manage";
         var open = settings.SidebarMore || inside;
-        MoreNav.Visibility = V(server != null);
+        // Alles unter „Mehr“ gibt es nur bei Downtify.
+        MoreNav.Visibility = V(server is { IsSubsonic: false });
         WatchLink.Visibility = V(open && server is { LibraryOnly: false });
-        StatsLink.Visibility = ManageLink.Visibility = V(open && server != null);
+        StatsLink.Visibility = ManageLink.Visibility = V(open && server is { IsSubsonic: false });
         MoreGlyph.Glyph = open ? "\uE70E" : "\uE70D";
         Label(MoreNav, open ? "Weniger anzeigen" : "Beobachten, Statistik und Verwaltung anzeigen");
         OfflineLink.Visibility = V(server != null && (page == "Offline" || offline?.Any == true));

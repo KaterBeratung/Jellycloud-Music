@@ -14,6 +14,11 @@ public sealed record Track(string Id, string Title, string Artist, string Album,
     public double? Bitrate { get; init; }
     public double? SampleRate { get; init; }
     public double? Size { get; init; }
+    // Nur bei Subsonic: unter welcher Kennung das Cover liegt, auf welcher Scheibe der Titel ist und
+    // ob der Server ihn umwandeln soll.
+    public string? CoverId { get; init; }
+    public int? Disc { get; init; }
+    public bool NeedsConversion { get; init; }
     // Pfad auf dem Server, für Speichern, Löschen und die Werkzeuge.
     public string? File { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public Episode? Podcast { get; init; }
@@ -52,7 +57,9 @@ public sealed record Track(string Id, string Title, string Artist, string Album,
     }
 }
 
-public sealed record Session(string Address, string ServerId, string User, string Token, string? Web = null, string? Role = null);
+// Salt gesetzt heißt Subsonic: Token ist dann der Prüfwert aus Passwort und dieser Zufallszahl.
+public sealed record Session(string Address, string ServerId, string User, string Token, string? Web = null, string? Role = null,
+    string? Salt = null);
 
 // Was der Server kann; davon hängt ab, welche Bedienelemente es gibt.
 public sealed record ServerFeatures(bool Editing, bool Podcasts, bool Lyrics, bool LibraryOnly, bool SignedUrls);
@@ -75,11 +82,19 @@ public sealed partial class Downtify : IDisposable
     private sealed record Signed(string[] Urls);
     public Session? Current { get; private set; }
     public bool CanSign { get; private set; }
+    // Gesetzt bei einem Subsonic-Server. Alles, was nur Downtify kann, wird dann abgewiesen, ohne etwas zu senden.
+    private Subsonic? sonic;
+    private readonly HttpMessageHandler inner;
+    public bool IsSubsonic => sonic != null;
+    private static ApiException DowntifyOnly() => new(HttpStatusCode.NotImplemented, "Das geht nur mit Downtify.");
+    private static readonly ServerFeatures SubsonicFeatures = new(Editing: true, Podcasts: false, Lyrics: true,
+        LibraryOnly: true, SignedUrls: true);
 
     public Downtify(string address, HttpMessageHandler? handler = null)
     {
         var uri = BaseOf(address);
-        var transport = new Gate(handler ?? Plain(), this);
+        inner = handler ?? Plain();
+        var transport = new Gate(inner, this);
         http = new HttpClient(transport) { BaseAddress = uri, Timeout = TimeSpan.FromSeconds(75) };
         web = new HttpClient(transport, false) { BaseAddress = uri, Timeout = TimeSpan.FromMinutes(5) };
     }
@@ -95,7 +110,7 @@ public sealed partial class Downtify : IDisposable
         new() { AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All };
 
     private static string Redirected(string host) =>
-        $"Die Adresse leitet auf {host} weiter. Dort antwortet kein Downtify, oder eine zusätzliche Anmeldung davor sperrt die App aus.";
+        $"Die Adresse leitet auf {host} weiter. Dort antwortet weder Downtify noch Subsonic, oder eine zusätzliche Anmeldung davor sperrt die App aus.";
 
     // Nur beim Anmelden, ohne Token und Passwort: Antwortet die eingetippte Adresse, aber nicht als Downtify, etwa weil
     // die Domain auf eine Subdomain weiterleitet, wird dort gesucht, wohin sie führt. Gibt die Serveradresse zurück.
@@ -138,7 +153,7 @@ public sealed partial class Downtify : IDisposable
         var first = await Ask(new Uri(typed, info));
         if (first.Found) return typed.AbsoluteUri;
         Uri[] ends = [await Follow(new Uri(typed, info)), await Follow(typed)];
-        var tried = new HashSet<string> { typed.AbsoluteUri };
+        var tried = new List<string> { typed.AbsoluteUri };
         foreach (var end in ends)
         {
             if (typed.Scheme == "https" && end.Scheme != "https") continue;
@@ -146,8 +161,15 @@ public sealed partial class Downtify : IDisposable
             var path = end.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped);
             var folder = path.EndsWith("/" + info, StringComparison.Ordinal) ? path[..^info.Length] : path.TrimEnd('/') + "/";
             foreach (var candidate in new[] { folder, root })
-                if (tried.Add(candidate) && (await Try(new Uri(new Uri(candidate), info))).Found) return candidate;
+            {
+                if (tried.Contains(candidate)) continue;
+                tried.Add(candidate);
+                if ((await Try(new Uri(new Uri(candidate), info))).Found) return candidate;
+            }
         }
+        // Kein Downtify: vielleicht ein Subsonic-Server wie Navidrome. Gefragt wird ohne Zugangsdaten.
+        foreach (var candidate in tried)
+            if (await Subsonic.Found(client, new Uri(candidate), ct)) return candidate;
         // Nur eine Umleitung bekommt die eigene Meldung; alles andere meldet die Anmeldung wie bisher.
         var away = first.Next != null ? ends[0] : ends[1].Host != typed.Host ? ends[1] : null;
         return away == null ? typed.AbsoluteUri : throw new InvalidDataException(Redirected(away.Host));
@@ -169,10 +191,22 @@ public sealed partial class Downtify : IDisposable
     {
         if (saved.Address != http.BaseAddress!.AbsoluteUri)
             throw new InvalidDataException("Der Server hat sich geändert. Bitte neu anmelden.");
-        Current = saved;
-        Adopt(features);
+        if (saved.Salt != null) Use(saved);
+        else
+        {
+            Current = saved;
+            Adopt(features);
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", saved.Token);
+        }
         Verified = false;
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", saved.Token);
+    }
+
+    private Subsonic Use(Session session)
+    {
+        Current = session;
+        Adopt(SubsonicFeatures);
+        return sonic = new Subsonic(http.BaseAddress!, session.User, session.Token, session.Salt!, inner, ct => VerifyAsync(ct))
+        { SignedIn = true };
     }
 
     // Viele Anfragen zugleich prüfen gemeinsam, und kurz nach einem Fehlschlag gilt dessen Ergebnis weiter.
@@ -192,6 +226,7 @@ public sealed partial class Downtify : IDisposable
         using var limit = new CancellationTokenSource(VerifyLimit);
         try
         {
+            if (sonic != null) { await sonic.Present(limit.Token); Verified = true; return; }
             // Über den Client ohne voreingestellte Anmeldung.
             using var response = await web.GetAsync("api/server/info", limit.Token);
             response.EnsureSuccessStatusCode();
@@ -226,6 +261,7 @@ public sealed partial class Downtify : IDisposable
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            if (owner.IsSubsonic) throw DowntifyOnly();
             var open = request.Method == HttpMethod.Get && request.Headers.Authorization == null && !request.Headers.Contains("Cookie")
                 && request.RequestUri!.AbsolutePath.EndsWith("/api/server/info", StringComparison.Ordinal);
             if (!open) await owner.VerifyAsync(ct).ConfigureAwait(false);
@@ -247,7 +283,16 @@ public sealed partial class Downtify : IDisposable
     public async Task<Session> ConnectAsync(string user, string password, string? code,
         Session? saved, CancellationToken ct)
     {
-        var info = Supported(await Send<Info>("api/server/info", ct));
+        if (saved?.Salt != null) return await Rejoin(saved, ct);
+        Info info;
+        try { info = Supported(await Send<Info>("api/server/info", ct)); }
+        // Der Server antwortet, nur nicht als Downtify: vielleicht ist es Subsonic.
+        catch (Exception ex) when (saved == null
+            && ex is HttpRequestException { StatusCode: not null } or JsonException or NotSupportedException or InvalidDataException)
+        {
+            if (!await Subsonic.Found(web, http.BaseAddress!, ct)) throw;
+            return await SignInSubsonic(user, password, code, ct);
+        }
         Adopt(FeaturesOf(info));
         string address = http.BaseAddress!.AbsoluteUri;
         if (saved != null)
@@ -276,8 +321,34 @@ public sealed partial class Downtify : IDisposable
         return Current;
     }
 
+    private async Task<Session> SignInSubsonic(string user, string password, string? code, CancellationToken ct)
+    {
+        if (code != null) throw new InvalidDataException("Kopplungscodes gibt es nur bei Downtify.");
+        var address = http.BaseAddress!.AbsoluteUri;
+        var (token, salt) = Subsonic.Credentials(password);
+        var client = Use(new(address, "subsonic|" + address, user, token, Salt: salt));
+        // Erst nach dieser Antwort gilt eine Absage als „abgemeldet“.
+        client.SignedIn = false;
+        await client.Ping(ct);
+        client.SignedIn = true;
+        return Current!;
+    }
+
+    private async Task<Session> Rejoin(Session saved, CancellationToken ct)
+    {
+        var address = http.BaseAddress!.AbsoluteUri;
+        if (saved.Address != address || saved.ServerId != "subsonic|" + address)
+            throw new InvalidDataException("Der Server hat sich geändert. Bitte neu anmelden.");
+        var client = Use(saved);
+        // Die Zugangsdaten gehen erst hinaus, wenn dort wieder ein Subsonic-Server antwortet.
+        Verified = false;
+        await client.Ping(ct);
+        return saved;
+    }
+
     public async Task<Track[]> LibraryAsync(bool refresh, CancellationToken ct)
     {
+        if (sonic != null) return await sonic.Library(ct);
         var data = await Send<Library>("api/v1/library?since=0" + (refresh ? "&refresh=true" : ""), ct);
         return (data.Tracks ?? throw new JsonException()).Where(t => !string.IsNullOrEmpty(t.Id))
             .Select(t => t with {
@@ -295,6 +366,12 @@ public sealed partial class Downtify : IDisposable
 
     public async Task<Uri> StreamAsync(Track track, CancellationToken ct)
     {
+        if (sonic != null)
+        {
+            // Der Player holt die Adresse selbst, deshalb steht die Prüfung vorher.
+            await VerifyAsync(ct);
+            return sonic.StreamAddress(track);
+        }
         var path = "/" + AudioPath(track);
         var result = await Send<Signed>("api/v1/sign", ct,
             new { items = new[] { new { path } }, ttl = 14400 });
@@ -306,6 +383,7 @@ public sealed partial class Downtify : IDisposable
     // Dieselbe Adresse, die der Player selbst holen würde, samt Ausschnitt; die Antwort geht unverändert zurück.
     public async Task<HttpResponseMessage> OpenStream(Uri url, string? range, CancellationToken ct)
     {
+        if (sonic != null) return await sonic.Open(url, range, ct);
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         if (range != null) request.Headers.TryAddWithoutValidation("Range", range);
         return await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
@@ -314,6 +392,7 @@ public sealed partial class Downtify : IDisposable
     // Missing: Der Server kennt den Titel, hat ihn aber noch nie gemessen. Ältere Server antworten 404.
     public async Task<(Loudness? Measured, bool Missing)> TrackLoudness(Track t, CancellationToken ct)
     {
+        if (sonic != null) return (await sonic.Measured(t.Id, ct), false);
         try
         {
             var row = await Get(Route(t, "loudness"), ct);
@@ -329,7 +408,7 @@ public sealed partial class Downtify : IDisposable
     }
 
     public Task<byte[]> CoverAsync(Track t, CancellationToken ct, int size = 300) =>
-        http.GetByteArrayAsync(Route(t, "cover") + "?size=" + size, ct);
+        sonic != null ? sonic.Cover(t.CoverId ?? t.Id, size, ct) : http.GetByteArrayAsync(Route(t, "cover") + "?size=" + size, ct);
 
     public async Task<(byte[] Bytes, string Type)> AudioAsync(Track t, CancellationToken ct)
     {
@@ -342,5 +421,5 @@ public sealed partial class Downtify : IDisposable
         return (await response.Content.ReadAsByteArrayAsync(ct),
             response.Content.Headers.ContentType?.MediaType ?? "audio/mpeg");
     }
-    public void Dispose() { web.Dispose(); http.Dispose(); }
+    public void Dispose() { sonic?.Dispose(); web.Dispose(); http.Dispose(); }
 }

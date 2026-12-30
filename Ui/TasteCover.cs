@@ -247,7 +247,7 @@ public sealed partial class MainWindow
 
     private async Task<byte[]?> Photo(string artist)
     {
-        if (server is not { } api || offlineMode) return null;
+        if (server is not { IsSubsonic: false } api || offlineMode) return null;
         if (!photos.TryGetValue(artist, out var pending)) photos[artist] = pending = Fetch();
         try { return await pending; }
         catch { photos.Remove(artist); return null; }

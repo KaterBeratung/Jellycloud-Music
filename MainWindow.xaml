@@ -48,7 +48,7 @@
        <Image.RenderTransform><ScaleTransform x:Name="MarkScale"/></Image.RenderTransform>
       </Image>
       <TextBlock Text="JELLYCLOUD MUSIC" FontSize="20" FontWeight="Bold" CharacterSpacing="350" Padding="7,0,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
-      <TextBlock Text="Mit deinem Downtify-Server verbinden" Foreground="{StaticResource Muted}" FontSize="15" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+      <TextBlock Text="Mit Downtify oder Subsonic verbinden" Foreground="{StaticResource Muted}" FontSize="15" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
      </StackPanel>
      <StackPanel Spacing="12" x:Name="Credentials" KeyDown="SubmitKey">
       <StackPanel.Resources>
@@ -458,15 +458,15 @@
       </Border>
 
       <StackPanel x:Name="ReportRow" Spacing="10">
-       <TextBlock Text="Downtify" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
+       <TextBlock x:Name="ServerHeading" Text="Downtify" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
        <Border Background="#12FFFFFF" CornerRadius="20" Padding="18,6">
         <StackPanel>
-         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
+         <Grid x:Name="LiveRow" ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
           <StackPanel VerticalAlignment="Center"><TextBlock Text="Live-Aktivität und Fernsteuerung"/><TextBlock Text="Downtify zeigt, was hier läuft, und kann die Wiedergabe steuern" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
           <ToggleSwitch x:Name="LiveSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Live-Aktivität und Fernsteuerung"/>
          </Grid>
          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-          <StackPanel VerticalAlignment="Center"><TextBlock Text="Gehörte Titel melden"/><TextBlock Text="Für Verlauf und Statistik in Downtify" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+          <StackPanel VerticalAlignment="Center"><TextBlock Text="Gehörte Titel melden"/><TextBlock x:Name="ReportHint" Text="Für Verlauf und Statistik in Downtify" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
           <ToggleSwitch x:Name="ReportSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Gehörte Titel melden"/>
          </Grid>
         </StackPanel>

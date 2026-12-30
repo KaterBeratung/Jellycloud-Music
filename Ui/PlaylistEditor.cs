@@ -49,7 +49,7 @@ public sealed partial class MainWindow
         (byte[] Bytes, string Type)? picked = null;
         var dropCover = false;
         // Ein eigenes Bild gibt es nur bei selbst angelegten Playlists auf dem Server.
-        if (api != null && list.Manual)
+        if (api is { IsSubsonic: false } && list.Manual)
         {
             var choose = new Button { Content = "Bild wählen" };
             var clear = new Button { Content = "Bild entfernen", Visibility = V(list.Cover is { Length: > 0 }) };
@@ -109,7 +109,8 @@ public sealed partial class MainWindow
         else if (!list.Manual)
             panel.Children.Add(new TextBlock
             {
-                Text = "Diese Playlist kommt von einem Link. Die Titel bestimmt die Quelle, du kannst sie nur umbenennen.",
+                Text = api is { IsSubsonic: true } ? "Diese Playlist füllt der Server selbst, du kannst sie nur umbenennen."
+                    : "Diese Playlist kommt von einem Link. Die Titel bestimmt die Quelle, du kannst sie nur umbenennen.",
                 Foreground = muted, TextWrapping = TextWrapping.Wrap
             });
 
@@ -139,19 +140,19 @@ public sealed partial class MainWindow
         {
             // Erst die Titel, solange die Playlist noch ihren alten Namen trägt.
             if (removed.Length > 0)
-                await api.Post("api/v1/playlists/tracks",
-                    new { name = key, removeEntries = removed.Select(r => new { trackId = r.Id, occurrence = r.Occurrence }).ToArray() }, lifetime.Token);
+                await api.Remove(list, removed.Select(r => (r.Id, r.Occurrence)).ToArray(), lifetime.Token);
             if (reorder)
-                await api.Put("api/v1/playlists/order", new { name = key, trackIds = order }, lifetime.Token);
+                await api.Order(list, order, lifetime.Token);
             if (rename)
             {
-                // Importierte Playlists behalten ihren Namen und bekommen nur eine eigene Anzeige.
-                if (!list.Manual && !await EnsureWeb()) return;
-                await api.Post(list.Manual ? "api/v1/playlists/rename" : "api/library/playlists/rename",
-                    new { name = key, newName = title }, lifetime.Token);
-                if (list.Manual) key = title;
+                // Importierte Playlists behalten bei Downtify ihren Namen und bekommen nur eine eigene Anzeige.
+                if (!list.Manual && !api.IsSubsonic && !await EnsureWeb()) return;
+                await api.Rename(list, title, lifetime.Token);
+                if (list.Manual || api.IsSubsonic) key = title;
             }
         }
+        settings.RenamePlaylistSort(list.Name, key);
+        SaveSettings();
         // Die offene Seite folgt dem neuen Namen.
         if (key != list.Name && detail?.List?.Name == list.Name)
             detail = detail with { Name = title, List = detail.List with { Name = key, DisplayName = null } };

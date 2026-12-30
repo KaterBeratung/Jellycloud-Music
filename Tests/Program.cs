@@ -1256,10 +1256,10 @@ if (args.Contains("--fixture"))
     Check((await client.Favorites(ct)).Contains(id)!=state,"Favoriten lesen und schreiben");
     await client.Like(id,state,ct);
     string name="Test "+Guid.NewGuid();
-    await client.Create(name,ct);
-    await client.Add(name,id,ct);
+    var made=await client.Create(name,ct);
+    await client.Add(made,[id],ct);
     Check((await client.Playlists(ct)).Single(p=>p.Name==name).TrackIds.Single()==id,"Playlist erstellen und Titel hinzufügen");
-    await client.Remove(name,id,0,ct);
+    await client.Remove(made,[(id,0)],ct);
     Check((await client.Playlists(ct)).Single(p=>p.Name==name).TrackIds.Length==0,"Titel entfernen");
     Check(Line.Parse(await client.Text(list[0],ct)).Last().Seconds==15.1,"Zeitmarken vom Server");
     await client.Listen(id,Guid.NewGuid(),DateTime.UtcNow,ct);
@@ -1848,11 +1848,135 @@ static async Task TasteMixChecks()
 
     var server = new Answers(HttpStatusCode.OK, path => path.EndsWith("/playlists") ? """{"name":"Meistgehört · 30.12"}""" : "{}");
     using var api = new Downtify("https://demo.invalid/", server);
-    var made = await api.SaveAsPlaylist("Meistgehört · 30.12.", ["a"], ["Andere"], default);
-    var again = await api.SaveAsPlaylist("andere", ["b"], ["Andere"], default);
+    Playlist[] existing = [new("Andere", [], true, true, true, null, false)];
+    var made = await api.SaveAsPlaylist("Meistgehört · 30.12.", ["a"], existing, default);
+    var again = await api.SaveAsPlaylist("andere", ["b"], existing, default);
     Check(made == "Meistgehört · 30.12" && again == "Andere" && server.Asked.SequenceEqual(
         ["POST /api/v1/playlists", "POST /api/v1/playlists/tracks", "POST /api/v1/playlists/tracks"]),
         "Als Playlist speichern: erst anlegen, dann füllen; vorhandene nur ergänzen");
+}
+
+// Subsonic-Server wie Navidrome: Erkennung, Anmeldung ohne Passwort auf der Leitung, Mediathek und Playlists.
+{
+    const string secret = "geh+eim & lang";
+    var (token, salt) = Subsonic.Credentials(secret);
+    Check(token == Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(secret + salt)))
+        && salt.Length == 32 && Subsonic.Credentials(secret).Salt != salt, "Subsonic: Prüfwert aus Passwort und neuer Zufallszahl");
+
+    var sonic = new SonicServer();
+    Check(await Downtify.LocateAsync("https://sonic.invalid/", default, sonic) == "https://sonic.invalid/"
+        && sonic.Asked.All(a => !a.Query.ContainsKey("u") && !a.Query.ContainsKey("t")), "Subsonic wird erkannt, ohne Zugangsdaten zu senden");
+
+    var moved = new Forwarding(url => url.Host == "old.invalid" ? (302, "https://new.invalid/app/")
+        : url.AbsolutePath == "/rest/ping.view" ? (200, """{"subsonic-response":{"status":"failed"}}""") : (404, ""));
+    Check(await Downtify.LocateAsync("https://old.invalid/", default, moved) == "https://new.invalid/", "Subsonic wird auch hinter Weiterleitungen gefunden");
+    var downgraded = new Forwarding(url => url.Scheme == "https" ? (302, "http://plain.invalid/") : (200, """{"subsonic-response":{}}"""));
+    await Reject<InvalidDataException>(() => Downtify.LocateAsync("https://secure.invalid/", default, downgraded), "Subsonic: nie von https auf http");
+
+    using var sub = new Downtify("https://sonic.invalid/", sonic);
+    var wrongPassword = "";
+    try { await sub.ConnectAsync("Anna", "falsch", null, null, default); }
+    catch (ApiException ex) when (ex.Status == HttpStatusCode.Unauthorized) { wrongPassword = ex.Message; }
+    Check(wrongPassword == "Benutzername oder Passwort ist falsch.", "Subsonic: falsches Passwort");
+    using (var sonicByCode = new Downtify("https://sonic.invalid/", sonic))
+    {
+        var sonicRefused = "";
+        try { await sonicByCode.ConnectAsync("", "", "1234-5678", null, default); }
+        catch (InvalidDataException ex) { sonicRefused = ex.Message; }
+        Check(sonicRefused == "Kopplungscodes gibt es nur bei Downtify.", "Subsonic kennt keine Kopplungscodes");
+    }
+
+    sonic.Asked.Clear();
+    using var mine = new Downtify("https://sonic.invalid/", sonic);
+    var login = await mine.ConnectAsync("Anna", SonicServer.Password, null, null, default);
+    Check(mine.IsSubsonic && login.Salt is { Length: 32 } && login.Token.Length == 32 && login.ServerId == "subsonic|https://sonic.invalid/"
+        && mine.LibraryOnly && mine.CanEdit && mine.HasLyrics && mine.CanSign && !mine.HasPodcasts && !mine.SignedIn, "Subsonic: Anmeldung und Fähigkeiten");
+
+    var songs = await mine.LibraryAsync(false, default);
+    var opener = songs[0];
+    Check(songs.Length == 503 && sonic.Asked.Count(a => a.Method == "search3") == 2 && opener is
+        { Title: "Lied 0", Artist: "A, B", CoverId: "al-0", HasCover: true, Disc: 2, TrackNumber: 1, Codec: "opus", NeedsConversion: true, Bitrate: 128000, ReleaseDate: "1999" }
+        && opener.Added == 1704103200 && songs[1] is { NeedsConversion: false, Disc: 1, Artist: "Solo" }, "Subsonic: Mediathek in Seiten, mit Cover, CD und Format");
+    var disc = Music.Albums(songs.Take(3).ToArray())[0].Tracks;
+    Check(disc.Select(t => t.Id).SequenceEqual(["s1", "s2", "s0"]), "Alben mit mehreren CDs in der richtigen Reihenfolge");
+
+    var play = await mine.StreamAsync(opener, default);
+    var raw = await mine.StreamAsync(songs[1], default);
+    Check(play.Query.Contains("format=mp3") && play.Query.Contains("maxBitRate=192") && raw.Query.Contains("format=raw")
+        && raw.AbsolutePath == "/rest/stream", "Subsonic: umwandeln nur, was nötig ist");
+    Check(Offline.Ext(opener) == ".mp3" && Offline.Ext(songs[1]) == ".flac", "Offline: umgewandelte Titel heißen wie ihr Format");
+    await mine.CoverAsync(opener, default, 300);
+    Check(sonic.Asked[^1] is { Method: "getCoverArt" } art && art.Query["id"] == "al-0", "Subsonic: Cover über die Cover-Kennung");
+
+    var lists = await mine.Playlists(default);
+    Check(lists.Select(p => p.Name).SequenceEqual(["Mix", "Mix (2)", "Fremd"]) && lists[1] is { Title: "Mix", RemoteId: "p2", Manual: true, Mine: true }
+        && lists[2] is { Mine: false, Manual: false, Writable: false } && lists[0].TrackIds.SequenceEqual(["s1", "s2", "s1"]),
+        "Subsonic: Playlists, gleiche Namen unterschieden");
+    await mine.Remove(lists[0], [("s1", 1)], default);
+    Check(sonic.Asked[^1] is { Method: "updatePlaylist" } gone && gone.Values("songIndexToRemove").SequenceEqual(["2"]), "Subsonic: das gemeinte Vorkommen entfernen");
+    var created = await mine.Create("A+B & C", default);
+    Check(created.RemoteId == "neu" && sonic.Asked[^1].Query["name"] == "A+B & C", "Subsonic: Sonderzeichen im Namen");
+    await mine.Order(lists[1], ["s2", "s1"], default);
+    Check(sonic.Asked[^1] is { Method: "createPlaylist" } reordered && reordered.Query["playlistId"] == "p2" && reordered.Values("songId").SequenceEqual(["s2", "s1"]), "Subsonic: umsortieren");
+    await mine.Order(lists[0], [], default);
+    Check(sonic.Asked[^1].Values("songIndexToRemove").SequenceEqual(["0", "1", "2"]), "Subsonic: leeren");
+    await mine.Add(created, Enumerable.Range(0, 500).Select(i => "s" + i).ToArray(), default);
+    Check(sonic.Asked[^1] is { Verb: "POST" } big && big.Values("songIdToAdd").Length == 500, "Lange Listen gehen im Rumpf mit");
+
+    var text = await mine.Text(opener, default);
+    Check(Line.Parse(text).Select(l => (l.Seconds, l.Words)).SequenceEqual([(1.0, "eins"), (62.5, "zwei")]), "Subsonic: Liedtext mit Zeitmarken und Versatz");
+    var (measured, missing) = await mine.TrackLoudness(opener, default);
+    Check(measured is { Lufs: -11, Peak: 0 } && !missing, "Subsonic: Lautstärke aus ReplayGain");
+    await mine.Listen("s1", Guid.NewGuid(), new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), default);
+    Check(sonic.Asked[^1] is { Method: "scrobble" } heard && heard.Query["time"] == "1767225600000" && heard.Query["submission"] == "true", "Subsonic: gehörte Titel melden");
+    Check((await mine.Favorites(default)).SequenceEqual(["s2", "s1"]), "Subsonic: Favoriten, neueste zuerst");
+
+    var before = sonic.Asked.Count;
+    var blocked = new List<string>();
+    foreach (Func<Task> call in new Func<Task>[] { () => mine.Get("api/me", default), () => mine.SignInWeb("Anna", SonicServer.Password, default),
+        () => mine.Podcasts(default), () => mine.Jobs(default) })
+        try { await call(); blocked.Add("durch"); }
+        catch (ApiException ex) { blocked.Add(ex.Message); }
+    Check(blocked.All(m => m == "Das geht nur mit Downtify.") && sonic.Asked.Count == before, "Was nur Downtify kann, sendet nichts");
+    Check(sonic.Sent.All(s => !s.Contains("richtig") && !s.Contains("?p=") && !s.Contains("&p=")), "Das Passwort geht nie hinaus");
+
+    sonic.Asked.Clear();
+    using var later = new Downtify("https://sonic.invalid/", sonic);
+    later.Resume(login, later.Features);
+    await later.LibraryAsync(false, default);
+    Check(sonic.Asked[0] is { Method: "ping.view" } open && !open.Query.ContainsKey("t") && later.LibraryOnly && later.Verified,
+        "Gemerkte Anmeldung: erst ohne Zugangsdaten prüfen");
+    sonic.Changed = true;
+    HttpStatusCode? status = null;
+    try { await later.Playlists(default); }
+    catch (HttpRequestException ex) { status = ex.StatusCode; }
+    Check(status == HttpStatusCode.Unauthorized, "Geändertes Passwort meldet ab");
+    sonic.Changed = false;
+    sonic.ByAlbum = true;
+    Check((await mine.LibraryAsync(false, default)).Select(t => t.Id).SequenceEqual(["s0", "s1"]), "Ältere Server: Mediathek Album für Album");
+}
+
+// Playlist sortieren: eigene Reihenfolge, Name, Künstler, Album, Erscheinungsdatum; je Playlist gemerkt.
+{
+    Track SortRow(string id, string title, string artist, string album, string? date, int disc = 1, int number = 1) =>
+        new(id, title, artist, album, 1, TrackNumber: number) { ReleaseDate = date, Disc = disc };
+    Track[] list = [SortRow("1", "Ceta", "Zed", "B", null), SortRow("2", "alpha", "Mia", "A", "2001", 2, 1), SortRow("3", "Beta", "Mia", "A", "2020", 1, 2)];
+    string SortedIds(SortKey key, bool reverse = false) => string.Concat(Sorting.Playlist(list, new(key, reverse)).Select(t => t.Id));
+    Check(SortedIds(SortKey.Default) == "123" && SortedIds(SortKey.Title) == "231" && SortedIds(SortKey.Artist) == "231" && SortedIds(SortKey.Album) == "321"
+        && SortedIds(SortKey.Released) == "321" && SortedIds(SortKey.Default, true) == "321" && SortedIds(SortKey.Title, true) == "132", "Playlist sortieren wie Apple Music");
+    var file = Path.Combine(Path.GetTempPath(), "jc-sort-" + Guid.NewGuid() + ".json");
+    var sortKept = Settings.Load(file);
+    sortKept.SortPlaylist("Alt", new(SortKey.Released, true));
+    sortKept.Save(file);
+    var again = Settings.Load(file);
+    again.RenamePlaylistSort("Alt", "Neu");
+    again.Save(file);
+    var sortAfter = Settings.Load(file);
+    Check(sortAfter.PlaylistSort("Neu") == new SortChoice(SortKey.Released, true) && sortAfter.PlaylistSort("Alt") == new SortChoice(),
+        "Sortierung bleibt über den Neustart und zieht beim Umbenennen mit");
+    sortAfter.SortPlaylist("Neu", new());
+    Check(sortAfter.Sorting.Count == 0, "Die eigene Reihenfolge braucht keinen Eintrag");
+    File.Delete(file);
 }
 
 // Löschen: nur Dateien der eigenen Mediathek, in Paketen zu 200, mit Papierkorb oder endgültig.
@@ -1896,6 +2020,68 @@ static async Task TasteMixChecks()
 }
 
 // Löschen auf dem Server, mit und ohne Papierkorb.
+sealed class SonicServer : HttpMessageHandler
+{
+    public const string Password = "richtig&gut";
+    public sealed record Call(string Verb, string Method, ILookup<string, string> All)
+    {
+        public Dictionary<string, string> Query { get; } = All.ToDictionary(g => g.Key, g => g.First());
+        public string[] Values(string name) => All[name].ToArray();
+    }
+    public readonly List<Call> Asked = new();
+    public readonly List<string> Sent = new();
+    public bool Changed, ByAlbum;
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        var body = request.Content == null ? "" : await request.Content.ReadAsStringAsync(ct);
+        var query = request.Method == HttpMethod.Post && body.Length > 0 ? body : request.RequestUri.Query.TrimStart('?');
+        Sent.Add(request.RequestUri + " " + body + " " + request.Headers);
+        var values = query.Split('&', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=', 2))
+            .ToLookup(p => p[0], p => Uri.UnescapeDataString(p.Length > 1 ? p[1] : ""));
+        if (!path.StartsWith("/rest/")) return new(HttpStatusCode.NotFound);
+        var method = path[6..];
+        var call = new Call(request.Method.Method, method, values);
+        Asked.Add(call);
+        HttpResponseMessage Json(string content) => new(HttpStatusCode.OK)
+        { Content = new StringContent("{\"subsonic-response\":{\"status\":\"ok\"" + (content.Length > 0 ? "," + content : "") + "}}") };
+        HttpResponseMessage Failed(int code) => new(HttpStatusCode.OK)
+        { Content = new StringContent("{\"subsonic-response\":{\"status\":\"failed\",\"error\":{\"code\":" + code + ",\"message\":\"nein\"}}}") };
+        if (!call.Query.TryGetValue("t", out var token)) return Failed(10);
+        var expected = Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(Password + call.Query["s"])));
+        if (token != expected || Changed) return Failed(40);
+        static string Song(int i) => i == 0
+            ? """{"id":"s0","title":" Lied 0 ","artists":[{"name":"A"},{"name":"B"}],"album":"Doppel","albumId":"d","coverArt":"al-0","discNumber":2,"track":1,"suffix":"OPUS","bitRate":128,"year":1999,"created":"2024-01-01T10:00:00.123456789Z","duration":100}"""
+            : "{\"id\":\"s" + i + "\",\"title\":\"Lied " + i + "\",\"artist\":\"Solo\",\"album\":\"Doppel\",\"albumId\":\"d\",\"discNumber\":1,\"track\":" + i + ",\"suffix\":\"flac\",\"duration\":100}";
+        switch (method)
+        {
+            case "search3":
+                if (ByAlbum) return Json("\"searchResult3\":{}");
+                var offset = int.Parse(call.Query["songOffset"]);
+                return Json("\"searchResult3\":{\"song\":[" + string.Join(",", Enumerable.Range(offset, Math.Max(0, Math.Min(500, 503 - offset))).Select(Song)) + "]}");
+            case "getAlbumList2": return Json("\"albumList2\":{\"album\":[{\"id\":\"d\"}]}");
+            case "getAlbum": return Json("\"album\":{\"song\":[" + Song(0) + "," + Song(1) + "]}");
+            case "getPlaylists": return Json("""
+                "playlists":{"playlist":[{"id":"p1","name":"Mix","owner":"anna"},{"id":"p2","name":"Mix","owner":"Anna"},{"id":"p3","name":"Fremd","owner":"bo","readonly":true}]}
+                """);
+            case "getPlaylist": return Json("""
+                "playlist":{"entry":[{"id":"s1"},{"id":"s2"},{"id":"s1"}]}
+                """);
+            case "createPlaylist": return Json("\"playlist\":{\"id\":\"neu\"}");
+            case "getStarred2": return Json("""
+                "starred2":{"song":[{"id":"s1","starred":"2025-01-01T00:00:00Z"},{"id":"s2","starred":"2026-01-01T00:00:00Z"}]}
+                """);
+            case "getLyricsBySongId": return Json("""
+                "lyricsList":{"structuredLyrics":[{"synced":false,"line":[{"value":"nur so"}]},{"synced":true,"offset":500,"line":[{"start":1500,"value":"eins"},{"start":63000,"value":"zwei"}]}]}
+                """);
+            case "getSong": return Json("\"song\":{\"replayGain\":{\"trackGain\":-7,\"trackPeak\":1}}");
+            case "getCoverArt": return new(HttpStatusCode.OK) { Content = new ByteArrayContent([0xFF, 0xD8, 1]) };
+            default: return Json("");
+        }
+    }
+}
+
 sealed class RemovalServer : HttpMessageHandler
 {
     public List<int> Sent = [];

@@ -333,7 +333,8 @@ public sealed partial class MainWindow
         // Bei „Zuletzt hinzugefügt“ ist die Reihenfolge der Sinn der Seite.
         Order.Visibility=V(page!="Added");
         NewList.Visibility=V(page=="Lists" && (server?.CanEdit ?? true));
-        DetailMenu.Visibility=V(page=="Podcasts" && server!=null || page=="Lists" && server!=null);
+        // Playlists vom Server übernehmen kann nur Downtify.
+        DetailMenu.Visibility=V(page=="Podcasts" && server!=null || page=="Lists" && server is {IsSubsonic:false});
         PlayRow.Visibility=V(!tile);
         if(selecting && !CanSelect) EndSelection();
         SelectStart.Visibility=V(page is "Tracks" or "Likes" && OwnServer);
@@ -386,7 +387,16 @@ public sealed partial class MainWindow
 
     // ---------- Sortieren ----------
 
-    private SortChoice CurrentSort => page=="Detail" ? detailSort : settings.Sorting.GetValueOrDefault(page) ?? new();
+    private SortChoice CurrentSort => page=="Detail" ? detail?.List is {} list ? settings.PlaylistSort(list.Name) : detailSort
+        : settings.Sorting.GetValueOrDefault(page) ?? new();
+
+    // Die Titel der offenen Sammlung in der gewählten Reihenfolge; so werden sie auch abgespielt.
+    private Track[] Sorted(IEnumerable<Track> source, SortChoice choice) =>
+        page=="Detail" && detail?.List!=null ? Sorting.Playlist(source,choice) : Sorting.Tracks(source,choice);
+
+    // Auch wer eine Playlist von außen abspielt, hört sie in ihrer gewählten Reihenfolge.
+    private Track[] Arranged(Shelf item) =>
+        item.List is {} list ? Sorting.Playlist(item.Tracks,settings.PlaylistSort(list.Name)) : item.Tracks;
 
     private (SortKey Key,string Label)[] SortOptions() => page switch
     {
@@ -395,8 +405,10 @@ public sealed partial class MainWindow
         "Lists"=>[(SortKey.Default,"Standard"),(SortKey.Title,"Name"),(SortKey.Count,"Anzahl Titel")],
         "Podcasts"=>[(SortKey.Default,"Standard"),(SortKey.Title,"Name")],
         "Detail" when detail is {List:null,Podcast:null,Portrait:false,Mix:null}=>[(SortKey.Default,"Albumreihenfolge"),(SortKey.Title,"Titel"),(SortKey.Duration,"Dauer")],
+        "Detail" when detail?.List!=null=>[(SortKey.Default,"Reihenfolge der Playlist"),(SortKey.Title,"Name"),(SortKey.Artist,"Künstler"),
+            (SortKey.Album,"Album"),(SortKey.Released,"Erscheinungsdatum"),(SortKey.Added,"Zuletzt hinzugefügt"),(SortKey.Duration,"Dauer")],
         // Ohne eigene Reihenfolge ordnet die Mediathek nach Künstler, Album und Titelnummer.
-        "Recent" or "Likes" or "Detail"=>[(SortKey.Default,page=="Recent"?"Zuletzt gehört":page=="Likes"?"Favoriten-Reihenfolge":detail?.List!=null?"Playlist-Reihenfolge":detail?.Mix!=null?"Mix-Reihenfolge":"Standard"),
+        "Recent" or "Likes" or "Detail"=>[(SortKey.Default,page=="Recent"?"Zuletzt gehört":page=="Likes"?"Favoriten-Reihenfolge":detail?.Mix!=null?"Mix-Reihenfolge":"Standard"),
             (SortKey.Title,"Titel"),(SortKey.Artist,"Künstler"),(SortKey.Album,"Album"),(SortKey.Added,"Zuletzt hinzugefügt"),(SortKey.Released,"Erscheinungsdatum"),(SortKey.Duration,"Dauer")],
         _=>[(SortKey.Default,"Künstler"),(SortKey.Title,"Titel"),(SortKey.Album,"Album"),(SortKey.Added,"Zuletzt hinzugefügt"),
             (SortKey.Released,"Erscheinungsdatum"),(SortKey.Duration,"Dauer")]
@@ -423,6 +435,20 @@ public sealed partial class MainWindow
     {
         items.Clear();
         var chosen=CurrentSort;
+        // Bei Playlists wie bei Apple Music: Ein zweiter Klick auf die gewählte Zeile dreht die Reihenfolge um.
+        if(page=="Detail" && detail?.List!=null)
+        {
+            items.Add(new MenuFlyoutItem{Text="Sortieren nach",IsEnabled=false});
+            foreach(var (key,label) in SortOptions())
+            {
+                var here=key==chosen.Key;
+                var row=new ToggleMenuFlyoutItem{Text=label,IsChecked=here};
+                if(here) TwoLines(row,label,"Reihenfolge umkehren");
+                row.Click+=(_,_)=>ChooseSort(new(key,here && !chosen.Reverse));
+                items.Add(row);
+            }
+            return;
+        }
         foreach(var (key,label) in SortOptions())
         {
             var option=new RadioMenuFlyoutItem{Text=label,GroupName="sort",IsChecked=key==chosen.Key};
@@ -437,7 +463,8 @@ public sealed partial class MainWindow
 
     private void ChooseSort(SortChoice choice)
     {
-        if(page=="Detail") detailSort=choice;
+        if(page=="Detail" && detail?.List is {} list) { settings.SortPlaylist(list.Name,choice); SaveSettings(); }
+        else if(page=="Detail") detailSort=choice;
         else { settings.Sorting[page]=choice; SaveSettings(); }
         if(IsTilePage) Render(); else { ShowSortLabel(); Filter(); }
     }
@@ -467,7 +494,7 @@ public sealed partial class MainWindow
         };
         var order=CurrentSort;
         if(order.Key==SortKey.Default && page is not ("Recent" or "Likes" or "Detail")) order=order with {Key=SortKey.Artist};
-        visible=Sorting.Tracks(PlayQueue.Filter(pool,Search.Text),order);
+        visible=Sorted(PlayQueue.Filter(pool,Search.Text),order);
         Songs.Visibility=Visibility.Visible;
         var query=Search.Text.Trim();
         if(query!=searchShown) { searchShown=query; searchAll=false; }

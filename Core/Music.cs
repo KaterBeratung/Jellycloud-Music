@@ -17,7 +17,7 @@ public static class Music
         .Where(t => !string.IsNullOrWhiteSpace(t.Album))
         .GroupBy(t => t.Key, StringComparer.OrdinalIgnoreCase)
         .Select(g => new Shelf(g.First().Album, g.First().Credit,
-            g.OrderBy(t => t.TrackNumber is > 0 ? t.TrackNumber : int.MaxValue).ToArray()))
+            g.OrderBy(t => t.Disc ?? 1).ThenBy(t => t.TrackNumber is > 0 ? t.TrackNumber : int.MaxValue).ToArray()))
         .OrderByDescending(a => a.Tracks.Max(t => t.Added ?? 0)).ToArray();
 
     // Alle Namen hinter einem Titel: „A, B“ sind zwei.
@@ -35,7 +35,7 @@ public static class Music
             foreach (var name in Involved(t))
                 if (!name.Equals(t.Credit, StringComparison.OrdinalIgnoreCase) && pages.TryGetValue(name, out var own) && !own.Contains(t)) own.Add(t);
         return pages.Select(p => new Shelf(string.IsNullOrWhiteSpace(p.Key) ? "Unbekannt" : p.Key, $"{p.Value.Count} Titel",
-                p.Value.OrderBy(t => t.Album).ThenBy(t => t.TrackNumber).ToArray(), Portrait:true))
+                p.Value.OrderBy(t => t.Album).ThenBy(t => t.Disc ?? 1).ThenBy(t => t.TrackNumber).ToArray(), Portrait:true))
             .OrderBy(a => a.Name).ToArray();
     }
 

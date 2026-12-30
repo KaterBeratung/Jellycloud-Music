@@ -13,13 +13,21 @@ public static class Sorting
         IEnumerable<Track> result = choice.Key switch
         {
             SortKey.Title => source.OrderBy(t => t.Title, Text),
-            SortKey.Artist => source.OrderBy(t => t.Artist, Text).ThenBy(t => t.Album, Text).ThenBy(t => t.TrackNumber),
-            SortKey.Album => source.OrderBy(t => t.Album, Text).ThenBy(t => t.TrackNumber),
+            SortKey.Artist => source.OrderBy(t => t.Artist, Text).ThenBy(t => t.Album, Text).ThenBy(t => t.Disc ?? 1).ThenBy(t => t.TrackNumber),
+            SortKey.Album => source.OrderBy(t => t.Album, Text).ThenBy(t => t.Disc ?? 1).ThenBy(t => t.TrackNumber),
             SortKey.Duration => source.OrderBy(t => t.Duration),
             SortKey.Added => source.OrderByDescending(t => t.Added ?? 0),
             SortKey.Released => source.OrderByDescending(t => t.ReleaseDate ?? "", StringComparer.Ordinal),
             _ => source
         };
+        return (choice.Reverse ? result.Reverse() : result).ToArray();
+    }
+
+    // Playlists wie bei Apple Music: Beim Künstler entscheidet danach der Name, nicht das Album.
+    public static Track[] Playlist(IEnumerable<Track> source, SortChoice choice)
+    {
+        if (choice.Key != SortKey.Artist) return Tracks(source, choice);
+        IEnumerable<Track> result = source.OrderBy(t => t.Artist, Text).ThenBy(t => t.Title, Text);
         return (choice.Reverse ? result.Reverse() : result).ToArray();
     }
 

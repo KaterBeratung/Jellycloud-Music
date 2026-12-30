@@ -73,6 +73,10 @@ public sealed partial class MainWindow
         AccountDetail.Text = session?.Address ?? (offlineMode ? "Gespeicherte Titel ohne Serververbindung" : "Dateien von diesem Computer");
         AccountButton.Content = session != null ? "Abmelden" : "Schließen";
         ReportRow.Visibility = V(server != null);
+        var subsonic = server is { IsSubsonic: true };
+        ServerHeading.Text = subsonic ? "Server" : "Downtify";
+        LiveRow.Visibility = V(!subsonic);
+        ReportHint.Text = subsonic ? "Für Wiedergabezähler und Verlauf auf deinem Server" : "Für Verlauf und Statistik in Downtify";
         FillServerAreas();
         FillAbout();
         OfflineSection.Visibility = V(offline != null);

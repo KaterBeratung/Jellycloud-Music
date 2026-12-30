@@ -200,7 +200,7 @@ public sealed partial class MainWindow
 
     // Auf Album und Playlist gilt die ganze Sammlung, auch wenn die Suche nur Treffer zeigt; sonst, was zu sehen ist.
     private Track[] Collection() => page == "Detail" && detail != null && IsAlbumOrList(detail)
-        ? Sorting.Tracks(detail.Tracks, CurrentSort) : visible;
+        ? Sorted(detail.Tracks, CurrentSort) : visible;
 
     private void PlayFrom(Track track)
     {

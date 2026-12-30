@@ -10,7 +10,7 @@ public sealed partial class MainWindow
     private void FillServerAreas()
     {
         ServerAreas.Children.Clear();
-        if (server is not { } api) return;
+        if (server is not { IsSubsonic: false } api) return;
         var kit = new PageKit(this, ServerAreas, api, lifetime.Token);
         StackPanel Area(string title)
         {

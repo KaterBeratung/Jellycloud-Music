@@ -13,7 +13,8 @@ public sealed partial class MainWindow
     // Die Auswahl merkt sich die Titel selbst: Sie bleibt, wenn der Filter Zeilen ausblendet oder die Liste neu kommt.
     private readonly HashSet<string> chosen = [];
 
-    private bool OwnServer => server != null && !offlineMode;
+    // Löschen lässt sich nur auf Downtify.
+    private bool OwnServer => server is { IsSubsonic: false } && !offlineMode;
 
     // In „Titel“, bei den Favoriten und auf der Albumseite.
     private bool CanSelect => OwnServer

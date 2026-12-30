@@ -290,7 +290,7 @@ public sealed partial class MainWindow
         if (server is not { CanEdit: true } api) return;
         var ids = tracks.Select(OnServer).OfType<Track>().Select(t => t.Id).Distinct().ToArray();
         if (ids.Length == 0) { Message(Notice, "Keiner dieser Titel liegt auf deinem Server."); return; }
-        var name = await api.SaveAsPlaylist(Dated(title), ids, playlists.Select(p => p.Name), lifetime.Token);
+        var name = await api.SaveAsPlaylist(Dated(title), ids, playlists, lifetime.Token);
         if (api != server) return;
         await PlaylistsChanged($"„{name}“ gespeichert · {ids.Length} Titel");
     }

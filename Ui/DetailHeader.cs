@@ -226,7 +226,7 @@ public sealed partial class MainWindow
             if (list.Writable) yield return Action("\uE710", "Hinzufügen", button => Run(() => AddSongs(list), button));
             if (list is { Mine: true, Liked: false }) yield return Action("\uE70F", "Bearbeiten", button => Run(() => EditList(list), button));
             if (Linked(list)) yield return Action("\uE72C", "Neue Titel", button => Run(() => CheckSource(list), button));
-            if (server != null && !list.Mine && !list.Liked)
+            if (server is { IsSubsonic: false } && !list.Mine && !list.Liked)
                 yield return Action(list.Followed ? "\uE73E" : "\uE8FA", list.Followed ? "Gefolgt" : "Folgen", button => Run(() => FollowList(list), button));
             if (ShareEntries(item).Any()) yield return Action("\uE72D", "Teilen", button => ShareMenu(item, button));
         }

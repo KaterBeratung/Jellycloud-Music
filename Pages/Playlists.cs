@@ -49,16 +49,19 @@ public sealed partial class MainWindow
 
     private async Task DeleteList(Playlist list)
     {
-        var text = list.Manual ? "Die Titel bleiben in deiner Mediathek."
+        var text = list.Manual || server is { IsSubsonic: true } ? "Die Titel bleiben in deiner Mediathek."
             : "Achtung: Bei importierten Playlists löscht Downtify auch die Audiodateien auf dem Server, sofern kein Papierkorb eingerichtet ist. Das lässt sich dann nicht rückgängig machen.";
         if (!await ConfirmDelete("„" + list.Title + "“ löschen?", text)) return;
         if (server is not { } api) playlists = playlists.Where(p => p.Name != list.Name).ToArray();
-        else if (list.Manual) await api.Delete("api/v1/playlists?name=" + Downtify.Q(list.Name), lifetime.Token);
         else
         {
-            if (!await EnsureWeb()) return;
-            await api.Delete("api/library/playlist?playlist_name=" + Downtify.Q(list.Name), lifetime.Token);
+            // Importierte Playlists löscht Downtify nur für eine Anmeldung mit Passwort.
+            if (!list.Manual && !api.IsSubsonic && !await EnsureWeb()) return;
+            await api.DeletePlaylist(list, lifetime.Token);
         }
+        // Eine neue Playlist mit diesem Namen beginnt wieder in ihrer eigenen Reihenfolge.
+        settings.SortPlaylist(list.Name, new());
+        SaveSettings();
         if (page == "Detail" && detail?.List?.Name == list.Name) Go("Lists");
         await PlaylistsChanged("Playlist gelöscht · " + list.Title);
     }

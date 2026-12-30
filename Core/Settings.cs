@@ -48,6 +48,23 @@ public sealed class Settings
     // Zählt nur zusammen mit Shuffle.
     public bool SmartShuffle { get; set; }
     public Dictionary<string, SortChoice> Sorting { get; set; } = new();
+
+    // Jede Playlist merkt sich ihre Sortierung unter ihrem Namen; ohne Eintrag gilt ihre eigene Reihenfolge.
+    private static string PlaylistKey(string name) => "list:" + name;
+    public SortChoice PlaylistSort(string name) => Sorting.GetValueOrDefault(PlaylistKey(name)) ?? new();
+    public void SortPlaylist(string name, SortChoice choice)
+    {
+        if (choice == new SortChoice()) Sorting.Remove(PlaylistKey(name));
+        else Sorting[PlaylistKey(name)] = choice;
+    }
+    // Beim Umbenennen zieht die gewählte Sortierung mit.
+    public void RenamePlaylistSort(string from, string to)
+    {
+        if (from == to) return;
+        var choice = PlaylistSort(from);
+        SortPlaylist(from, new());
+        SortPlaylist(to, choice);
+    }
     // Verschiebung des Liedtexts in Sekunden, je Titel.
     public Dictionary<string, double> LyricOffsets { get; set; } = new();
     // Selbst hinzugefügte Genre-Mixe.

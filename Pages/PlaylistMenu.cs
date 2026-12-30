@@ -26,7 +26,7 @@ public sealed partial class MainWindow
         return item;
     }
 
-    private bool Zippable(Shelf item) => server != null && item.Podcast == null && item.Tracks.Length > 0
+    private bool Zippable(Shelf item) => server is { IsSubsonic: false } && item.Podcast == null && item.Tracks.Length > 0
         && item.Tracks.All(t => t.InLibrary && t.LocalPath == null);
 
     private void ExtendMenu(Shelf item, IList<MenuFlyoutItemBase> items)
@@ -52,11 +52,11 @@ public sealed partial class MainWindow
                 foreach (var entry in ShareEntries(item)) share.Items.Add(entry);
                 items.Add(share);
             }
-            if (server != null && !list.Mine && !list.Liked)
+            if (server is { IsSubsonic: false } && !list.Mine && !list.Liked)
                 items.Add(MenuItem(list.Followed ? "Nicht mehr folgen" : "Folgen", () => FollowList(list), list.Followed ? "\uE73E" : "\uE8FA"));
             if (Zippable(item)) items.Add(MenuItem("Als ZIP herunterladen", () => SaveArchive(item), "\uE896"));
-            if (own && !list.Manual && server != null) items.Add(MenuItem("In eigene Playlist umwandeln", () => DetachList(list), "\uE71B"));
-            if (server != null && !list.Liked) items.Add(MenuItem("Kopie erstellen", () => CopyList(list), "\uE8C8"));
+            if (own && !list.Manual && server is { IsSubsonic: false }) items.Add(MenuItem("In eigene Playlist umwandeln", () => DetachList(list), "\uE71B"));
+            if (server is { IsSubsonic: false } && !list.Liked) items.Add(MenuItem("Kopie erstellen", () => CopyList(list), "\uE8C8"));
         }
         else if (item.Podcast is { } show)
             items.Add(MenuItem("Podcast verwalten", () => { Open(PodcastView(show.Id)); return Task.CompletedTask; }, "\uE713"));
@@ -151,7 +151,7 @@ public sealed partial class MainWindow
 
         var ids = pool.Where(x => chosen.Contains(x.Id)).Select(x => x.Id).ToArray();
         if (api != null)
-            await api.Post("api/v1/playlists/tracks", new Dictionary<string, object> { ["name"] = list.Name, ["add"] = ids }, lifetime.Token);
+            await api.Add(list, ids, lifetime.Token);
         else playlists = playlists.Select(p => p.Name == list.Name ? p with { TrackIds = [.. p.TrackIds, .. ids] } : p).ToArray();
         await PlaylistsChanged(ids.Length == 1 ? "1 Titel hinzugefügt" : ids.Length + " Titel hinzugefügt");
     }

@@ -46,7 +46,7 @@ public sealed partial class MainWindow
         if (item.List is not { } list) yield break;
         if (Linked(list)) yield return MenuItem("Originallink kopieren", () => ShareSource(list), "\uE71B");
         if (item.Tracks.Length > 0) yield return MenuItem("Als Textliste mit Links kopieren", () => ShareText(item), "\uE8C8");
-        if (server != null && list is { Mine: true, Liked: false, Manual: true })
+        if (server is { IsSubsonic: false } && list is { Mine: true, Liked: false, Manual: true })
             yield return MenuItem("Für Benutzer freigeben …", () => ShareList(list), "\uE716");
     }
 
@@ -78,7 +78,7 @@ public sealed partial class MainWindow
         collecting = true;
         try
         {
-            var tracks = item.Tracks;
+            var tracks = Arranged(item);
             var text = new StringBuilder(list.Title).Append(" · ").AppendLine(tracks.Length == 1 ? "1 Titel" : tracks.Length + " Titel");
             var found = 0;
             var reachable = true;

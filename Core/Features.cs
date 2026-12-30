@@ -12,6 +12,8 @@ public sealed record Playlist(string Name, string[] TrackIds, bool Manual, bool 
     public string? Cover { get; init; }
     public bool Favorite { get; init; }
     public bool Followed { get; init; }
+    // Nur bei Subsonic: die Kennung auf dem Server.
+    public string? RemoteId { get; init; }
     public bool Writable => Manual && !Liked && (Mine || CanEditTracks);
     public string Title => !string.IsNullOrWhiteSpace(DisplayName) ? DisplayName
         : !string.IsNullOrWhiteSpace(Name) ? Name : "Ohne Namen";
@@ -80,6 +82,7 @@ public sealed partial class Downtify
     // eigen ist, steht nur in /playlists; fehlt die Angabe oder die Antwort, gilt es als eigenes.
     public async Task<Playlist[]> Playlists(CancellationToken ct)
     {
+        if (sonic != null) return await sonic.Playlists(ct);
         var lists = Sound(await Send<Playlist[]>("api/v1/playlists",ct));
         if (!lists.Any(p => p.Manual && p.Cover is { Length: > 0 })) return lists;
         try
@@ -91,27 +94,52 @@ public sealed partial class Downtify
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is ApiException or JsonException or HttpRequestException) { return lists; }
     }
-    public Task Create(string name, CancellationToken ct) => Write("api/v1/playlists",new { name },ct);
-    public Task Add(string name, string id, CancellationToken ct) =>
-        Write("api/v1/playlists/tracks",new { name, add = new[] { id } },ct);
-    public Task Remove(string name, string id, int occurrence, CancellationToken ct) =>
-        Write("api/v1/playlists/tracks",new { name, removeEntries = new[] { new { trackId=id, occurrence } } },ct);
+    private static string Remote(Playlist list) => list.RemoteId ?? throw new InvalidDataException("Unerwartete Antwort des Servers.");
+
+    public async Task<Playlist> Create(string name, CancellationToken ct)
+    {
+        var made = new Playlist(name, [], true, true, true, null, false);
+        if (sonic != null) return made with { RemoteId = await sonic.Create(name, ct) };
+        await Write("api/v1/playlists",new { name },ct);
+        return made;
+    }
+    public Task Add(Playlist list, string[] ids, CancellationToken ct) => sonic != null ? sonic.Add(Remote(list), ids, ct)
+        : Write("api/v1/playlists/tracks",new { name = list.Name, add = ids },ct);
+    // Occurrence zählt, das wievielte Vorkommen des Titels gemeint ist, ab 0.
+    public Task Remove(Playlist list, (string Id, int Occurrence)[] entries, CancellationToken ct) => sonic != null
+        ? sonic.Remove(Remote(list), entries, ct)
+        : Write("api/v1/playlists/tracks",
+            new { name = list.Name, removeEntries = entries.Select(e => new { trackId = e.Id, occurrence = e.Occurrence }).ToArray() },ct);
+    public Task Order(Playlist list, string[] ids, CancellationToken ct) => sonic != null ? sonic.Order(Remote(list), ids, ct)
+        : Put("api/v1/playlists/order",new { name = list.Name, trackIds = ids },ct);
+    // Importierte Playlists behalten bei Downtify ihren Namen und bekommen nur eine eigene Anzeige.
+    public Task Rename(Playlist list, string newName, CancellationToken ct) => sonic != null ? sonic.Rename(Remote(list), newName, ct)
+        : Post(list.Manual ? "api/v1/playlists/rename" : "api/library/playlists/rename",new { name = list.Name, newName },ct);
+    public Task DeletePlaylist(Playlist list, CancellationToken ct) => sonic != null ? sonic.Delete(Remote(list), ct)
+        : Delete(list.Manual ? "api/v1/playlists?name=" + Q(list.Name) : "api/library/playlist?playlist_name=" + Q(list.Name),ct);
     // Titel nimmt der Server nur in eine Playlist, die es gibt; den Namen darf er beim Anlegen anpassen.
     // Gibt es den Namen schon, wird diese Liste ergänzt. Gibt den Namen zurück, unter dem die Titel liegen.
-    public async Task<string> SaveAsPlaylist(string name, string[] ids, IEnumerable<string> existing, CancellationToken ct)
+    public async Task<string> SaveAsPlaylist(string name, string[] ids, IEnumerable<Playlist> existing, CancellationToken ct)
     {
-        if (existing.FirstOrDefault(n => n.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } same) name = same;
+        var same = existing.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (sonic != null)
+        {
+            var list = same ?? await Create(name, ct);
+            await sonic.Add(Remote(list), ids, ct);
+            return list.Name;
+        }
+        if (same != null) name = same.Name;
         else if ((await Post("api/v1/playlists", new { name }, ct)).Str("name") is { Length: > 0 } made) name = made;
         await Post("api/v1/playlists/tracks", new Dictionary<string, object> { ["name"] = name, ["add"] = ids }, ct);
         return name;
     }
-    public async Task<string[]> Favorites(CancellationToken ct) =>
-        (await Send<Likes>("api/v1/likes",ct)).TrackIds?.Where(id => id != null).ToArray() ?? [];
-    public Task Like(string id, bool liked, CancellationToken ct) =>
-        Write("api/v1/likes",new { trackId=id, liked },ct,true);
-    public Task<Lyrics> Text(Track t, CancellationToken ct) => Send<Lyrics>(Route(t,"lyrics"),ct);
-    public Task Listen(string id, Guid playId, DateTime playedAt, CancellationToken ct) =>
-        Write("api/discover/listens",new { trackId=id, playId, playedAt },ct);
+    public async Task<string[]> Favorites(CancellationToken ct) => sonic != null ? await sonic.Favorites(ct)
+        : (await Send<Likes>("api/v1/likes",ct)).TrackIds?.Where(id => id != null).ToArray() ?? [];
+    public Task Like(string id, bool liked, CancellationToken ct) => sonic != null ? sonic.Like(id, liked, ct)
+        : Write("api/v1/likes",new { trackId=id, liked },ct,true);
+    public Task<Lyrics> Text(Track t, CancellationToken ct) => sonic != null ? sonic.Text(t.Id, ct) : Send<Lyrics>(Route(t,"lyrics"),ct);
+    public Task Listen(string id, Guid playId, DateTime playedAt, CancellationToken ct) => sonic != null
+        ? sonic.Scrobble(id, playedAt, ct) : Write("api/discover/listens",new { trackId=id, playId, playedAt },ct);
     public Task<Job[]> Jobs(CancellationToken ct) => Send<Job[]>("api/queue",ct);
 
     public async Task<CatalogEntry[]> SearchCatalog(string q, CancellationToken ct)
@@ -149,8 +177,10 @@ public sealed partial class Downtify
     public Task SavePosition(int id, double position, bool played, CancellationToken ct) =>
         Write($"api/podcasts/episodes/{id}/playback",new { positionSeconds=position, played },ct,true);
 
-    public async Task CopyAudio(Track track, Stream destination, CancellationToken ct)
+    // original: die Datei, wie sie auf dem Server liegt. Sonst eine, die überall abspielbar ist.
+    public async Task CopyAudio(Track track, Stream destination, CancellationToken ct, bool original = false)
     {
+        if (sonic != null) { await sonic.Copy(track, destination, original, ct); return; }
         using var r = await http.GetAsync(AudioPath(track) + "?download=true", HttpCompletionOption.ResponseHeadersRead,ct);
         r.EnsureSuccessStatusCode();
         if (r.Content.Headers.ContentType?.MediaType?.StartsWith("text/") == true || r.Content.Headers.ContentLength == 0)
