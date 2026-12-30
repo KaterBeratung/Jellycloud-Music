@@ -19,6 +19,9 @@ public sealed record RemoteSong(string Id, string Title, string Artist = "", str
     public static RemoteSong Of(Track track) => new(track.Id, track.Title, track.Artist, track.Album, track.Duration,
         track.CoverUrl is { } cover && cover.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? cover : null);
 
+    // Nur zum Anzeigen, etwa im großen Player: auch für Titel, die sich hier nicht abspielen lassen.
+    public Track Display() => new(Id, Title.Length > 0 ? Title : "Unbekannter Titel", Artist, Album, Duration) { CoverUrl = Cover };
+
     // So geht er an den Server.
     public Dictionary<string, object> Item()
     {

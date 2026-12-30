@@ -383,6 +383,36 @@
        </Border>
       </StackPanel>
      </Grid>
+     <!-- Läuft die Musik auf einem anderen Gerät, steht hier statt Cover und Warteschlange nur dessen Titel mit der
+          Steuerung dafür. -->
+     <Grid x:Name="ThereStage" Grid.ColumnSpan="2" Visibility="Collapsed" SizeChanged="SizeThere">
+      <StackPanel x:Name="ThereColumn" HorizontalAlignment="Center" VerticalAlignment="Center" Width="420" Spacing="6">
+       <Border x:Name="ThereArt" CornerRadius="26" Background="#282737" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Grid><FontIcon Glyph="&#xE8D6;" FontSize="64" Foreground="{StaticResource Accent}"/><Image x:Name="ThereImage" Stretch="UniformToFill"/></Grid>
+       </Border>
+       <local:LinkButton x:Name="ThereTitle" Style="{StaticResource Link}" FontSize="24" FontWeight="SemiBold" Foreground="#F5F5F7" HorizontalAlignment="Center" Margin="0,8,0,0" Click="CurrentAlbum"/>
+       <local:LinkButton x:Name="ThereArtist" Style="{StaticResource Link}" FontSize="16" Foreground="#D8D6E0" HorizontalAlignment="Center" Click="CurrentArtist"/>
+       <Slider x:Name="TherePosition" Minimum="0" Maximum="1" IsThumbToolTipEnabled="False" ValueChanged="SeekThere" Margin="0,8,0,0" AutomationProperties.Name="Position auf dem anderen Gerät"/>
+       <Grid ColumnDefinitions="*,Auto" Margin="0,-8,0,0">
+        <TextBlock x:Name="ThereElapsed" Text="0:00" FontSize="12" Foreground="{StaticResource Muted}"/>
+        <TextBlock x:Name="ThereLeft" Grid.Column="1" Text="0:00" FontSize="12" Foreground="{StaticResource Muted}" AutomationProperties.Name="Restzeit"/>
+       </Grid>
+       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="24">
+        <Button x:Name="TherePrevious" Click="Previous" Style="{StaticResource IconButton}" Width="52" Height="52" CornerRadius="26" VerticalAlignment="Center" AutomationProperties.Name="Zurück auf dem anderen Gerät" ToolTipService.ToolTip="Zurück"><FontIcon Glyph="&#xE892;" FontSize="22"/></Button>
+        <Button x:Name="ThereToggle" Click="BarToggle" Style="{StaticResource IconButton}" Width="64" Height="64" CornerRadius="32" Background="{StaticResource Accent}" Foreground="#151127" AutomationProperties.Name="Wiedergabe oder Pause auf dem anderen Gerät" ToolTipService.ToolTip="Wiedergabe oder Pause"><FontIcon x:Name="TherePlayIcon" Glyph="&#xF5B0;" FontSize="24"/></Button>
+        <Button x:Name="ThereNext" Click="Next" Style="{StaticResource IconButton}" Width="52" Height="52" CornerRadius="26" VerticalAlignment="Center" AutomationProperties.Name="Weiter auf dem anderen Gerät" ToolTipService.ToolTip="Weiter"><FontIcon Glyph="&#xE893;" FontSize="22"/></Button>
+       </StackPanel>
+       <!-- Nur, wenn das Gerät eine Lautstärke meldet. -->
+       <Grid x:Name="ThereVolumeRow" ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="40,4,40,0" Visibility="Collapsed">
+        <Button x:Name="ThereMute" Click="Mute" Style="{StaticResource IconButton}" Width="34" Height="34" AutomationProperties.Name="Ton auf dem anderen Gerät umschalten" ToolTipService.ToolTip="Ton umschalten"><FontIcon x:Name="ThereSpeaker" Glyph="&#xE767;" FontSize="17"/></Button>
+        <Slider x:Name="ThereVolume" Grid.Column="1" Minimum="0" Maximum="100" VerticalAlignment="Center" ValueChanged="ThereVolumeChanged" PointerWheelChanged="VolumeWheel" AutomationProperties.Name="Lautstärke im großen Player"/>
+       </Grid>
+       <local:PillButton x:Name="ThereDevice" Style="{StaticResource Pill}" HorizontalAlignment="Center" Height="40" MinHeight="0" Padding="18,0" Margin="0,8,0,0" Click="ShowDevices">
+        <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE767;" FontSize="14"/><TextBlock x:Name="ThereDeviceName" FontSize="13" FontWeight="SemiBold" MaxWidth="320" TextTrimming="CharacterEllipsis"/></StackPanel>
+       </local:PillButton>
+      </StackPanel>
+      <Button x:Name="ThereCollapse" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource IconButton}" AutomationProperties.Name="Player verkleinern" ToolTipService.ToolTip="Player verkleinern" Click="Back"><FontIcon Glyph="&#xE70D;" FontSize="17"/></Button>
+     </Grid>
     </Grid>
 
     <ScrollViewer x:Name="ViewPane" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed"/>

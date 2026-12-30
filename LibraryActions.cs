@@ -144,7 +144,7 @@ public sealed partial class MainWindow
             Item("Zur Warteschlange hinzufügen","\uE8FD",()=>AddQueue(t,false));
         }
         if(t.Podcast==null && !station && t.Artist.Length>0) Item("Link zum Teilen kopieren","\uE72D",()=>Run(()=>ShareTrack(t)));
-        if(current && queue.Current?.Id==t.Id) Item("Angaben zum Titel","\uE946",ShowFacts);
+        if(current && Shown?.Id==t.Id) Item("Angaben zum Titel","\uE946",ShowFacts);
         if(current && t.Podcast!=null) Item("Zur Sendung","\uE8D6",()=>OpenArtist(t,anchor));
         if(t.Stream is {} entry && server!=null)
         {

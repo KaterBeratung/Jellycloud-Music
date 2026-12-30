@@ -340,9 +340,9 @@ public sealed partial class MainWindow
     {
         if (((FrameworkElement)sender).DataContext is Track t) OpenAlbum(t);
     }
-    // Die große Ansicht zeigt immer den eigenen Titel, die Leiste auch den eines anderen Geräts.
-    private void CurrentArtist(object sender, RoutedEventArgs e) { if ((ReferenceEquals(sender, BigArtist) ? queue.Current : Shown) is { } t) OpenArtist(t, sender); }
-    private void CurrentAlbum(object sender, RoutedEventArgs e) { if ((ReferenceEquals(sender, BigTitle) ? queue.Current : Shown) is { } t) OpenAlbum(t); }
+    // Leiste und großer Player zeigen denselben Titel, auch den eines anderen Geräts.
+    private void CurrentArtist(object sender, RoutedEventArgs e) { if (Shown is { } t) OpenArtist(t, sender); }
+    private void CurrentAlbum(object sender, RoutedEventArgs e) { if (Shown is { } t) OpenAlbum(t); }
     private void DetailArtistClick(object sender, RoutedEventArgs e)
     {
         if (detail?.Art is { } art) OpenArtist(art with { Artist = art.Credit }, sender);

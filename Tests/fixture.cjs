@@ -36,6 +36,12 @@ const server=http.createServer(async(req,res)=>{
  }
  if(path==="/test/activity")return send(activity);
  if(path==="/test/commands")return send(commands);
+ // ?gone=1 meldet die Geräte ab; ?title=… lässt das iPhone etwas spielen, das diese App nicht kennt.
+ if(path==="/test/players"){
+   if(url.searchParams.has("gone"))players.length=0;
+   if(url.searchParams.has("title"))Object.assign(players[0],{track:{track_id:"radio:test",title:url.searchParams.get("title"),artist:"Testsender",duration:0},queue:null,paused:false});
+   return send(players);
+ }
  if(path==="/test/lag"){lag=Number(url.searchParams.get("ms"))||0;return send({lag});}
  if(path==="/test/saved"){
    savedStatus=Number(url.searchParams.get("status"))||savedStatus;

@@ -66,7 +66,9 @@ public sealed partial class MainWindow
             return;
         }
         var age = DateTime.UtcNow - othersPolled;
-        if (pollingOthers || !(othersStale && age >= TimeSpan.FromSeconds(1) || age >= TimeSpan.FromSeconds(mirror == null ? 20 : 5)))
+        // Der große Player steuert das andere Gerät, dann alle zwei Sekunden; der Takt kommt jede Sekunde.
+        var pause = TimeSpan.FromSeconds(mirror == null ? 20 : page == "Player" ? 1.5 : 5);
+        if (pollingOthers || !(othersStale && age >= TimeSpan.FromSeconds(1) || age >= pause))
         {
             if (mirror != null) ShowMirror();
             return;
@@ -111,7 +113,7 @@ public sealed partial class MainWindow
     private void EnterMirror()
     {
         HideExpandHint(this, new RoutedEventArgs());
-        Label(ExpandButton, "Geräte");
+        SetFullScreen(false);
         MirrorStrip.Visibility = Visibility.Visible;
         Volume.Visibility = Visibility.Collapsed;
         RemoteVolume.Visibility = Visibility.Visible;
@@ -128,7 +130,6 @@ public sealed partial class MainWindow
         remoteSeek.Stop();
         remoteLevel.Stop();
         if (closed) return;
-        Label(ExpandButton, page == "Player" ? "Player verkleinern" : "Großer Player");
         MirrorStrip.Visibility = Visibility.Collapsed;
         RemoteVolume.Visibility = Visibility.Collapsed;
         Volume.Visibility = Visibility.Visible;
@@ -140,6 +141,10 @@ public sealed partial class MainWindow
         MarkSource();
         UpdateHeart();
         UpdatePlayer();
+        // Der große Player kehrt zum eigenen Titel zurück; gibt es keinen, schließt er sich.
+        if (page != "Player") return;
+        if (queue.Current != null) DisplayPlayer();
+        else Back(this, new RoutedEventArgs());
     }
 
     private void ShowMirror()
@@ -165,8 +170,8 @@ public sealed partial class MainWindow
             {
                 queue.Pick(row);
                 MarkRows();
-                if (page == "Player") DisplayPlayer();
             }
+            if (page == "Player") DisplayPlayer();
         }
         var now = DateTime.UtcNow;
         var position = clock.Position(now);
@@ -197,6 +202,7 @@ public sealed partial class MainWindow
             MirrorName.Text = where;
             Label(MirrorStrip, where + " · Geräte öffnen");
         }
+        ShowThere();
         TrackState();
     }
 

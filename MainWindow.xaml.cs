@@ -593,7 +593,7 @@ public sealed partial class MainWindow : Window
         if (image == Backdrop && track != null && image.Source != null && backdropId == track.Id) return;
         // Große Bilder tauschen erst, wenn das neue da ist. Zeilen und Kacheln werden wiederverwendet
         // und leeren sofort, sonst stünde kurz ein falsches Cover da.
-        var large = image == Backdrop || image == LargeImage || image == Artwork || image == FeatureImage;
+        var large = image == Backdrop || image == LargeImage || image == ThereImage || image == Artwork || image == FeatureImage;
         if (track == null) { Drop(image); return; }
         if (image.Tag is CancellationTokenSource pending) pending.Cancel();
         image.Tag = null;
@@ -610,7 +610,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         if (!track.HasCover) { image.Source = Fallback(seed); return; }
-        int size = image == FeatureImage || image == LargeImage || image == Backdrop ? 600 :
+        int size = image == FeatureImage || image == LargeImage || image == ThereImage || image == Backdrop ? 600 :
             image.Parent is Canvas ? 600 : image == Artwork || image.Parent is Grid ? 150 : 300;
         var key = Decode(image, size) + ":" + track.Id;
         // Schon geladene Cover stehen sofort da. Ein Ersatzbild dazwischen würde flackern.

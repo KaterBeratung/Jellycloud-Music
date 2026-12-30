@@ -54,8 +54,6 @@ public sealed partial class MainWindow
     // Beim Überfahren des kleinen Covers: Pfeile zum Vergrößern, in der großen Ansicht zum Verkleinern.
     private void ShowExpandHint(object sender,RoutedEventArgs e)
     {
-        // Gespiegelt öffnet das Cover die Geräteliste.
-        if(mirror!=null)return;
         ExpandGlyph.Glyph=page=="Player" ? "\uE73F" : "\uE740";
         ExpandHint.Opacity=1;
         Motion.Scale(ExpandGlyph,1,220);
@@ -74,8 +72,9 @@ public sealed partial class MainWindow
 
     private void QueueView(object sender,RoutedEventArgs e)
     {
-        if(mirror!=null && !(page=="Player" && ReferenceEquals(sender,ExpandButton))){ShowDevices(ExpandButton,e);return;}
-        if(queue.Current==null)return;
+        // Auch wenn die Musik auf einem anderen Gerät läuft: Hier öffnet sich der große Player. Die Geräte
+        // wählt man nur über ihren Knopf und den Streifen darunter.
+        if(queue.Current==null && mirror==null)return;
         // Der Knopf in der Leiste schließt die große Ansicht wieder, das Cover auch.
         if(page=="Player" && ReferenceEquals(sender,ExpandButton)){Back(sender,e);HideExpandHint(sender,e);return;}
         if(page=="Player" && ReferenceEquals(sender,QueueButton) && playerTab==0){Back(sender,e);return;}
@@ -90,6 +89,8 @@ public sealed partial class MainWindow
 
     private void DisplayPlayer()
     {
+        // Läuft die Musik auf einem anderen Gerät, zeigt der große Player dieses (Ui/There.cs).
+        if(mirror!=null){DisplayThere();return;}
         if(queue.Current is not { } t)return;
         BigTitle.Content=t.Title;
         BigArtist.Content=t.Artist;

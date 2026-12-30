@@ -73,7 +73,7 @@ public sealed partial class MainWindow
 
     private void ShowVideo()
     {
-        var shown = page == "Player" && (clip != null || preparing != null);
+        var shown = page == "Player" && mirror == null && (clip != null || preparing != null);
         VideoFrame.SetMediaPlayer(shown && clip != null && FullVideo.Visibility != Visibility.Visible ? player : null);
         VideoBox.Visibility = V(shown);
         BigFrame.Visibility = V(!shown);
@@ -87,8 +87,9 @@ public sealed partial class MainWindow
         var narrow = Root.ActualWidth - NavShell.ActualWidth < 720;
         Expanded.ColumnDefinitions[0].Width = new GridLength(shown ? 15 : 9, GridUnitType.Star);
         Expanded.ColumnDefinitions[1].Width = new GridLength(shown ? 9 : 11, GridUnitType.Star);
-        LargeArt.Visibility = V(!narrow || shown);
-        DetailPanel.Visibility = V(!(narrow && shown));
+        ThereStage.Visibility = V(mirror != null);
+        LargeArt.Visibility = V(mirror == null && (!narrow || shown));
+        DetailPanel.Visibility = V(mirror == null && !(narrow && shown));
         Grid.SetColumnSpan(LargeArt, narrow && shown ? 2 : 1);
         Grid.SetColumn(DetailPanel, narrow ? 0 : 1);
         Grid.SetColumnSpan(DetailPanel, narrow ? 2 : 1);

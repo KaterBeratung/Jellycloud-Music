@@ -288,6 +288,8 @@ var named = new RemoteSong("stream-Lied|Wer, Gast", "Lied", "Wer, Gast").Entry()
 Check(named != null && Downtify.VideoIdOf(named) == null && named.ToTrack().Id == "stream-Lied|Wer, Gast"
     && new RemoteSong("t1", "A").Entry() == null && new RemoteSong("stream-x", "").Entry() == null
     && RemoteSong.From(JsonDocument.Parse("""{"cover":"http://unsicher.invalid/c.jpg"}""").RootElement).Cover == null, "Ohne Videokennung über den Katalog suchen, fremde Kennungen nicht");
+Check(new RemoteSong("radio:x", "Welle", "Sender", Cover: "https://bild.invalid/c.jpg").Display() is { Title: "Welle", Artist: "Sender", CoverUrl: "https://bild.invalid/c.jpg" }
+    && new RemoteSong("x", "").Display() is { Title: "Unbekannter Titel", CoverUrl: null }, "Auch Titel, die sich hier nicht abspielen lassen, haben Titel und Cover für den großen Player");
 
 RemoteSong[] reported = [new("t1", "A"), new("weg", "B"), new("stream-abcdefghijk", "C")];
 string? Known(RemoteSong s) => s.Id == "weg" ? null : s.Id;
