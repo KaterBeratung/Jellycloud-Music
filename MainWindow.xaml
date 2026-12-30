@@ -124,14 +124,15 @@
       <Button x:Name="DiscoverLink" Tag="Discover" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Entdecken" ToolTipService.ToolTip="Entdecken"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE774;" FontSize="17" Width="20"/><TextBlock Text="Entdecken" FontWeight="SemiBold"/></StackPanel></Button>
       <Button x:Name="DownloadsLink" Tag="Downloads" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Downloads" ToolTipService.ToolTip="Downloads"><StackPanel Orientation="Horizontal" Spacing="13"><Border x:Name="DownloadsIcon" Width="20"/><TextBlock Text="Downloads" FontWeight="SemiBold"/></StackPanel></Button>
       <TextBlock x:Name="LibraryLabel" Margin="14,19,0,6" Text="MEDIATHEK" FontWeight="SemiBold" Foreground="#A1A0AC" FontSize="11" CharacterSpacing="130"/>
-      <Button x:Name="NavTracks" Tag="Tracks" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Titel" ToolTipService.ToolTip="Titel"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE8D6;" FontSize="17" Width="20"/><TextBlock Text="Titel" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="NavAlbums" Tag="Albums" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Alben" ToolTipService.ToolTip="Alben"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE93C;" FontSize="17" Width="20"/><TextBlock Text="Alben" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="NavArtists" Tag="Artists" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Künstler" ToolTipService.ToolTip="Künstler"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE77B;" FontSize="17" Width="20"/><TextBlock Text="Künstler" FontWeight="SemiBold"/></StackPanel></Button>
       <Button x:Name="NavLists" Tag="Lists" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Playlists" ToolTipService.ToolTip="Playlists"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE90B;" FontSize="17" Width="20"/><TextBlock Text="Playlists" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="NavArtists" Tag="Artists" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Künstler" ToolTipService.ToolTip="Künstler"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE77B;" FontSize="17" Width="20"/><TextBlock Text="Künstler" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="NavAlbums" Tag="Albums" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Alben" ToolTipService.ToolTip="Alben"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE93C;" FontSize="17" Width="20"/><TextBlock Text="Alben" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="NavTracks" Tag="Tracks" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Titel" ToolTipService.ToolTip="Titel"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE8D6;" FontSize="17" Width="20"/><TextBlock Text="Titel" FontWeight="SemiBold"/></StackPanel></Button>
       <Button x:Name="FavoritesButton" Tag="Likes" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Favoriten" ToolTipService.ToolTip="Favoriten"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xEB51;" FontSize="17" Width="20"/><TextBlock Text="Favoriten" FontWeight="SemiBold"/></StackPanel></Button>
       <Button x:Name="VideosLink" Tag="Videos" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Musikvideos" ToolTipService.ToolTip="Musikvideos"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE714;" FontSize="17" Width="20"/><TextBlock Text="Musikvideos" FontWeight="SemiBold"/></StackPanel></Button>
       <Button x:Name="PodcastLink" Tag="Podcasts" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Podcasts" ToolTipService.ToolTip="Podcasts"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE720;" FontSize="17" Width="20"/><TextBlock Text="Podcasts" FontWeight="SemiBold"/></StackPanel></Button>
       <Button x:Name="OfflineLink" Tag="Offline" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Offline verfügbar" ToolTipService.ToolTip="Offline verfügbar"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE7F8;" FontSize="17" Width="20"/><TextBlock Text="Offline verfügbar" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="NavAdded" Tag="Added" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Zuletzt hinzugefügt" ToolTipService.ToolTip="Zuletzt hinzugefügt"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE823;" FontSize="17" Width="20"/><TextBlock Text="Zuletzt hinzugefügt" FontWeight="SemiBold"/></StackPanel></Button>
       <Button x:Name="MoreNav" Background="Transparent" BorderThickness="0" CornerRadius="14" MinHeight="0" Padding="14,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Foreground="#A1A0AC" Click="ToggleMoreNav"><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock x:Name="MoreLabel" Text="MEHR" FontWeight="SemiBold" FontSize="11" CharacterSpacing="130"/><FontIcon x:Name="MoreGlyph" Glyph="&#xE70D;" FontSize="9"/></StackPanel></Button>
       <Button x:Name="WatchLink" Tag="Watches" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Beobachten" ToolTipService.ToolTip="Beobachten"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE7B3;" FontSize="17" Width="20"/><TextBlock Text="Beobachten" FontWeight="SemiBold"/></StackPanel></Button>
       <Button x:Name="StatsLink" Tag="Stats" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Statistik" ToolTipService.ToolTip="Statistik"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE9D9;" FontSize="17" Width="20"/><TextBlock Text="Statistik" FontWeight="SemiBold"/></StackPanel></Button>
@@ -170,25 +171,15 @@
      </Grid>
     </Border>
     <ScrollViewer x:Name="HomePane" Grid.Row="1" VerticalScrollBarVisibility="Auto">
-     <StackPanel Padding="30,10,30,24" Spacing="20">
+     <!-- Nur Persönliches, in fester Reihenfolge. Ein Abschnitt wird nur neu gebaut, wenn sich sein Inhalt ändert. -->
+     <StackPanel Padding="30,10,30,24" Spacing="26">
+      <StackPanel x:Name="HomeEmpty" Spacing="10" Visibility="Collapsed"/>
       <StackPanel x:Name="ForYou" Spacing="26" Visibility="Collapsed"/>
-      <Grid x:Name="Hero" ColumnDefinitions="*,Auto" MinHeight="208" ColumnSpacing="16" Padding="0,8,4,6">
-       <StackPanel VerticalAlignment="Center" Spacing="7">
-        <TextBlock x:Name="Kicker" FontWeight="SemiBold" FontSize="12" CharacterSpacing="155" Foreground="{StaticResource Accent}"/>
-        <TextBlock x:Name="FeatureTitle" FontSize="46" FontWeight="Bold" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" HorizontalAlignment="Left" Tapped="FeatureTapped"/>
-        <StackPanel Orientation="Horizontal" Spacing="8">
-         <local:LinkButton x:Name="Credit" Style="{StaticResource Link}" FontSize="17" Foreground="#E5E3ED" MaxWidth="420" Click="FeatureArtistClick"/>
-         <TextBlock x:Name="CreditCount" Foreground="#E5E3ED" FontSize="17"/>
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
-         <local:PillButton x:Name="HeroPlay" Background="{StaticResource Accent}" Foreground="#151127" Style="{StaticResource Pill}" Padding="22,0" Click="FeaturePlay" AutomationProperties.Name="Abspielen"><StackPanel Orientation="Horizontal" Spacing="9"><FontIcon x:Name="HeroPlayIcon" Glyph="&#xF5B0;" FontSize="15"/><TextBlock x:Name="HeroPlayLabel" Text="Abspielen" FontWeight="SemiBold"/></StackPanel></local:PillButton>
-         <Button x:Name="HeroOpen" Style="{StaticResource IconButton}" AutomationProperties.Name="Album anzeigen" ToolTipService.ToolTip="Album anzeigen" Click="FeatureOpen" Background="#29FFFFFF" Width="44" Height="44"><FontIcon Glyph="&#xE946;" FontSize="17"/></Button>
-         <Button x:Name="HeroNext" Style="{StaticResource IconButton}" AutomationProperties.Name="Nächste Empfehlung" ToolTipService.ToolTip="Nächste Empfehlung" Click="FeatureNext" Background="#29FFFFFF" Width="44" Height="44"><FontIcon Glyph="&#xE76C;" FontSize="17"/></Button>
-        </StackPanel>
-       </StackPanel>
-       <Border x:Name="HeroArt" Grid.Column="1" Width="226" Height="226" CornerRadius="24" VerticalAlignment="Center" BorderBrush="#27FFFFFF" BorderThickness="1" Tapped="FeatureTapped"><Image x:Name="FeatureImage" Stretch="UniformToFill"/></Border>
-      </Grid>
-      <StackPanel x:Name="Shelves" Spacing="26"/>
+      <StackPanel x:Name="HomeRecent" Visibility="Collapsed"/>
+      <StackPanel x:Name="HomeLists" Visibility="Collapsed"/>
+      <StackPanel x:Name="HomeStations" Spacing="26" Visibility="Collapsed"/>
+      <StackPanel x:Name="HomeBlends" Visibility="Collapsed"/>
+      <StackPanel x:Name="HomeLiked" Visibility="Collapsed"/>
      </StackPanel>
     </ScrollViewer>
     <Grid x:Name="Browse" Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto" Visibility="Collapsed">

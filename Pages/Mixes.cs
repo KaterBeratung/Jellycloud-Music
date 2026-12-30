@@ -7,7 +7,8 @@ using Microsoft.UI.Xaml.Media;
 
 namespace JellycloudMusic;
 
-// „Für dich gemixt“, „Radios für dich“, „Deine Genre-Mixe“, „Top 100“ und „Genre-Mixe“ auf der Startseite und unter den Playlists.
+// „Für dich gemixt“, „Radios für dich“ und „Deine Genre-Mixe“ auf der Startseite und unter den Playlists; „Top 100“
+// und „Genre-Mixe“ unter den Playlists und unter Entdecken.
 // Alles sind Listen zum Anhören; geladen wird nur auf Knopfdruck.
 public sealed partial class MainWindow
 {
@@ -51,6 +52,9 @@ public sealed partial class MainWindow
 
     private void ForgetLibrary()
     {
+        // Ein noch laufendes Schreiben darf den gelöschten Stand nicht wieder anlegen.
+        writing.Wait();
+        loaded = null;
         LibraryCache.Clear(CacheFile);
         MixStore.Clear(MixFile);
         WishStore.Clear(WishFile);
@@ -77,8 +81,6 @@ public sealed partial class MainWindow
         mixTried = default;
         genreRows.Clear();
         ForgetFaces();
-        ForYou.Children.Clear();
-        ForYou.Visibility = Visibility.Collapsed;
         Tiles.Footer = null;
     }
 
@@ -242,10 +244,10 @@ public sealed partial class MainWindow
 
     private Shelf? FindMix(string id) => FindMixData(id) is { } mix ? MixShelf(mix) : null;
 
-    // Die drei Reihen mit eigenen Mixen; eine leere entfällt.
-    private IEnumerable<StackPanel> MixRowsForYou()
+    // Reihen mit eigenen Mixen; eine leere entfällt.
+    private IEnumerable<StackPanel> MixSections(params (string Title, Mix[] Mixes)[] rows)
     {
-        foreach (var (title, mixes) in new[] { ("Für dich gemixt", ForYouMixes()), ("Radios für dich", RadioMixes()), ("Deine Genre-Mixe", OwnGenreMixes()) })
+        foreach (var (title, mixes) in rows)
         {
             var cards = mixes.Select(mix => MixShelf(mix) is { } shelf ? MixCard(mix, shelf) : null).OfType<FrameworkElement>().ToArray();
             if (cards.Length > 0) yield return CardRow(title, cards);
@@ -313,12 +315,18 @@ public sealed partial class MainWindow
             () => Open(TopView(chart.Name, chart.Url, Nav)),
             () => Run(() => PlayRows(api => TopRows(api, chart.Url, lifetime.Token), chart.Name, () => TopView(chart.Name, chart.Url, Nav)))))));
 
+        host.Children.Add(CardRow("Genre-Mixe", GenreCards(() => Nav)));
+    }
+
+    // Die festen und die eigenen Genres, dahinter das Plus. nav: der Reiter, der beim Öffnen leuchtet.
+    private List<FrameworkElement> GenreCards(Func<string> nav)
+    {
         var names = Genres.Concat(settings.Genres).Distinct(StringComparer.OrdinalIgnoreCase);
         var cards = names.Select(genre =>
         {
             var card = CoverCard(genre + "-Mix", MixCovers.Genre(genre),
-                () => Open(GenreView(genre, Nav)),
-                () => Run(() => PlayRows(api => GenreRows(api, genre, lifetime.Token), genre + "-Mix", () => GenreView(genre, Nav))));
+                () => Open(GenreView(genre, nav())),
+                () => Run(() => PlayRows(api => GenreRows(api, genre, lifetime.Token), genre + "-Mix", () => GenreView(genre, nav()))));
             if (!Genres.Contains(genre, StringComparer.OrdinalIgnoreCase))
             {
                 card.ContextRequested += (_, e) =>
@@ -340,8 +348,11 @@ public sealed partial class MainWindow
         var add = CardShell(plus, false, "Genre hinzufügen", () => Run(AddGenre), null, "Genre hinzufügen");
         ToolTipService.SetToolTip(add, "Genre hinzufügen");
         cards.Add(add);
-        host.Children.Add(CardRow("Genre-Mixe", cards));
+        return cards;
     }
+
+    // Die Genre-Reihe unter „Entdecken“, solange es die Seite gibt.
+    private Action? genresChanged;
 
     // Welcher Reiter leuchtet: der, von dem aus man kommt.
     private string Nav => page == "Lists" || page == "View" && current?.Nav == "Lists" ? "Lists" : "Home";
@@ -356,14 +367,20 @@ public sealed partial class MainWindow
         if (Genres.Concat(settings.Genres).Contains(name, StringComparer.OrdinalIgnoreCase)) { Message(Notice, "Dieses Genre gibt es schon."); return; }
         settings.Genres.Add(name);
         SaveSettings();
-        RefreshView();
+        RedrawGenres();
     }
 
     private void RemoveGenre(string name)
     {
         settings.Genres.RemoveAll(g => g.Equals(name, StringComparison.OrdinalIgnoreCase));
         SaveSettings();
+        RedrawGenres();
+    }
+
+    private void RedrawGenres()
+    {
         RefreshView();
+        if (page == "View") genresChanged?.Invoke();
     }
 
     private async Task PlayRows(Func<Downtify, Task<CatalogEntry[]>> load, string name, Func<View> reopen)
@@ -423,25 +440,24 @@ public sealed partial class MainWindow
 
     // ---------- Zeigen ----------
 
-    private void ShowForYou()
-    {
-        ForYou.Children.Clear();
-        foreach (var section in MixRowsForYou()) ForYou.Children.Add(section);
-        ForYou.Visibility = V(ForYou.Children.Count > 0);
-    }
+    private void ShowForYou() => Fill(ForYou, [index, server, .. ForYouMixes()], () => MixSections(("Für dich gemixt", ForYouMixes())));
+
+    private void ShowStations() => Fill(HomeStations, [index, server, .. RadioMixes(), null, .. OwnGenreMixes()],
+        () => MixSections(("Radios für dich", RadioMixes()), ("Deine Genre-Mixe", OwnGenreMixes())));
 
     // In der Playlist-Übersicht stehen dieselben Reihen unter den eigenen Playlists.
     private StackPanel? ListsFooter()
     {
         var panel = new StackPanel { Spacing = 26, Margin = new Thickness(12, 18, 12, 24) };
-        foreach (var section in MixRowsForYou()) panel.Children.Add(section);
+        foreach (var section in MixSections(("Für dich gemixt", ForYouMixes()), ("Radios für dich", RadioMixes()), ("Deine Genre-Mixe", OwnGenreMixes())))
+            panel.Children.Add(section);
         AddCharts(panel);
         return panel.Children.Count == 0 ? null : panel;
     }
 
     private void DrawMixes()
     {
-        if (page == "Home") ShowForYou();
+        if (page == "Home") { ShowForYou(); ShowStations(); ShowFallback(); }
         else if (page == "Lists" && Search.Text.Trim().Length == 0) Tiles.Footer = ListsFooter();
     }
 }

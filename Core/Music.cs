@@ -43,6 +43,14 @@ public static class Music
         .Where(x => nameOf(x).Equals(name, StringComparison.OrdinalIgnoreCase))
         .OrderByDescending(x => nameOf(x) == name).ToArray();
 
+    // Die Alben, aus denen Favoriten stammen, in der Reihenfolge der Favoriten und jedes nur einmal.
+    public static Shelf[] LikedAlbums(Shelf[] albums, IEnumerable<string> likes, Dictionary<string,Track> index)
+    {
+        var byKey = albums.ToDictionary(a => a.Tracks[0].Key, StringComparer.OrdinalIgnoreCase);
+        return likes.Select(id => index.GetValueOrDefault(id)).OfType<Track>().Select(t => byKey.GetValueOrDefault(t.Key))
+            .OfType<Shelf>().Distinct().ToArray();
+    }
+
     public static Track[] Resolve(IEnumerable<string> ids, Dictionary<string,Track> index) =>
         ids.Where(index.ContainsKey).Select(id => index[id] with {}).ToArray();
 

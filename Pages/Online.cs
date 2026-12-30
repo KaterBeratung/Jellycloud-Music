@@ -243,7 +243,14 @@ public sealed partial class MainWindow
         // Die „Für dich“-Reihen brauchen am längsten: Ihr Platz steht schon, alles darunter wartet nicht auf sie.
         var own = new StackPanel { Spacing = 14, Visibility = Visibility.Collapsed };
         kit.Add(own);
-        foreach (var row in OnlineLinks.Rows) kit.Rail(row.Title, row.Lists.Select(PickedTile));
+        foreach (var row in OnlineLinks.Rows)
+        {
+            if (row.Title == "Nach Genre") GenreShelf(kit);
+            var tiles = row.Lists.Select(PickedTile);
+            // Die Charts von Deezer stehen bei den Top-Listen ganz vorn.
+            if (row.Title == "Top-Listen") tiles = Charts.Select(ChartTile).Concat(tiles);
+            kit.Rail(row.Title, tiles);
+        }
         kit.Rail("Beliebte Playlists", chart.Items("playlists").Select(PlaylistTile));
         kit.Rail("Beliebte Alben", chart.Items("albums").Select(AlbumTile));
         kit.Rail("Beliebte Künstler", chart.Items("artists").Select(ArtistTile));
@@ -257,6 +264,27 @@ public sealed partial class MainWindow
         forYou.Rail("Mehr von deinen Künstlern", more.Items("more_albums").Select(AlbumTile));
         own.Visibility = V(own.Children.Count > 0);
     });
+
+    private Tile ChartTile((string Name, string Url) chart)
+    {
+        View Page() => TopView(chart.Name, chart.Url, "Discover");
+        return new Tile(chart.Name, "Deezer", null, () => { Open(Page()); return Task.CompletedTask; },
+            () => PlayRows(api => TopRows(api, chart.Url, lifetime.Token), chart.Name, Page), Style: MixCovers.Chart(chart.Name));
+    }
+
+    // Die Genre-Mixe mit dem Plus. Kommt ein Genre dazu oder geht eines, baut sich nur diese Reihe neu.
+    private void GenreShelf(PageKit kit)
+    {
+        kit.Heading("Genre-Mixe");
+        var shelf = kit.Add(new StackPanel());
+        void Draw()
+        {
+            shelf.Children.Clear();
+            shelf.Children.Add(Arrows(GenreCards(() => "Discover")));
+        }
+        genresChanged = Draw;
+        Draw();
+    }
 
     // Fehlt ein Teil, bleibt der Rest der Seite trotzdem stehen.
     private static async Task<JsonElement> Optional(Task<JsonElement> request, CancellationToken ct)

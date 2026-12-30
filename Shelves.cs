@@ -347,12 +347,4 @@ public sealed partial class MainWindow
     {
         if (detail?.Art is { } art) OpenArtist(art with { Artist = art.Credit }, sender);
     }
-    private void FeatureArtistClick(object sender, RoutedEventArgs e)
-    {
-        if (features.Length > 0 && features[featureIndex].Art is { } art) OpenArtist(art with { Artist = art.Credit }, sender);
-    }
-    private void FeatureTapped(object sender, TappedRoutedEventArgs e)
-    {
-        if (features.Length > 0) Enter(features[featureIndex]);
-    }
 }

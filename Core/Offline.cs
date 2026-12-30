@@ -39,6 +39,13 @@ public sealed class Offline
         var path = Prefix(t.Id) + Ext(t);
         return File.Exists(path) && File.Exists(Prefix(t.Id)+".json") ? path : null;
     }
+    // Welche der Titel als Kopie hier liegen. Liest den Ordner einmal, statt für jeden Titel zweimal nachzusehen.
+    public Track[] Kept(IEnumerable<Track> tracks)
+    {
+        if (!Directory.Exists(folder)) return [];
+        var files = Directory.EnumerateFiles(folder).Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return tracks.Where(t => Key(t.Id) is var key && files.Contains(key + Ext(t)) && files.Contains(key + ".json")).ToArray();
+    }
     public Track[] Read()
     {
         if (!Directory.Exists(folder)) return [];

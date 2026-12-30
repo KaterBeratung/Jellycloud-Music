@@ -421,6 +421,9 @@ Check((await empty.LibraryAsync(false, default)).Length == 0, "Leere Bibliothek"
 
 var sorted=Music.Albums([tracks[0] with {TrackNumber=2},tracks[0] with {Id="t3", TrackNumber=1},tracks[0] with {Artist="B"}]);
 Check(sorted.Length==2 && sorted[0].Tracks[0].Id=="t3","Albumgruppierung und Titelnummer");
+Track[] favored=[tracks[0] with {Id="f1",Album="Eins"},tracks[0] with {Id="f2",Album="Zwei"},tracks[0] with {Id="f3",Album="Eins"},tracks[0] with {Id="f4",Album=""}];
+Check(Music.LikedAlbums(Music.Albums(favored),["f4","weg","f2","f3","f1"],favored.ToDictionary(t=>t.Id)).Select(a=>a.Name).SequenceEqual(["Zwei","Eins"]),
+    "Alben der Favoriten in deren Reihenfolge, jedes einmal");
 var shared=Music.Artists([tracks[0] with {Id="s1",Artist="A"},tracks[0] with {Id="s2",Artist="B"},tracks[0] with {Id="s3",Artist="A, B"}]);
 Check(shared.Single(a=>a.Name=="A").Tracks.Length==2 && shared.Single(a=>a.Name=="B").Tracks.Length==2 && shared.Single(a=>a.Name=="A, B").Tracks.Length==1,
     "Gemeinsame Titel stehen bei jedem Künstler");
@@ -1185,6 +1188,7 @@ if (args.Contains("--fixture"))
     var cache=new Offline(client.Current!,Path.Combine(AppContext.BaseDirectory,"fixture"));
     await cache.Save(client,list[0],ct);
     Check(cache.Read().Single().LocalPath==cache.Find(list[0]),"Offline-Kopie komplett geschrieben");
+    Check(cache.Kept([list[0], list[0] with { Id = "fehlt" }]) .Select(t => t.Id).SequenceEqual([list[0].Id]), "Offline-Stand vieler Titel auf einmal");
     Check(new Offline(client.Current! with {User="other"},Path.Combine(AppContext.BaseDirectory,"fixture")).Read().Length==0,"Lokale Kopien nach Konto getrennt");
     cache.Remove(list[0]);
     Check(cache.Read().Length==0,"Lokale Kopie entfernt");

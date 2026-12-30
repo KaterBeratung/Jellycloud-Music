@@ -13,6 +13,10 @@ public sealed partial class MainWindow
     private Task? catching;
     private DateTime tried;
     private string why = "";
+    // Schon vor dem ersten Bild gelesen; bei großer Mediathek lohnt es nicht, die Datei zweimal zu entschlüsseln.
+    private Snapshot? loaded;
+    // Geschrieben wird nebenher, eins nach dem anderen.
+    private Task writing = Task.CompletedTask;
 
     private void InitLastState() => Activated += (_, e) =>
     {
@@ -22,7 +26,10 @@ public sealed partial class MainWindow
 
     private bool OpenLastState(Session saved)
     {
-        if (LibraryCache.Load(CacheFile, saved) is not { } state) return false;
+        var early = loaded;
+        loaded = null;
+        if ((early != null && early.Address == saved.Address && early.ServerId == saved.ServerId && early.User == saved.User
+            ? early : LibraryCache.Load(CacheFile, saved)) is not { } state) return false;
         Downtify api;
         try
         {
@@ -96,7 +103,14 @@ public sealed partial class MainWindow
     {
         if (behind || server is not { Verified: true, Current: { } now } api
             || remembered is not { } kept || kept.ServerId != now.ServerId || kept.User != now.User) return;
-        LibraryCache.Save(CacheFile, new(now.Address, now.ServerId, now.User, api.Features, library, playlists,
-            likes.ToArray(), shows.Select(s => s.Podcast!).ToArray(), videos));
+        // Verschlüsseln und Schreiben dauert bei Tausenden Titeln spürbar lange, also nicht auf der Oberfläche.
+        // Die Listen werden nie an Ort und Stelle geändert, sondern ersetzt.
+        var state = new Snapshot(now.Address, now.ServerId, now.User, api.Features, library, playlists,
+            likes.ToArray(), shows.Select(s => s.Podcast!).ToArray(), videos);
+        writing = writing.ContinueWith(_ =>
+        {
+            try { LibraryCache.Save(CacheFile, state); }
+            catch (Exception ex) { CrashLog.Error("Stand speichern", ex); }
+        }, TaskScheduler.Default);
     }
 }

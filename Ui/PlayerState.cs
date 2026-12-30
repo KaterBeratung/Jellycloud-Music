@@ -46,11 +46,6 @@ public sealed partial class MainWindow
     private void MarkSource()
     {
         var playing = Sounding;
-        static void Show(FontIcon icon, TextBlock label, bool pause, string idle)
-        {
-            icon.Glyph = pause ? "\uF8AE" : "\uF5B0";
-            label.Text = pause ? "Pause" : idle;
-        }
         // Runde Knöpfe tragen nur das Zeichen; das Dreieck rückt für die optische Mitte etwas nach rechts.
         static void Round(FontIcon icon, FrameworkElement button, bool pause)
         {
@@ -60,7 +55,6 @@ public sealed partial class MainWindow
         }
         var here = playing && playSource?.Key == (page == "Detail" && detail != null ? SourceKey(detail) : "page:" + page);
         Round(PlayAllIcon, PlayAll, here);
-        Show(HeroPlayIcon, HeroPlayLabel, playing && features.Length > 0 && playSource?.Key == SourceKey(features[featureIndex % features.Length]), "Abspielen");
         if (headPlay?.Content is StackPanel { Children.Count: > 0 } content && content.Children[0] is FontIcon icon)
             Round(icon, headPlay, here && page == "Detail");
         // In der mitlaufenden Kopfzeile zeigt der Knopf bei Alben und Playlists denselben Zustand.

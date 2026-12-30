@@ -196,7 +196,7 @@ public sealed partial class MainWindow
     private void InitMotion()
     {
         foreach (var button in new Control[] { PreviousButton, NextButton, ToggleButton, MuteButton, CurrentMore, CollapseButton, BackBar,
-            HeroOpen, HeroNext, ShuffleAll, NewList, DetailMenu, Order, SettingsButton, Menu, Dismiss, ExpandButton })
+            ShuffleAll, NewList, DetailMenu, Order, SettingsButton, Menu, Dismiss, ExpandButton })
             button.Press(1.08f, .92f);
 
         // In der Seitenleiste bewegt sich nur das Symbol, damit die Auswahlfläche ruhig bleibt.
@@ -223,8 +223,6 @@ public sealed partial class MainWindow
                 row.PointerExited += (_, _) => PlayBadge.Lift(row, false);
                 row.PointerCanceled += (_, _) => PlayBadge.Lift(row, false);
             };
-
-        Hover.Card(HeroArt, HeroArt);
 
         ViewPane.ViewChanged += (_, _) => ShowPin();
         SettingsPane.ViewChanged += (_, _) => ShowPin();

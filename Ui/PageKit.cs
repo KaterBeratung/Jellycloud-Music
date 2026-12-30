@@ -15,7 +15,7 @@ public sealed partial class MainWindow
 
     private sealed record Tile(string Title, string Subtitle, string? Image, Func<Task> Open,
         Func<Task>? Play = null, bool Round = false, bool OnServer = false, FrameworkElement? Line = null, Track? Art = null,
-        PickedList? Drawn = null, (string Label, string Glyph, Func<Task> Run)[]? Context = null);
+        PickedList? Drawn = null, (string Label, string Glyph, Func<Task> Run)[]? Context = null, MixStyle? Style = null);
 
     private sealed class PageKit(MainWindow window, StackPanel panel, Downtify? api, CancellationToken token)
     {
@@ -383,6 +383,7 @@ public sealed partial class MainWindow
         private FrameworkElement TileCard(Tile tile)
         {
             var picture = tile.Drawn is { } list ? new Border { Width = CardCover, Height = CardCover, Child = PickedCover(list, CardCover) }
+                : tile.Style is { } style ? new Border { Width = CardCover, Height = CardCover, Child = MixCover(style, CardCover) }
                 : (Border)(tile.Art is { } own ? Cover(own, tile.Title, CardCover) : Cover(tile.Image, tile.Title, CardCover, tile.Round));
             var card = window.CardShell(picture, tile.Round, tile.Title + ", " + tile.Subtitle + (tile.OnServer ? ", auf deinem Server" : ""),
                 () => window.Run(tile.Open), tile.Play is { } start ? () => window.Run(start) : null, tile.Title, tile.OnServer);

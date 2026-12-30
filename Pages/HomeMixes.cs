@@ -9,19 +9,19 @@ public sealed partial class MainWindow
 {
     private readonly Dictionary<string, CatalogEntry[]> mixRows = new();
 
-    private void AddHomeSuggestions()
+    private IEnumerable<UIElement> HomeBlendRows()
     {
-        if (server is not { LibraryOnly: false } api || offlineMode) return;
+        if (server is not { LibraryOnly: false } api || offlineMode) yield break;
         var sources = lists.Where(x => x.List!.Mine && x.Tracks.Length >= 3).Take(8)
             .Select(x => (Name: x.List!.Title, x.Tracks)).ToList();
         var favorites = Music.Resolve(likes.ToArray(), index);
         if (favorites.Length >= 3) sources.Add((Name: "Favoriten", Tracks: favorites));
-        if (sources.Count == 0) return;
+        if (sources.Count == 0) yield break;
 
         var mixes = new StackPanel { Spacing = 10 };
         mixes.Children.Add(SectionHeading("Mixe aus deinen Playlists"));
         new PageKit(this, mixes, api, lifetime.Token).Rail("", sources.Select(s => MixTile(s.Name, s.Tracks)));
-        Shelves.Children.Add(mixes);
+        yield return mixes;
     }
 
     // Die häufigsten Künstler einer Titelliste, die meistgenannten zuerst.
