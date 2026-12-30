@@ -39,6 +39,7 @@
     <Compile Include="../Core/SavedLinks.cs" />
     <Compile Include="../Core/CrashLog.cs" />
     <Compile Include="../Core/StartGuard.cs" />
+    <Compile Include="../Core/SingleInstance.cs" />
     <Compile Include="../Core/PictureCache.cs" />
  </ItemGroup>
  <ItemGroup>

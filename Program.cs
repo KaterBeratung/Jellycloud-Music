@@ -17,7 +17,11 @@ public static class Program
         // startet Velopack die App mit eigenen Argumenten und beendet sie gleich wieder.
         VelopackApp.Build().Run();
 
-        CrashLog.Note($"Start {typeof(Program).Assembly.GetName().Version?.ToString(3)} · Windows {Environment.OSVersion.Version} · {Kind()}");
+        // Erst danach, damit die Aufrufe von Velopack immer durchlaufen, aber vor dem Startzähler:
+        // Ein zweiter Start ist weder ein Start noch ein Absturz.
+        if (HandOver()) return;
+
+        CrashLog.Note($"Start{typeof(Program).Assembly.GetName().Version?.ToString(3)} · Windows {Environment.OSVersion.Version} · {Kind()}");
         Guard = StartGuard.Begin(SessionStore.Folder);
         if (Guard.Failures > 0)
         {
@@ -34,6 +38,33 @@ public static class Program
     }
 
     internal static StartGuard Guard { get; private set; } = null!;
+
+    internal static SingleInstance? Instance { get; private set; }
+
+    // Wahr, wenn die App für diesen Datenordner schon läuft: Sie kommt nach vorn, dieser Start endet.
+    private static bool HandOver()
+    {
+        try
+        {
+            Instance = SingleInstance.Claim(SessionStore.Folder);
+            if (Instance.First) return false;
+            CrashLog.Note("Läuft schon · vorhandenes Fenster nach vorn");
+            // Nur ein gerade gestartetes Programm darf den Vordergrund weitergeben.
+            AllowSetForegroundWindow(-1);
+            Instance.Call();
+            Instance.Dispose();
+            return true;
+        }
+        // Die Sperre darf nie verhindern, dass die App überhaupt startet.
+        catch (Exception ex)
+        {
+            CrashLog.Error("Zweitstart", ex);
+            return false;
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int process);
 
     // Wer beim Start abstürzt, erreicht den Update-Knopf nicht. Deshalb fragt die installierte App dann noch vor
     // der Oberfläche nach einer neuen Version, mit einem Fenster von Windows selbst.

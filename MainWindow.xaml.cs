@@ -95,6 +95,9 @@ public sealed partial class MainWindow : Window
             // Wer vor dem Wartebildschirm nach zwei Abstürzen schließt, soll ihn beim nächsten Mal wieder sehen.
             if (Program.Guard.Failures < 2 || steady) Program.Guard.Stable();
             CrashLog.Note("Beendet");
+            // Ab hier gilt ein neuer Start wieder als erster. Beim Update bleibt der Name belegt, bis der
+            // Prozess wirklich weg ist, damit niemand die alte Version dazwischen startet.
+            if (!installing) Program.Instance?.Dispose();
         };
         Root.Loaded += NoteStart;
         Root.Loaded += Restore;

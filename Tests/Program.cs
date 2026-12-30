@@ -1515,6 +1515,7 @@ finally { if (Directory.Exists(cacheRoot)) Directory.Delete(cacheRoot, true); }
 
 CrashProtocol();
 StartNet();
+OneInstance();
 await LooseAnswers();
 await TasteMixChecks();
 await CoverStore();
@@ -1611,6 +1612,28 @@ static void StartNet()
         Check(StartGuard.Begin(folder, _ => false).Failures == 0, "Sicherheitsnetz: eine kaputte Marke stört nicht");
     }
     finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+}
+
+// ---------- Nur eine App ----------
+static void OneInstance()
+{
+    var folder = Path.Combine(Path.GetTempPath(), "jc-eins-" + Guid.NewGuid().ToString("N"));
+    using var called = new AutoResetEvent(false);
+    var first = SingleInstance.Claim(folder);
+    using (var second = SingleInstance.Claim(folder.ToUpperInvariant() + Path.DirectorySeparatorChar))
+    {
+        Check(first.First && !second.First, "Zweitstart: derselbe Datenordner, auch anders geschrieben, hat schon eine App");
+        second.Call();
+    }
+    using (var other = SingleInstance.Claim(folder + "-anders"))
+        Check(other.First, "Zweitstart: ein anderer Datenordner startet für sich");
+    first.Listen(() => called.Set());
+    Check(called.WaitOne(5000), "Zweitstart: ein Ruf vor dem Fenster geht nicht verloren");
+    using (var third = SingleInstance.Claim(folder)) third.Call();
+    Check(called.WaitOne(5000), "Zweitstart: auch jeder weitere Ruf kommt an");
+    first.Dispose();
+    using var next = SingleInstance.Claim(folder);
+    Check(next.First, "Zweitstart: nach dem Beenden ist der nächste Start wieder der erste");
 }
 
 // ---------- Lückenhafte Antworten ----------

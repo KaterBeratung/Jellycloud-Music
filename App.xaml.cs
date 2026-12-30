@@ -26,5 +26,9 @@ public sealed partial class App : Application
             throw;
         }
         CrashLog.Note("Fenster geöffnet");
+
+        var queue = window.DispatcherQueue;
+        var shown = (MainWindow)window;
+        Program.Instance?.Listen(() => queue.TryEnqueue(shown.ComeForward));
     }
 }
