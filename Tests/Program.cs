@@ -328,6 +328,8 @@ Check(Device.QueueOf(Playing("a", false)) is ([{ Id: "t0" }, { Id: "t1", Duratio
     && Device.QueueOf(Playing("a", false) with { Index = 0 }) is (_, 1)
     && Device.QueueOf(Playing("a", false) with { Track = new("stream-neu", "Neu") }) is ([{ Id: "stream-neu" }], 0), "Veraltete Warteschlange nicht übernehmen");
 
+Check(Track.Clock(0) == "0:00" && Track.Clock(3599) == "59:59" && Track.Clock(3600) == "1:00:00"
+    && Track.Clock(440_600) == "122:23:20" && Track.Clock(-5) == "0:00", "Zeitangaben, auch über einen Tag hinaus");
 var tick = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 var clock = new RemoteClock(Playing("a", false), tick);
 Check(clock.Position(tick.AddSeconds(5)) == 15 && clock.Position(tick.AddSeconds(500)) == 100, "Position läuft zwischen zwei Meldungen weiter");

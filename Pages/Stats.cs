@@ -63,7 +63,7 @@ public sealed partial class MainWindow
                 CornerRadius = new CornerRadius(4, 4, 0, 0),
                 Background = plays > 0 ? (Brush)Application.Current.Resources["Accent"] : Ink(255, 255, 255, 26)
             };
-            var label = series[i].Str("start") + ": " + plays + " Wiedergaben";
+            var label = series[i].Str("start") + ": " + (plays == 1 ? "1 Wiedergabe" : plays + " Wiedergaben");
             Label(bar, label);
             Grid.SetColumn(bar, i);
             grid.Children.Add(bar);

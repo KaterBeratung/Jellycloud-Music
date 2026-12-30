@@ -142,7 +142,7 @@ public sealed partial class MainWindow
         SaveSettings();
         lyricFollow = true;
         lyricLine = -2;
-        Highlight(media != null ? player.PlaybackSession.Position.TotalSeconds : 0);
+        Highlight(mirror?.Position(DateTime.UtcNow) ?? (media != null ? player.PlaybackSession.Position.TotalSeconds : 0));
         for (var i = 0; i < lines.Length; i++) Tint(i);
         ShowLyricTools();
     }

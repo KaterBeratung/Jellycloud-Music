@@ -87,9 +87,23 @@ public sealed partial class MainWindow
         ShowSimilar.Content=tight ? "Ähnlich" : "Ähnliche Songs";
         PlayerTabs.Spacing=tight ? 4 : 8; PlayerTabs.InvalidateMeasure();
         SortLabel.Visibility=V(bodyWidth>760);
-        Find.Width=bodyWidth<620 ? 150 : bodyWidth<900 ? 190 : 260;
+        Find.Width=bodyWidth<460 ? 112 : bodyWidth<620 ? 150 : bodyWidth<900 ? 190 : 260;
+        ArrangeHeader(bodyWidth);
         ShowVideo();
         SizeArt();
+    }
+
+    // Bei Titellisten stehen Filter und Sortierung neben den Play-Knöpfen, bei Kacheln neben der Überschrift; ist es
+    // dafür zu schmal, auch dort darunter. Stehen sie unten, hat die Überschrift die ganze Breite.
+    private void ArrangeHeader(double bodyWidth)
+    {
+        var below=!IsTilePage || bodyWidth<620;
+        Grid.SetColumnSpan(HeadText,below ? 5 : 1);
+        foreach(var part in new FrameworkElement[]{Find,Order,NewList,DetailMenu})
+        {
+            Grid.SetRow(part,below ? 1 : 0);
+            part.Margin=new Thickness(0,below ? 14 : 0,0,0);
+        }
     }
 
     // Ganz schmal fällt in der Leiste die Wolke weg; das Herz bleibt.
@@ -323,14 +337,8 @@ public sealed partial class MainWindow
         PlayRow.Visibility=V(!tile);
         if(selecting && !CanSelect) EndSelection();
         SelectStart.Visibility=V(page is "Tracks" or "Likes" && OwnServer);
-        // Bei Titellisten stehen Filter und Sortierung neben den Play-Knöpfen, bei Kacheln neben der Überschrift.
         Find.Visibility=V(page is not ("Search" or "Detail"));
         if(Find.Visibility==Visibility.Visible && Find.Text!=Search.Text) Find.Text=Search.Text;
-        foreach(var part in new FrameworkElement[]{Find,Order,NewList,DetailMenu})
-        {
-            Grid.SetRow(part,tile ? 0 : 1);
-            part.Margin=new Thickness(0,tile ? 0 : 14,0,0);
-        }
         Headline.Text=page switch {
             "Recent"=>"Zuletzt gehört","Albums"=>"Alben","Artists"=>"Künstler","Lists"=>"Playlists","Likes"=>"Favoriten",
             "Search"=>"Suche","Offline"=>"Offline verfügbar","Podcasts"=>"Podcasts","Added"=>"Zuletzt hinzugefügt",
@@ -514,7 +522,9 @@ public sealed partial class MainWindow
             panel.Children.Add(DetailHead(open));
             if(open.Portrait)
             {
-                var records=albums.Where(a=>a.Tracks.Any(open.Tracks.Contains)).ToArray();
+                // Über die Kennung: Titel als Ganzes zu vergleichen dauert bei großen Mediatheken spürbar.
+                var own=open.Tracks.Select(t=>t.Id).ToHashSet();
+                var records=albums.Where(a=>a.Tracks.Any(t=>own.Contains(t.Id))).ToArray();
                 if(records.Length>0) panel.Children.Add(Inset(Section("Alben",records,all:true)));
             }
         }

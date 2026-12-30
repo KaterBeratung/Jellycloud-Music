@@ -44,8 +44,12 @@ public sealed record Track(string Id, string Title, string Artist, string Album,
     public string Released => ReleaseDate?.Split('T')[0].Split('-') is { Length: > 0 } part && part[0].Length == 4
         ? part.Length == 3 ? $"{part[2]}.{part[1]}.{part[0]}" : part.Length == 2 ? $"{part[1]}.{part[0]}" : part[0] : "";
     [System.Text.Json.Serialization.JsonIgnore] public string Year => Released.Length >= 4 ? Released[^4..] : "";
-    public static string Clock(double seconds) => TimeSpan.FromSeconds(Math.Max(0, seconds))
-        .ToString(seconds >= 3600 ? @"h\:mm\:ss" : @"m\:ss");
+    public static string Clock(double seconds)
+    {
+        var time = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        // Ab einem Tag zählen die Stunden weiter; das Format „h“ finge wieder bei null an.
+        return time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time:mm\\:ss}" : time.ToString(@"m\:ss");
+    }
 }
 
 public sealed record Session(string Address, string ServerId, string User, string Token, string? Web = null, string? Role = null);

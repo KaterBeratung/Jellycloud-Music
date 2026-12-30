@@ -281,11 +281,17 @@ public sealed partial class MainWindow
             if(server!=api)return;
             if(liked)likes.Insert(0,t.Id); else likes.Remove(t.Id);
             ShowLoads();
-            if(page=="Likes")Filter();
+            ShowLikes();
             Message(Notice,liked?"Zu Favoriten hinzugefügt · "+t.Title:"Aus Favoriten entfernt · "+t.Title);
         }
         catch(Exception ex){if(api==server)HandleError(ex);}
         finally {editing=false;}
+    }
+    // Was die Favoriten zeigt und gerade offen ist, gleich nachziehen.
+    private void ShowLikes()
+    {
+        if(page=="Likes")Filter();
+        else if(page=="Home")DrawHome();
     }
     private void LikeCurrent(object sender,RoutedEventArgs e)
     {

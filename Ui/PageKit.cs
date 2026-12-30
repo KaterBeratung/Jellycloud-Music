@@ -258,11 +258,25 @@ public sealed partial class MainWindow
             if (below != null && links) text.Children.Add(below);
             Grid.SetColumn(middle, 1);
             grid.Children.Add(middle);
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+            var buttons = new WrapPanel { Spacing = 6, Centered = true, VerticalAlignment = VerticalAlignment.Center };
             foreach (var element in trail)
                 if (element != null) buttons.Children.Add(element);
             Grid.SetColumn(buttons, 2);
             grid.Children.Add(buttons);
+            // Breite Eingaben drückten in schmalen Fenstern den Text weg und ragten hinaus: Dann stehen sie darunter.
+            grid.RowDefinitions.Add(new RowDefinition());
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.SizeChanged += (_, e) =>
+            {
+                var need = buttons.Children.Sum(c => c.DesiredSize.Width + 6) - 6;
+                var room = e.NewSize.Width - grid.Padding.Left - grid.Padding.Right - ((lead as FrameworkElement)?.ActualWidth ?? 0) - 2 * grid.ColumnSpacing - need;
+                var below = need > 90 && room < 150;
+                if (below == (Grid.GetRow(buttons) == 1)) return;
+                Grid.SetRow(buttons, below ? 1 : 0);
+                Grid.SetColumn(buttons, below ? 1 : 2);
+                Grid.SetColumnSpan(buttons, below ? 2 : 1);
+                grid.RowSpacing = below ? 8 : 0;
+            };
             if (card.Children.Count > 0)
                 card.Children.Add(new Border { Height = 1, Background = Ink(255, 255, 255, 16) });
             card.Children.Add(grid);

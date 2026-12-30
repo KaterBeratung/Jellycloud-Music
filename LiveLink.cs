@@ -203,13 +203,23 @@ public sealed partial class MainWindow
         libraryStale = listsStale = false;
         try
         {
+            var changed = false;
             if (reload)
             {
                 var tracks = await api.LibraryAsync(false, lifetime.Token);
                 if (server != api || closed) return;
-                if (!tracks.SequenceEqual(library)) { library = tracks; lists = true; }
+                if (!tracks.SequenceEqual(library)) { library = tracks; changed = lists = true; }
             }
-            if (lists) await SyncExtras();
+            if (!lists) return;
+            // Läuft gerade ein Abgleich, kommt dieser danach noch einmal dran; neue Titel zeigen sich schon jetzt.
+            if (syncing)
+            {
+                if (changed) { Reindex(); RefreshView(); }
+                listsStale = true;
+                staleSince = DateTime.UtcNow;
+            }
+            // Meldungen kommen auch ohne Änderung, etwa nach dem eigenen Herz: Dann bleibt alles stehen.
+            else await SyncExtras(redraw: changed);
         }
         catch (Exception) { /* Die nächste Änderung oder "Aktualisieren" holt es nach. */ }
         finally { refreshing = false; }

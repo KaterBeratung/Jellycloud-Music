@@ -30,9 +30,10 @@ public static class Music
         var pages = tracks.GroupBy(t => t.Credit, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
         // Gemeinsame Titel stehen auch bei jedem Beteiligten, der eine eigene Seite hat.
+        // Unter dem eigenen Namen steht der Titel schon; dort erst nachzusehen kostete bei großen Mediatheken Zeit.
         foreach (var t in tracks)
             foreach (var name in Involved(t))
-                if (pages.TryGetValue(name, out var own) && !own.Contains(t)) own.Add(t);
+                if (!name.Equals(t.Credit, StringComparison.OrdinalIgnoreCase) && pages.TryGetValue(name, out var own) && !own.Contains(t)) own.Add(t);
         return pages.Select(p => new Shelf(string.IsNullOrWhiteSpace(p.Key) ? "Unbekannt" : p.Key, $"{p.Value.Count} Titel",
                 p.Value.OrderBy(t => t.Album).ThenBy(t => t.TrackNumber).ToArray(), Portrait:true))
             .OrderBy(a => a.Name).ToArray();

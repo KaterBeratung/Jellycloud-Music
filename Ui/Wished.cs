@@ -154,7 +154,7 @@ public sealed partial class MainWindow
             resolving = false;
             if (changed && !closed)
             {
-                if (page == "Likes") Filter();
+                ShowLikes();
                 RememberState();
             }
         }

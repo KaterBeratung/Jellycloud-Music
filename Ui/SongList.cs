@@ -21,7 +21,17 @@ public sealed partial class MainWindow
     private bool Tight => (Songs.ActualWidth > 0 ? Songs.ActualWidth : Stage.ActualWidth) < 520;
 
     // Platz für den Knopf vor dem Herz: Speichern auf diesem PC oder, bei Titeln aus dem Netz, die Wolke.
-    private bool SaveSlot => settings.ShowDownload || visible.Any(t => t.Stream != null);
+    // Gefragt wird je gezeichneter Zeile; die Liste dafür einmal durchgehen reicht.
+    private (Track[]? Of, bool Any) streamed;
+    private bool SaveSlot
+    {
+        get
+        {
+            if (settings.ShowDownload) return true;
+            if (!ReferenceEquals(streamed.Of, visible)) streamed = (visible, visible.Any(t => t.Stream != null));
+            return streamed.Any;
+        }
+    }
 
     private void Columns(Grid grid)
     {
