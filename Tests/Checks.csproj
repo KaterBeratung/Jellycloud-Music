@@ -41,6 +41,7 @@
     <Compile Include="../Core/StartGuard.cs" />
     <Compile Include="../Core/SingleInstance.cs" />
     <Compile Include="../Core/PictureCache.cs" />
+    <Compile Include="../Core/DownloadList.cs" />
  </ItemGroup>
  <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />

@@ -544,6 +544,22 @@ using(var deezer=System.Text.Json.JsonDocument.Parse("""{"data":[{"title":"Mix",
 }
 
 CatalogEntry Entry(string json)=>new(JsonDocument.Parse(json).RootElement.Clone());
+JsonElement[] Listed(string json)=>JsonDocument.Parse(json).RootElement.Clone().EnumerateArray().ToArray();
+string Titles(JsonElement[] jobs)=>string.Join(",",jobs.Select(j=>j.Obj("song").Str("name")));
+var shelved=DownloadList.Of(Listed("""
+    [{"status":"done","song":{"name":"alt"}},{"status":"queued","position":3,"song":{"name":"dritter"}},{"status":"downloading","position":1,"song":{"name":"erster"}},
+     {"status":"error","song":{"name":"Kaputt","artists":["Eins","Zwei"]}},{"status":"queued","position":2,"song":{"name":"zweiter"}},{"status":"done","song":{"name":"neu"}}]
+    """),Listed("""
+    [{"name":"kaputt ","artists":"eins, zwei"},{"name":"Kaputt","artists":"Drei"},{"name":"Fehlt","artists":"Eins"}]
+    """));
+Check(Titles(shelved.Loading)=="erster" && Titles(shelved.Waiting)=="zweiter,dritter" && Titles(shelved.Done)=="neu,alt" && Titles(shelved.Failed)=="Kaputt" && shelved.Running==3,
+    "Downloads unterteilen: als Nächstes nach Platz, Neuestes oben");
+Check(shelved.Missing.Select(DownloadList.ArtistsOf).SequenceEqual(["Drei","Eins"]) && DownloadList.ArtistsOf(Listed("""[{"artists":["A","B"]}]""")[0])=="A, B",
+    "Nicht geladen ohne die Titel, die schon fehlgeschlagen dastehen");
+var finished=DownloadList.Of(Listed("""[{"status":"done","song":{"name":"a"}}]"""),[]);
+var broken=DownloadList.Of(Listed("""[{"status":"error","song":{"name":"a"}}]"""),[]);
+Check(shelved.Start(5)==DownloadTab.Running && finished.Start(2)==DownloadTab.Done && broken.Start(1)==DownloadTab.Problems && DownloadList.Of([],[]).Start(0)==DownloadTab.Done
+    && DownloadList.Of([],[]).Start(1)==DownloadTab.Problems,"Beim Öffnen der passende Reiter");
 Check(ShareLinks.Page("https://open.spotify.com/intl-de/track/4uLU6hMCjMI75M1A2tKUQC?si=x")=="https://song.link/s/4uLU6hMCjMI75M1A2tKUQC"
     && ShareLinks.Page("https://www.deezer.com/track/3135553")=="https://song.link/d/3135553"
     && ShareLinks.Of(Entry("""{"url":"https://music.youtube.com/watch?v=abcdefghijk&list=x"}"""))=="https://song.link/y/abcdefghijk","Titeladressen als Teilen-Link");
