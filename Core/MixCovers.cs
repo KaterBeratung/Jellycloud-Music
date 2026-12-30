@@ -8,8 +8,9 @@ public enum MixMotif { Bubbles, Records, Stripes, Tunnel, Spikes, Sunset, Bolt, 
 // Aussehen eines selbst gezeichneten Covers: Verlauf von Top nach Bottom, Muster in der Farbe Ink, Farben als 0xRRGGBB.
 public sealed record MixStyle(string Label, int Top, int Bottom, int Ink, MixMotif Motif)
 {
-    // Nur bei Top-Listen: Verlauf, Dienst und Zahl.
+    // Nur bei Top-Listen: Verlauf, Dienst und Zahl; bei denen eines Landes dazu die Farben der Bänder.
     public ChartLook? Chart { get; init; }
+    public int[] Flag { get; init; } = [];
 }
 
 // Cover für Top-Listen und Genre-Mixe. Dieselbe Zuordnung wie in der Apple-App.
@@ -54,21 +55,25 @@ public static partial class MixCovers
         return new(name, pick.Top, pick.Bottom, 0xFFFFFF, MixMotif.Bars);
     }
 
-    // Die Charts von Deezer: name ist „Top 100 Deutschland“ oder „Top 100 Global“.
-    public static MixStyle Chart(string name) => Chart("Deezer", name.Replace("Top 100", "").Trim() != "Global", 100);
+    public static MixStyle Chart(ChartList list) => Chart(list.Service, list.Country, list.Count);
 
-    // Eine Top-Liste eines Dienstes: bei Deutschland die Fahne, sonst die Weltkugel.
-    public static MixStyle Chart(string service, bool germany, int count)
+    // Eine Top-Liste eines Dienstes: bei einem Land seine Bänder, weltweit die Weltkugel.
+    public static MixStyle Chart(string service, ChartCountry? country, int count)
     {
-        var look = ChartLook.Of(service, germany, count);
-        return new(germany ? "Deutschland" : "Global", look.Light, look.Dark, 0xFFFFFF, germany ? MixMotif.Flag : MixMotif.Globe) { Chart = look };
+        var look = ChartLook.Of(service, country != null, count);
+        return new(country?.Name ?? "Global", look.Light, look.Dark, 0xFFFFFF, country == null ? MixMotif.Globe : MixMotif.Flag)
+        { Chart = look, Flag = country?.Flag ?? [] };
     }
 
     // Playlists, die die App aus den Charts („Top 100 …“) oder einem Genre-Mix („Pop-Mix · 28.12.“) geladen hat.
-    // Bei den Charts ersetzt das Cover das Bild von Deezer; ein Genre-Mix mit eigenem Bild behält es.
+    // Bei den Charts ersetzt das Cover das Bild von Deezer; ein Genre-Mix mit eigenem Bild behält es. Die Charts
+    // zählen bei jedem Land, auch wenn die Region inzwischen eine andere ist.
     public static MixStyle? OfPlaylist(string name, string? ownCover)
     {
-        if (name is "Top 100 Deutschland" or "Top 100 Global") return Chart(name);
+        if (name == "Top 100 Global") return Chart("Deezer", null, 100);
+        if (name.StartsWith("Top 100 ", StringComparison.Ordinal)
+            && ChartLists.Countries.Values.FirstOrDefault(c => c.Deezer != null && c.Name == name[8..]) is { } country)
+            return Chart("Deezer", country, 100);
         var mix = GenrePlaylist().Match(name);
         return mix.Success && string.IsNullOrEmpty(ownCover) ? Genre(mix.Groups[1].Value) : null;
     }

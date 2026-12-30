@@ -1,11 +1,11 @@
 namespace JellycloudMusic.Core;
 
 // Die Cover der Top-Listen, für alle Dienste gleich gestaltet wie auf dem iPhone. Farben als 0xRRGGBB.
-public sealed record ChartLook(string Service, bool Germany, int Count, int Light, int Strong, int Dark)
+public sealed record ChartLook(string Service, bool Local, int Count, int Light, int Strong, int Dark)
 {
-    public static ChartLook Of(string service, bool germany, int count)
+    public static ChartLook Of(string service, bool local, int count)
     {
-        var (light, strong, dark) = (service, germany) switch
+        var (light, strong, dark) = (service, local) switch
         {
             ("Spotify", true) => (0xFF4D7D, 0xC2185B, 0x3B0A3F),
             ("YouTube Music", true) => (0xFF9A2E, 0xE23B2E, 0x4A0711),
@@ -14,7 +14,7 @@ public sealed record ChartLook(string Service, bool Germany, int Count, int Ligh
             (_, false) => (0x22C1F1, 0x2457D6, 0x0B0F3D),
             _ => (0xC8102E, 0x6E0A18, 0x140609)
         };
-        return new(service, germany, count, light, strong, dark);
+        return new(service, local, count, light, strong, dark);
     }
 
     // Stützpunkte des Verlaufs, zeilenweise von oben: hell oben rechts, dunkel unten links, wo die Schrift steht.

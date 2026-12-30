@@ -1235,8 +1235,37 @@ Check(MixCovers.Genre("Deutschrap").Motif == MixMotif.Stripes && MixCovers.Genre
 // q+u+e+r+b+e+e+t = 113+117+101+114+98+101+101+116 = 861, Rest 1.
 Check(MixCovers.Genre("Querbeet") is { Motif: MixMotif.Bars, Top: 0x2F74DB, Bottom: 0x0B2147, Ink: 0xFFFFFF } && MixCovers.Genre("querbeet!").Top == 0x2F74DB
     && MixCovers.Genre("Rbx").Motif == MixMotif.Bars, "Mix-Cover: unbekannte Genres behalten ihre Farbe");
-Check(MixCovers.Chart("Top 100 Deutschland") is { Label: "Deutschland", Chart: { Service: "Deezer", Count: 100, Germany: true }, Motif: MixMotif.Flag }
-    && MixCovers.Chart("Top 100 Global") is { Label: "Global", Motif: MixMotif.Globe }, "Mix-Cover: Top 100");
+// Top-Listen nach der Windows-Region, dieselben Regeln wie in der Apple-App.
+string[] ChartNames(string region) => ChartLists.For(region).Select(l => l.Service + ": " + l.Name).ToArray();
+Check(ChartNames("DE").SequenceEqual(["Deezer: Top 100 Deutschland", "Deezer: Top 100 Global", "Spotify: Top 50 Deutschland",
+        "YouTube Music: Top 100 Deutschland", "Spotify: Top 50 Global", "YouTube Music: Top 100 Global"])
+    && ChartLists.For("DE").Select(l => l.Url).SequenceEqual(["https://www.deezer.com/playlist/1111143121", "https://www.deezer.com/playlist/3155776842",
+        "https://open.spotify.com/playlist/37i9dQZEVXbJiZcmkrIHGU", "https://music.youtube.com/playlist?list=PL4fGSI1pDJn6KpOXlp0MH8qA9tngXaUJ-",
+        "https://open.spotify.com/playlist/37i9dQZEVXbMDoHDwVN2tF", "https://music.youtube.com/playlist?list=PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i"]),
+    "Top-Listen: Deutschland wie bisher, in dieser Reihenfolge");
+Check(ChartNames("at").SequenceEqual(["Deezer: Top 100 Österreich", "Deezer: Top 100 Global", "Spotify: Top 50 Österreich",
+        "YouTube Music: Top 100 Österreich", "Spotify: Top 50 Global", "YouTube Music: Top 100 Global"])
+    && ChartLists.For("AT")[0].Url == "https://www.deezer.com/playlist/1313615765", "Top-Listen: Österreich, auch klein geschrieben");
+Check(ChartNames("GR").SequenceEqual(["Deezer: Top 100 Global", "Spotify: Top 50 Griechenland", "Spotify: Top 50 Global", "YouTube Music: Top 100 Global"]),
+    "Top-Listen: Was es für ein Land nicht gibt, fehlt");
+Check(new[] { "XX", "", "001", "IV" }.All(region => ChartNames(region).SequenceEqual(["Deezer: Top 100 Global", "Spotify: Top 50 Global",
+    "YouTube Music: Top 100 Global"])), "Top-Listen: unbekannte Region nur mit den weltweiten");
+var countries = ChartLists.Countries.Values.ToArray();
+var addresses = countries.SelectMany(c => ChartLists.For(c.Code).Where(l => l.Country != null)).Select(l => l.Url).ToArray();
+Check(countries.Length == 84 && countries.All(c => c.Code.Length == 2 && c.Name.Length > 2 && c.Flag.Length is 2 or 3
+        && ChartLists.For(c.Code).Any(l => l.Country == c))
+    && countries.Select(c => c.Name).Distinct().Count() == 84 && addresses.Distinct().Count() == addresses.Length
+    && addresses.All(url => OnlineLinks.Normalize(url) == url), "Top-Listen: 84 Länder, jede Adresse nur einmal");
+Check(OnlineLinks.RowsFor("GR")[0].Lists.Select(l => l.Name).SequenceEqual(["Top 50 Griechenland", "Top 50 Global", "Top 100 Global"])
+    && OnlineLinks.RowsFor("")[0].Lists.All(l => l.Country == null)
+    && OnlineLinks.RowsFor("CH")[1].Lists.Any(l => l.Name == "Hot Hits Deutschland"), "Feste Auswahl: Top-Listen nach Land, der Rest überall gleich");
+var austria = ChartLists.For("AT")[0];
+Check(MixCovers.Chart(austria) is { Label: "Österreich", Chart: { Service: "Deezer", Count: 100, Local: true }, Motif: MixMotif.Flag, Flag: [0xED2939, 0xFFFFFF, 0xED2939] }
+    && MixCovers.Chart(ChartLists.For("AT")[1]) is { Label: "Global", Motif: MixMotif.Globe, Flag: [] }, "Mix-Cover: Top 100");
+Check(MixCovers.OfPlaylist("Top 100 Österreich", null) is { Label: "Österreich", Motif: MixMotif.Flag }
+    && MixCovers.OfPlaylist("Top 100 Deutschland", "cover.jpg")?.Label == "Deutschland"
+    && MixCovers.OfPlaylist("Top 100 Griechenland", null) == null && MixCovers.OfPlaylist("Top 100 Lieblinge", null) == null,
+    "Mix-Cover: geladene Charts eines Landes mit seinen Bändern");
 Check(new[] { ("Deezer", true), ("Spotify", true), ("YouTube Music", true), ("Deezer", false), ("Spotify", false), ("YouTube Music", false) }
         .Select(x => ChartLook.Of(x.Item1, x.Item2, 50)).Select(l => (l.Light, l.Strong, l.Dark)).SequenceEqual([(0xC8102E, 0x6E0A18, 0x140609),
         (0xFF4D7D, 0xC2185B, 0x3B0A3F), (0xFF9A2E, 0xE23B2E, 0x4A0711), (0x22C1F1, 0x2457D6, 0x0B0F3D), (0x8B6CFF, 0x4B37C9, 0x140B42), (0x23D3A8, 0x0E7C93, 0x06203A)]),
@@ -1519,6 +1548,7 @@ finally { if (Directory.Exists(cacheRoot)) Directory.Delete(cacheRoot, true); }
             "https://soundcloud.com/a/sets/b", "https://music.youtube.com/watch?v=abc", "https://example.com/open.spotify.com/playlist/1",
             "https://open.spotify.com.example.com/playlist/1", "https://music.youtube.com/playlist?list=a%2Fb", "ftp://open.spotify.com/playlist/1", "Spotify" }
         .All(link => OnlineLinks.Normalize(link) == null), "Alles andere lässt sich nicht merken");
+    ChartLists.Region = "DE";
     var picked = OnlineLinks.AllPicked.ToArray();
     Check(OnlineLinks.Rows.Select(r => $"{r.Title}:{r.Lists.Length}").SequenceEqual(["Top-Listen:4", "Hits:4", "Nach Genre:7"])
         && picked.Select(l => l.Url).Distinct().Count() == 15 && picked.All(l => OnlineLinks.Normalize(l.Url) == l.Url)

@@ -13,11 +13,8 @@ namespace JellycloudMusic;
 public sealed partial class MainWindow
 {
     private static readonly string MixFile = Path.Combine(SessionStore.Folder, "mixes.json");
-    private static readonly (string Name, string Url)[] Charts =
-    [
-        ("Top 100 Deutschland", "https://www.deezer.com/playlist/1111143121"),
-        ("Top 100 Global", "https://www.deezer.com/playlist/3155776842")
-    ];
+    // Die Charts von Deezer: das Land der Windows-Region, falls es dort welche gibt, und Global.
+    private static ChartList[] Charts => ChartLists.For(ChartLists.Region).Where(l => l.Service == "Deezer").ToArray();
     private static readonly string[] Genres =
         ["Pop", "Hip-Hop", "Deutschrap", "Techno", "Hardtekk", "House", "Rock", "Schlager", "R&B", "EDM", "Drum and Bass", "Metal"];
 
@@ -311,9 +308,9 @@ public sealed partial class MainWindow
     private void AddCharts(StackPanel host)
     {
         if (server is not { LibraryOnly: false } || offlineMode) return;
-        host.Children.Add(CardRow("Top 100", Charts.Select(chart => (FrameworkElement)CoverCard(chart.Name, MixCovers.Chart(chart.Name),
-            () => Open(TopView(chart.Name, chart.Url, Nav)),
-            () => Run(() => PlayRows(api => TopRows(api, chart.Url, lifetime.Token), chart.Name, () => TopView(chart.Name, chart.Url, Nav)))))));
+        host.Children.Add(CardRow("Top 100", Charts.Select(chart => (FrameworkElement)CoverCard(chart.Name, MixCovers.Chart(chart),
+            () => Open(TopView(chart, Nav)),
+            () => Run(() => PlayRows(api => TopRows(api, chart.Url, lifetime.Token), chart.Name, () => TopView(chart, Nav)))))));
 
         host.Children.Add(CardRow("Genre-Mixe", GenreCards(() => Nav)));
     }
@@ -396,14 +393,15 @@ public sealed partial class MainWindow
     private static async Task<CatalogEntry[]> TopRows(Downtify api, string url, CancellationToken ct) =>
         Entries((await api.Get("api/url/resolve?url=" + Downtify.Q(url), ct)).Items("tracks"));
 
-    private View TopView(string name, string url, string nav) => new(nav, async kit =>
+    private View TopView(ChartList chart, string nav) => new(nav, async kit =>
     {
-        kit.Hero("TOP 100", name, "Die Charts von Deezer", MixCovers.Chart(name));
+        var (name, url) = (chart.Name, chart.Url);
+        kit.Hero("TOP 100", name, "Die Charts von Deezer", MixCovers.Chart(chart));
         var data = await kit.Api.Get("api/url/resolve?url=" + Downtify.Q(url), kit.Ct);
         var cover = data.Str("cover_url");
         var rows = await FindOnServer(Entries(data.Items("tracks")), kit.Ct);
         if (rows.Length == 0) { kit.Note("Die Liste ist gerade nicht erreichbar.", true); return; }
-        void Again() => Open(TopView(name, url, nav));
+        void Again() => Open(TopView(chart, nav));
         kit.Actions(
             kit.Play(() => PlayEntries(rows, 0, name, Again)),
             kit.Shuffle(() => { SetShuffle(true); PlayEntries(rows, -1, name, Again); }),

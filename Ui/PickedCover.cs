@@ -18,7 +18,7 @@ public sealed partial class MainWindow
     private static FrameworkElement PickedCover(PickedList list, double side)
     {
         // Top-Listen sehen bei jedem Dienst aus wie die Charts von Deezer.
-        if (list.Number > 0) return MixCover(MixCovers.Chart(list.Service, !list.Headline.EndsWith("Global", StringComparison.Ordinal), list.Number), side);
+        if (list.Number > 0) return MixCover(MixCovers.Chart(list.Service, list.Country, list.Number), side);
         var face = new Grid
         {
             Width = 1000, Height = 1000, Clip = new RectangleGeometry { Rect = new Rect(0, 0, 1000, 1000) },

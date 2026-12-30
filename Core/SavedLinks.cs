@@ -15,6 +15,8 @@ public enum PickedSymbol { None, Star, Flame, Sparkle, Disc, Microphone, Wavefor
 public sealed record PickedList(string Name, string Headline, int Number, PickedSymbol Symbol, int From, int To, string Url)
 {
     public string Service => OnlineLinks.Service(Url);
+    // Nur bei der Top-Liste eines Landes.
+    public ChartCountry? Country { get; init; }
 }
 
 // Eine Reihe der festen Auswahl in „Entdecken“.
@@ -25,22 +27,17 @@ public static partial class OnlineLinks
 {
     private const string SpotifyList = "https://open.spotify.com/playlist/", YouTubeList = "https://music.youtube.com/playlist?list=";
 
-    // Die Farben der Top-Listen stehen bei ihrer Gestaltung (ChartLook).
-    private static PickedList Chart(string name, string headline, int number, string url) =>
-        new(name, headline, number, PickedSymbol.None, 0, 0, url);
+    // Die Top-Listen von Spotify und YouTube Music zum Land; die von Deezer stehen in „Entdecken“ als eigene Karten
+    // davor. Die Farben stehen bei ihrer Gestaltung (ChartLook).
+    private static PickedList[] TopLists(string region) => ChartLists.For(region).Where(l => l.Service != "Deezer")
+        .Select(l => new PickedList(l.Name, "Top\n" + (l.Country?.Name ?? "Global"), l.Count, PickedSymbol.None, 0, 0, l.Url) { Country = l.Country })
+        .ToArray();
     private static PickedList Pick(string name, string headline, PickedSymbol symbol, int from, int to, string url) =>
         new(name, headline, 0, symbol, from, to, url);
 
-    // Feste Auswahl, dieselbe wie auf dem iPhone. Titel holt erst das Öffnen, wie bei einem eingefügten Link.
-    public static readonly PickedRow[] Rows =
+    // Außer den Top-Listen überall dieselben Listen.
+    private static readonly PickedRow[] Everywhere =
     [
-        new("Top-Listen",
-        [
-            Chart("Top 50 Deutschland", "Top\nDeutschland", 50, SpotifyList + "37i9dQZEVXbJiZcmkrIHGU"),
-            Chart("Top 100 Deutschland", "Top\nDeutschland", 100, YouTubeList + "PL4fGSI1pDJn6KpOXlp0MH8qA9tngXaUJ-"),
-            Chart("Top 50 Global", "Top\nGlobal", 50, SpotifyList + "37i9dQZEVXbMDoHDwVN2tF"),
-            Chart("Top 100 Global", "Top\nGlobal", 100, YouTubeList + "PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i")
-        ]),
         new("Hits",
         [
             Pick("Today’s Top Hits", "Today’s\nTop Hits", PickedSymbol.Star, 0xFF5E7E, 0x8E1D9B, SpotifyList + "37i9dQZF1DXcBWIGoYBM5M"),
@@ -59,6 +56,11 @@ public static partial class OnlineLinks
             Pick("Classic Rock Hits", "Classic\nRock", PickedSymbol.Bolt, 0x8A5A3B, 0x1F120B, YouTubeList + "RDCLAK5uy_nZiG9ehz_MQoWQxY5yElsLHCcG0tv9PRg")
         ])
     ];
+
+    // Feste Auswahl, dieselbe wie auf dem iPhone. Titel holt erst das Öffnen, wie bei einem eingefügten Link.
+    public static PickedRow[] Rows => RowsFor(ChartLists.Region);
+
+    public static PickedRow[] RowsFor(string region) => [new("Top-Listen", TopLists(region)), .. Everywhere];
 
     public static IEnumerable<PickedList> AllPicked => Rows.SelectMany(r => r.Lists);
 

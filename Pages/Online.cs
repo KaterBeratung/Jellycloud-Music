@@ -265,11 +265,11 @@ public sealed partial class MainWindow
         own.Visibility = V(own.Children.Count > 0);
     });
 
-    private Tile ChartTile((string Name, string Url) chart)
+    private Tile ChartTile(ChartList chart)
     {
-        View Page() => TopView(chart.Name, chart.Url, "Discover");
+        View Page() => TopView(chart, "Discover");
         return new Tile(chart.Name, "Deezer", null, () => { Open(Page()); return Task.CompletedTask; },
-            () => PlayRows(api => TopRows(api, chart.Url, lifetime.Token), chart.Name, Page), Style: MixCovers.Chart(chart.Name));
+            () => PlayRows(api => TopRows(api, chart.Url, lifetime.Token), chart.Name, Page), Style: MixCovers.Chart(chart));
     }
 
     // Die Genre-Mixe mit dem Plus. Kommt ein Genre dazu oder geht eines, baut sich nur diese Reihe neu.

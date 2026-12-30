@@ -24,7 +24,7 @@ public sealed partial class MainWindow
         else face.Background = Gradient(new Point(0, 0), new Point(1, 1), Rgb(style.Top), Rgb(style.Bottom));
         var art = new Canvas { Width = 1000, Height = 1000 };
         // Sehr klein, etwa in der Seitenleiste, bleibt bei den Top-Listen nur die Zahl, bei Genre-Mixen nur das Muster.
-        if (style.Chart == null || side > 80) DrawMotif(art, style.Motif, Rgb(style.Ink));
+        if (style.Chart == null || side > 80) DrawMotif(art, style.Motif, Rgb(style.Ink), style.Flag);
         face.Children.Add(art);
         if (style.Chart is { } chart)
         {
@@ -52,7 +52,7 @@ public sealed partial class MainWindow
     private static WriteableBitmap ChartBackdrop(ChartLook look)
     {
         // Der Verlauf hängt nur an den Farben; vergrößert bleibt er glatt, deshalb reicht ein kleines Bild.
-        var key = look with { Service = "", Germany = false, Count = 0 };
+        var key = look with { Service = "", Local = false, Count = 0 };
         if (chartBackdrops.TryGetValue(key, out var known)) return known;
         var picture = new WriteableBitmap(160, 160);
         using (var pixels = picture.PixelBuffer.AsStream()) pixels.Write(look.Gradient(160));
@@ -90,14 +90,38 @@ public sealed partial class MainWindow
         service.Margin = new Thickness(Edge, 98, 0, 0);
         face.Children.Add(service);
 
-        foreach (var (line, baseline) in new[]
-            { (Shadowed("Top " + chart.Count, 235, FontWeights.Black, -26), 715.0), (Shadowed(country, 125, FontWeights.Medium, 0), 879.0) })
-            face.Children.Add(new Viewbox
-            {
-                Child = line, StretchDirection = StretchDirection.DownOnly, MaxWidth = 1000 - 2 * Edge,
-                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(Edge, 0, 0, 1000 - baseline)
-            });
+        void Put(Grid line, double baseline) => face.Children.Add(new Viewbox
+        {
+            Child = line, StretchDirection = StretchDirection.DownOnly, MaxWidth = 1000 - 2 * Edge,
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(Edge, 0, 0, 1000 - baseline)
+        });
+
+        // Unten steht das Land; braucht es zwei Zeilen, rückt „Top …“ entsprechend höher.
+        var (names, size) = CountryLines(country, 1000 - 2 * Edge);
+        var first = 879 - (names.Length - 1) * size * 1.19;
+        for (var i = 0; i < names.Length; i++) Put(Shadowed(names[i], size, FontWeights.Medium, 0), first + i * size * 1.19);
+        Put(Shadowed("Top " + chart.Count, 235, FontWeights.Black, -26), first - 45 - size * .95);
+    }
+
+    // Lange Ländernamen brechen in zwei möglichst gleich breite Zeilen um und werden kleiner, bis beide passen.
+    private static (string[] Lines, double Size) CountryLines(string country, double room)
+    {
+        const double Full = 125;
+        static double Wide(string text)
+        {
+            var probe = new TextBlock
+            { Text = text, FontSize = Full, FontWeight = FontWeights.Medium, FontFamily = new FontFamily("Segoe UI"), IsTextScaleFactorEnabled = false };
+            probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return probe.DesiredSize.Width;
+        }
+        string[] lines = [country];
+        var words = country.Split(' ');
+        if (words.Length > 1 && Wide(country) > room)
+            lines = Enumerable.Range(1, words.Length - 1)
+                .Select(at => new[] { string.Join(' ', words[..at]), string.Join(' ', words[at..]) })
+                .MinBy(pair => pair.Max(Wide))!;
+        return (lines, Math.Min(Full, Full * room / lines.Max(Wide)));
     }
 
     private static StackPanel MixWords(MixStyle style)
@@ -135,7 +159,7 @@ public sealed partial class MainWindow
     }
 
     // Die Muster auf dem Verlauf. Alle Maße sind Anteile der Kantenlänge.
-    private static void DrawMotif(Canvas canvas, MixMotif motif, Color ink)
+    private static void DrawMotif(Canvas canvas, MixMotif motif, Color ink, int[] flag)
     {
         const double S = 1000;
         var white = Color.FromArgb(255, 255, 255, 255);
@@ -260,8 +284,8 @@ public sealed partial class MainWindow
                         .1 + i * .12, .62 - levels[i]);
                 break;
             case MixMotif.Flag:
-                // Drei geschwungene Bänder in Schwarz, Rot und Gold, die nach links ausblenden.
-                foreach (var (at, color) in new[] { (0, 0x111111), (1, 0xE4182A), (2, 0xFFC61A) })
+                // Zwei oder drei geschwungene Bänder in den Farben des Landes, die nach links ausblenden.
+                foreach (var (color, at) in flag.Select((color, at) => (color, at)))
                 {
                     var y = .16 + at * .075;
                     var band = new PathFigure { StartPoint = new Point(.38 * S, (y + .14) * S) };
