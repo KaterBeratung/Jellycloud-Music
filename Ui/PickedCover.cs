@@ -11,12 +11,14 @@ using Windows.UI;
 namespace JellycloudMusic;
 
 // Die Cover der festen Auswahl, wie auf dem iPhone: Verlauf, Lichtfleck, Dienst und Überschrift, unten rechts ein
-// großes Zeichen oder die Zahl. Alles selbst gezeichnet, ohne Logos und ohne Netz.
+// großes Zeichen. Die Top-Listen darunter haben ihre eigene Gestaltung. Alles selbst gezeichnet, ohne Logos und ohne Netz.
 public sealed partial class MainWindow
 {
     // Gezeichnet wird auf 1000 × 1000, die Viewbox bringt es auf die gewünschte Kantenlänge.
     private static FrameworkElement PickedCover(PickedList list, double side)
     {
+        // Top-Listen sehen bei jedem Dienst aus wie die Charts von Deezer.
+        if (list.Number > 0) return MixCover(MixCovers.Chart(list.Service, !list.Headline.EndsWith("Global", StringComparison.Ordinal), list.Number), side);
         var face = new Grid
         {
             Width = 1000, Height = 1000, Clip = new RectangleGeometry { Rect = new Rect(0, 0, 1000, 1000) },
@@ -30,7 +32,7 @@ public sealed partial class MainWindow
         face.Children.Add(new Rectangle { Fill = light });
 
         var art = new Canvas { Width = 1000, Height = 1000 };
-        art.Children.Add(list.Number > 0 ? Numerals(list.Number) : Emblem(list.Symbol));
+        art.Children.Add(Emblem(list.Symbol));
         face.Children.Add(art);
 
         var words = new StackPanel { Margin = new Thickness(80), Spacing = 20, VerticalAlignment = VerticalAlignment.Top };
@@ -49,27 +51,6 @@ public sealed partial class MainWindow
     }
 
     private static Geometry Shaped(string data) => (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), data);
-
-    // Rund und sehr fett. Die Schriften von Windows haben keine solchen Ziffern, deshalb Striche mit runden Enden.
-    private static FrameworkElement Numerals(int number)
-    {
-        var (data, width) = number == 100
-            ? ("M14,28 L34,13 L34,88 M80,12 C95,12 99,30 99,50 C99,70 95,88 80,88 C65,88 61,70 61,50 C61,30 65,12 80,12 Z " +
-               "M146,12 C161,12 165,30 165,50 C165,70 161,88 146,88 C131,88 127,70 127,50 C127,30 131,12 146,12 Z", 178.0)
-            : ("M48,12 L18,12 L15,47 C20,42 26,40 32,40 C45,40 52,50 52,63 C52,78 43,88 31,88 C23,88 17,85 12,80 " +
-               "M98,12 C113,12 117,30 117,50 C117,70 113,88 98,88 C83,88 79,70 79,50 C79,30 83,12 98,12 Z", 130.0);
-        const double Tall = 340, Edge = 70;
-        var digits = new Microsoft.UI.Xaml.Shapes.Path
-        {
-            Data = Shaped(data), Width = width, Height = 100, Opacity = .92,
-            Stroke = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)), StrokeThickness = 22,
-            StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
-        };
-        var box = new Viewbox { Width = width * Tall / 100, Height = Tall, Child = digits };
-        Canvas.SetLeft(box, 1000 - Edge - box.Width);
-        Canvas.SetTop(box, 1000 - Edge - Tall);
-        return box;
-    }
 
     // Groß, blass, leicht gedreht und unten rechts über den Rand hinaus.
     private static FrameworkElement Emblem(PickedSymbol symbol)

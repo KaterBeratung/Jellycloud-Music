@@ -6,9 +6,13 @@ namespace JellycloudMusic.Core;
 public enum MixMotif { Bubbles, Records, Stripes, Tunnel, Spikes, Sunset, Bolt, Heart, Waves, Lasers, Breakbeat, Shards, Bars, Flag, Globe }
 
 // Aussehen eines selbst gezeichneten Covers: Verlauf von Top nach Bottom, Muster in der Farbe Ink, Farben als 0xRRGGBB.
-public sealed record MixStyle(string Label, bool Chart, int Top, int Bottom, int Ink, MixMotif Motif);
+public sealed record MixStyle(string Label, int Top, int Bottom, int Ink, MixMotif Motif)
+{
+    // Nur bei Top-Listen: Verlauf, Dienst und Zahl.
+    public ChartLook? Chart { get; init; }
+}
 
-// Cover für Top 100 und Genre-Mixe. Dieselbe Zuordnung wie in der Apple-App.
+// Cover für Top-Listen und Genre-Mixe. Dieselbe Zuordnung wie in der Apple-App.
 public static partial class MixCovers
 {
     // Die Reihenfolge zählt bei Teiltreffern: „deutschrap“ steht vor „rap“.
@@ -45,17 +49,19 @@ public static partial class MixCovers
             .Where(r => Rune.IsLetter(r) || Rune.IsNumber(r)).Select(r => r.ToString()));
         var at = Array.FindIndex(Known, k => k.Key == key);
         if (at < 0) at = Array.FindIndex(Known, k => k.Key.Length > 2 && key.Contains(k.Key, StringComparison.Ordinal));
-        if (at >= 0) return new(name, false, Known[at].Top, Known[at].Bottom, Known[at].Ink, Known[at].Motif);
+        if (at >= 0) return new(name, Known[at].Top, Known[at].Bottom, Known[at].Ink, Known[at].Motif);
         var pick = Others[key.EnumerateRunes().Sum(r => r.Value) % Others.Length];
-        return new(name, false, pick.Top, pick.Bottom, 0xFFFFFF, MixMotif.Bars);
+        return new(name, pick.Top, pick.Bottom, 0xFFFFFF, MixMotif.Bars);
     }
 
-    // name ist „Top 100 Deutschland“ oder „Top 100 Global“.
-    public static MixStyle Chart(string name)
+    // Die Charts von Deezer: name ist „Top 100 Deutschland“ oder „Top 100 Global“.
+    public static MixStyle Chart(string name) => Chart("Deezer", name.Replace("Top 100", "").Trim() != "Global", 100);
+
+    // Eine Top-Liste eines Dienstes: bei Deutschland die Fahne, sonst die Weltkugel.
+    public static MixStyle Chart(string service, bool germany, int count)
     {
-        var label = name.Replace("Top 100", "").Trim();
-        return label == "Global" ? new(label, true, 0x1F6FD6, 0x071A3D, 0x9FD4FF, MixMotif.Globe)
-            : new(label, true, 0x8E1B1B, 0x1B0606, 0xFFFFFF, MixMotif.Flag);
+        var look = ChartLook.Of(service, germany, count);
+        return new(germany ? "Deutschland" : "Global", look.Light, look.Dark, 0xFFFFFF, germany ? MixMotif.Flag : MixMotif.Globe) { Chart = look };
     }
 
     // Playlists, die die App aus den Charts („Top 100 …“) oder einem Genre-Mix („Pop-Mix · 28.12.“) geladen hat.

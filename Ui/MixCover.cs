@@ -1,8 +1,10 @@
+using System.Runtime.InteropServices.WindowsRuntime;
 using JellycloudMusic.Core;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 using Windows.UI;
@@ -16,52 +18,101 @@ public sealed partial class MainWindow
     // Gezeichnet wird auf 1000 × 1000, die Viewbox bringt es auf die gewünschte Kantenlänge.
     private static FrameworkElement MixCover(MixStyle style, double side)
     {
-        var face = new Grid
-        {
-            Width = 1000, Height = 1000, Clip = new RectangleGeometry { Rect = new Rect(0, 0, 1000, 1000) },
-            Background = Gradient(new Point(0, 0), new Point(1, 1), Rgb(style.Top), Rgb(style.Bottom))
-        };
+        var face = new Grid { Width = 1000, Height = 1000, Clip = new RectangleGeometry { Rect = new Rect(0, 0, 1000, 1000) } };
+        // Top-Listen haben einen Verlauf über mehrere Punkte, Genre-Mixe einen von oben links nach unten rechts.
+        if (style.Chart is { } look) face.Children.Add(new Image { Source = ChartBackdrop(look), Stretch = Stretch.Fill, Width = 1000, Height = 1000 });
+        else face.Background = Gradient(new Point(0, 0), new Point(1, 1), Rgb(style.Top), Rgb(style.Bottom));
         var art = new Canvas { Width = 1000, Height = 1000 };
-        DrawMotif(art, style.Motif, Rgb(style.Ink));
+        // Sehr klein, etwa in der Seitenleiste, bleibt bei den Top-Listen nur die Zahl, bei Genre-Mixen nur das Muster.
+        if (style.Chart == null || side > 80) DrawMotif(art, style.Motif, Rgb(style.Ink));
         face.Children.Add(art);
-        // Sehr klein, etwa in der Seitenleiste, bleibt nur das Muster und bei den Charts die Zahl.
-        if (side > 80)
+        if (style.Chart is { } chart)
+        {
+            if (side > 80) ChartWords(face, chart, style.Label);
+            else
+            {
+                var count = MixWord(chart.Count.ToString(), 420, FontWeights.Black);
+                count.CharacterSpacing = -48;
+                count.HorizontalAlignment = HorizontalAlignment.Center;
+                count.VerticalAlignment = VerticalAlignment.Center;
+                face.Children.Add(count);
+            }
+        }
+        else if (side > 80)
         {
             // Unter der Schrift etwas dunkler, damit sie auf jedem Muster lesbar bleibt.
             face.Children.Add(new Rectangle { Fill = Gradient(new Point(.5, .5), new Point(.5, 1), Color.FromArgb(0, 0, 0, 0), Color.FromArgb(140, 0, 0, 0)) });
             face.Children.Add(MixWords(style));
         }
-        else if (style.Chart)
-        {
-            var hundred = MixWord("100", 380, FontWeights.Black);
-            hundred.HorizontalAlignment = HorizontalAlignment.Center;
-            hundred.VerticalAlignment = VerticalAlignment.Center;
-            face.Children.Add(hundred);
-        }
         return new Viewbox { Width = side, Height = side, Child = face };
+    }
+
+    private static readonly Dictionary<ChartLook, WriteableBitmap> chartBackdrops = new();
+
+    private static WriteableBitmap ChartBackdrop(ChartLook look)
+    {
+        // Der Verlauf hängt nur an den Farben; vergrößert bleibt er glatt, deshalb reicht ein kleines Bild.
+        var key = look with { Service = "", Germany = false, Count = 0 };
+        if (chartBackdrops.TryGetValue(key, out var known)) return known;
+        var picture = new WriteableBitmap(160, 160);
+        using (var pixels = picture.PixelBuffer.AsStream()) pixels.Write(look.Gradient(160));
+        picture.Invalidate();
+        return chartBackdrops[key] = picture;
+    }
+
+    // Dienst oben links, unten links groß die Zahl und darunter das Land. Die Ränder unten sind die Grundlinien.
+    private static void ChartWords(Grid face, ChartLook chart, string country)
+    {
+        const double Edge = 85;
+        // Ein weicher Schatten: dieselbe Schrift mehrfach blass und leicht versetzt dahinter.
+        static Grid Shadowed(string text, double size, FontWeight weight, int spacing)
+        {
+            var layers = new Grid();
+            foreach (var (x, y) in new[] { (-14.0, 8.0), (14, 8), (0, -6), (0, 22), (-10, -2), (10, -2), (-10, 18), (10, 18), (0, 8), (-1, -1) })
+            {
+                var front = x == -1;
+                var word = new TextBlock
+                {
+                    Text = text, FontSize = size, FontWeight = weight, FontFamily = new FontFamily("Segoe UI"), CharacterSpacing = spacing,
+                    Foreground = new SolidColorBrush(front ? Color.FromArgb(255, 255, 255, 255) : Color.FromArgb(10, 0, 0, 0)),
+                    IsTextScaleFactorEnabled = false, TextLineBounds = TextLineBounds.Tight
+                };
+                if (!front) word.RenderTransform = new TranslateTransform { X = x, Y = y };
+                layers.Children.Add(word);
+            }
+            return layers;
+        }
+
+        var service = Shadowed(chart.Service.ToUpperInvariant(), 62, FontWeights.Bold, 129);
+        service.Opacity = .85;
+        service.HorizontalAlignment = HorizontalAlignment.Left;
+        service.VerticalAlignment = VerticalAlignment.Top;
+        service.Margin = new Thickness(Edge, 98, 0, 0);
+        face.Children.Add(service);
+
+        foreach (var (line, baseline) in new[]
+            { (Shadowed("Top " + chart.Count, 235, FontWeights.Black, -26), 715.0), (Shadowed(country, 125, FontWeights.Medium, 0), 879.0) })
+            face.Children.Add(new Viewbox
+            {
+                Child = line, StretchDirection = StretchDirection.DownOnly, MaxWidth = 1000 - 2 * Edge,
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(Edge, 0, 0, 1000 - baseline)
+            });
     }
 
     private static StackPanel MixWords(MixStyle style)
     {
         var words = new StackPanel { Margin = new Thickness(80), Spacing = 0, VerticalAlignment = VerticalAlignment.Bottom };
-        if (style.Chart)
-        {
-            words.Children.Add(MixWord("TOP", 130, FontWeights.Black));
-            words.Children.Add(MixWord("100", 360, FontWeights.Black, 1.0));
-        }
         // Lange Namen werden kleiner, höchstens auf die Hälfte, danach abgeschnitten.
-        var label = MixWord(style.Label, style.Chart ? 110 : 180, FontWeights.Black);
+        var label = MixWord(style.Label, 180, FontWeights.Black);
         label.MaxWidth = 1680;
         label.TextTrimming = TextTrimming.CharacterEllipsis;
         words.Children.Add(new Viewbox { Child = label, StretchDirection = StretchDirection.DownOnly, MaxWidth = 840, HorizontalAlignment = HorizontalAlignment.Left });
         // Unter dem Namen eines Genre-Mixes steht „MIX“.
-        if (!style.Chart)
-        {
-            var mix = MixWord("MIX", 90, FontWeights.Bold);
-            mix.CharacterSpacing = 222;
-            mix.Opacity = .8;
-            words.Children.Add(mix);
-        }
+        var mix = MixWord("MIX", 90, FontWeights.Bold);
+        mix.CharacterSpacing = 222;
+        mix.Opacity = .8;
+        words.Children.Add(mix);
         return words;
     }
 
@@ -209,18 +260,37 @@ public sealed partial class MainWindow
                         .1 + i * .12, .62 - levels[i]);
                 break;
             case MixMotif.Flag:
-                foreach (var (y, band) in new[] { (.12, black), (.24, Rgb(0xDD0000)), (.36, Rgb(0xFFCE00)) })
-                    Area(Paint(band, .95), (.4, y + .1), (1, y - .06), (1, y + .06), (.4, y + .22));
+                // Drei geschwungene Bänder in Schwarz, Rot und Gold, die nach links ausblenden.
+                foreach (var (at, color) in new[] { (0, 0x111111), (1, 0xE4182A), (2, 0xFFC61A) })
+                {
+                    var y = .16 + at * .075;
+                    var band = new PathFigure { StartPoint = new Point(.38 * S, (y + .14) * S) };
+                    band.Segments.Add(new BezierSegment
+                    { Point1 = new(.62 * S, (y - .07) * S), Point2 = new(.8 * S, (y + .17) * S), Point3 = new(1.06 * S, (y - .03) * S) });
+                    var curve = new PathGeometry();
+                    curve.Figures.Add(band);
+                    // Die Punkte eines Verlaufs misst XAML ab der linken oberen Ecke der Form, hier also ab dem Anfang des Bands.
+                    var fade = Gradient(new Point((.36 - .38) * S, 0), new Point((.72 - .38) * S, 0), Rgb(color) with { A = 0 }, Rgb(color));
+                    fade.MappingMode = BrushMappingMode.Absolute;
+                    Put(new Microsoft.UI.Xaml.Shapes.Path { Data = curve, Stroke = fade, StrokeThickness = .076 * S });
+                }
                 break;
             case MixMotif.Globe:
-                const double X = .68, Y = .34, Radius = .28;
-                Outline(new Ellipse(), X, Y, Radius, Radius, .014, Paint(ink));
-                foreach (var width in new[] { .1, .2 }) Outline(new Ellipse(), X, Y, width, Radius, .01, Paint(ink, .7));
-                foreach (var y in new[] { -.14, 0, .14 })
+                // Eine Weltkugel, rechts und oben angeschnitten; alle Linien in einem Zug, damit sich nichts doppelt deckt.
+                const double X = .86, Y = .24, Radius = .36;
+                var globe = new GeometryGroup { FillRule = FillRule.Nonzero };
+                foreach (var width in new[] { Radius, .13, .26 })
+                    globe.Children.Add(new EllipseGeometry { Center = new Point(X * S, Y * S), RadiusX = width * S, RadiusY = Radius * S });
+                foreach (var y in new[] { -.18, 0, .18 })
                 {
                     var half = Math.Sqrt(Radius * Radius - y * y);
-                    Stroke([(X - half, Y + y), (X + half, Y + y)], .01, .7);
+                    globe.Children.Add(new LineGeometry { StartPoint = new Point((X - half) * S, (Y + y) * S), EndPoint = new Point((X + half) * S, (Y + y) * S) });
                 }
+                // Von rechts oben nach (0.5, 0.6), wieder ab der Ecke der Form gemessen.
+                var shine = Gradient(new Point((1 - (X - Radius)) * S, (0 - (Y - Radius)) * S), new Point((.5 - (X - Radius)) * S, (.6 - (Y - Radius)) * S),
+                    Color.FromArgb(140, ink.R, ink.G, ink.B), Color.FromArgb(20, ink.R, ink.G, ink.B));
+                shine.MappingMode = BrushMappingMode.Absolute;
+                Put(new Microsoft.UI.Xaml.Shapes.Path { Data = globe, Stroke = shine, StrokeThickness = .011 * S });
                 break;
         }
     }

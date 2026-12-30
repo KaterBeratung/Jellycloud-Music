@@ -25,8 +25,9 @@ public static partial class OnlineLinks
 {
     private const string SpotifyList = "https://open.spotify.com/playlist/", YouTubeList = "https://music.youtube.com/playlist?list=";
 
-    private static PickedList Chart(string name, string headline, int number, int from, int to, string url) =>
-        new(name, headline, number, PickedSymbol.None, from, to, url);
+    // Die Farben der Top-Listen stehen bei ihrer Gestaltung (ChartLook).
+    private static PickedList Chart(string name, string headline, int number, string url) =>
+        new(name, headline, number, PickedSymbol.None, 0, 0, url);
     private static PickedList Pick(string name, string headline, PickedSymbol symbol, int from, int to, string url) =>
         new(name, headline, 0, symbol, from, to, url);
 
@@ -35,10 +36,10 @@ public static partial class OnlineLinks
     [
         new("Top-Listen",
         [
-            Chart("Top 50 Deutschland", "Top\nDeutschland", 50, 0xE8364F, 0x5A0C2E, SpotifyList + "37i9dQZEVXbJiZcmkrIHGU"),
-            Chart("Top 100 Deutschland", "Top\nDeutschland", 100, 0xF0642F, 0x6B1020, YouTubeList + "PL4fGSI1pDJn6KpOXlp0MH8qA9tngXaUJ-"),
-            Chart("Top 50 Global", "Top\nGlobal", 50, 0x2F8CF0, 0x0B1F5C, SpotifyList + "37i9dQZEVXbMDoHDwVN2tF"),
-            Chart("Top 100 Global", "Top\nGlobal", 100, 0x17A7B8, 0x0A2754, YouTubeList + "PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i")
+            Chart("Top 50 Deutschland", "Top\nDeutschland", 50, SpotifyList + "37i9dQZEVXbJiZcmkrIHGU"),
+            Chart("Top 100 Deutschland", "Top\nDeutschland", 100, YouTubeList + "PL4fGSI1pDJn6KpOXlp0MH8qA9tngXaUJ-"),
+            Chart("Top 50 Global", "Top\nGlobal", 50, SpotifyList + "37i9dQZEVXbMDoHDwVN2tF"),
+            Chart("Top 100 Global", "Top\nGlobal", 100, YouTubeList + "PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i")
         ]),
         new("Hits",
         [

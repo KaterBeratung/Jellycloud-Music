@@ -1226,8 +1226,8 @@ windowB.Genres.RemoveAll(g => g == "Trap");
 Check(windowB.Save(genreFile) && windowA.Save(genreFile) && Settings.Load(genreFile).Genres is ["Jazz", "Punk"], "Entfernen im zweiten Fenster bleibt auch");
 File.Delete(genreFile);
 
-// Selbst gezeichnete Cover für Top 100 und Genre-Mixe, Zuordnung wie in der Apple-App.
-Check(MixCovers.Genre("Hip-Hop") is { Label: "Hip-Hop", Chart: false, Motif: MixMotif.Records, Top: 0xC98A12 }
+// Selbst gezeichnete Cover für Top-Listen und Genre-Mixe, Zuordnung wie in der Apple-App.
+Check(MixCovers.Genre("Hip-Hop") is { Label: "Hip-Hop", Chart: null, Motif: MixMotif.Records, Top: 0xC98A12 }
     && MixCovers.Genre("hip hop").Motif == MixMotif.Records && MixCovers.Genre("R&B").Motif == MixMotif.Waves && MixCovers.Genre("Drum and Bass").Motif == MixMotif.Breakbeat,
     "Mix-Cover: Schreibweise des Genres spielt keine Rolle");
 Check(MixCovers.Genre("Deutschrap").Motif == MixMotif.Stripes && MixCovers.Genre("Rap").Top == 0x5A4632 && MixCovers.Genre("Ami Rap").Top == 0x5A4632
@@ -1235,8 +1235,21 @@ Check(MixCovers.Genre("Deutschrap").Motif == MixMotif.Stripes && MixCovers.Genre
 // q+u+e+r+b+e+e+t = 113+117+101+114+98+101+101+116 = 861, Rest 1.
 Check(MixCovers.Genre("Querbeet") is { Motif: MixMotif.Bars, Top: 0x2F74DB, Bottom: 0x0B2147, Ink: 0xFFFFFF } && MixCovers.Genre("querbeet!").Top == 0x2F74DB
     && MixCovers.Genre("Rbx").Motif == MixMotif.Bars, "Mix-Cover: unbekannte Genres behalten ihre Farbe");
-Check(MixCovers.Chart("Top 100 Deutschland") is { Label: "Deutschland", Chart: true, Motif: MixMotif.Flag } && MixCovers.Chart("Top 100 Global") is { Label: "Global", Motif: MixMotif.Globe },
-    "Mix-Cover: Top 100");
+Check(MixCovers.Chart("Top 100 Deutschland") is { Label: "Deutschland", Chart: { Service: "Deezer", Count: 100, Germany: true }, Motif: MixMotif.Flag }
+    && MixCovers.Chart("Top 100 Global") is { Label: "Global", Motif: MixMotif.Globe }, "Mix-Cover: Top 100");
+Check(new[] { ("Deezer", true), ("Spotify", true), ("YouTube Music", true), ("Deezer", false), ("Spotify", false), ("YouTube Music", false) }
+        .Select(x => ChartLook.Of(x.Item1, x.Item2, 50)).Select(l => (l.Light, l.Strong, l.Dark)).SequenceEqual([(0xC8102E, 0x6E0A18, 0x140609),
+        (0xFF4D7D, 0xC2185B, 0x3B0A3F), (0xFF9A2E, 0xE23B2E, 0x4A0711), (0x22C1F1, 0x2457D6, 0x0B0F3D), (0x8B6CFF, 0x4B37C9, 0x140B42), (0x23D3A8, 0x0E7C93, 0x06203A)]),
+    "Top-Listen: je Dienst und Land eigene Farben");
+{
+    var look = ChartLook.Of("Spotify", true, 50);
+    var picture = look.Gradient(64);
+    // Farbe an einer Stelle, mit etwas Spiel: Der Punkt liegt einen halben Bildpunkt neben der Ecke.
+    bool Near(int x, int y, int color) => Math.Abs(picture[(y * 64 + x) * 4 + 2] - (color >> 16)) < 8
+        && Math.Abs(picture[(y * 64 + x) * 4 + 1] - (color >> 8 & 255)) < 8 && Math.Abs(picture[(y * 64 + x) * 4] - (color & 255)) < 8;
+    Check(Enumerable.Range(0, 64 * 64).All(i => picture[i * 4 + 3] == 255) && Near(63, 0, look.Light) && Near(0, 63, look.Dark)
+        && Near(0, 0, look.Strong) && Near(63, 63, look.Strong), "Top-Listen: Verlauf ohne Lücken, hell oben rechts, dunkel unten links");
+}
 Check(MixCovers.OfPlaylist("Top 100 Global", "cover.jpg")?.Motif == MixMotif.Globe && MixCovers.OfPlaylist("Pop-Mix · 28.12.", "") is { Label: "Pop", Motif: MixMotif.Bubbles }
     && MixCovers.OfPlaylist("Hip-Hop-Mix · 01.03", null)?.Label == "Hip-Hop" && MixCovers.OfPlaylist("Pop-Mix · 28.12.", "cover.jpg") == null
     && MixCovers.OfPlaylist("Pop-Mix", "") == null && MixCovers.OfPlaylist("Meine Top 100", "") == null, "Mix-Cover: geladene Playlists, eigene Bilder bleiben");

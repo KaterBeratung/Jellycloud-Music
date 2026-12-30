@@ -30,6 +30,7 @@
     <Compile Include="../Core/TasteMixes.cs" />
     <Compile Include="../Core/Devices.cs" />
     <Compile Include="../Core/MixCovers.cs" />
+    <Compile Include="../Core/ChartLook.cs" />
     <Compile Include="../Core/Wishes.cs" />
     <Compile Include="../Core/PlayedSongs.cs" />
     <Compile Include="../Core/AudioCache.cs" />
