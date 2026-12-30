@@ -203,6 +203,7 @@ public sealed partial class MainWindow
             Label(MirrorStrip, where + " · Geräte öffnen");
         }
         ShowThere();
+        SyncMediaControls();
         TrackState();
     }
 

@@ -95,13 +95,7 @@ public sealed partial class MainWindow
             args.Handled = true;
             ui.TryEnqueue(() => { if (!closed) BarSkip(-1); });
         };
-        // Die Medientasten meinen, was die Leiste zeigt, auch wenn hier noch ein pausierter Titel geladen ist.
-        player.CommandManager.PlayReceived += (_, args) =>
-        {
-            if (mirror is not { Active: true }) return;
-            args.Handled = true;
-            ui.TryEnqueue(() => { if (!closed) BarToggle(this, new RoutedEventArgs()); });
-        };
+        InitMediaControls();
         timer.Tick += (_, _) => UpdatePlayer();
         UpdatePlayer();
     }
@@ -362,6 +356,8 @@ public sealed partial class MainWindow
                 ct.ThrowIfCancellationRequested();
             }
             LevelNext(track);
+            // Vor der Quelle, damit Windows Titel und Interpret gleich übernimmt.
+            SetMediaTile(MediaTile.Own);
             player.Source = item;
             if (!hold) player.Play();
             timer.Start();
@@ -390,18 +386,26 @@ public sealed partial class MainWindow
     }
 
     // Cover für die Mediensteuerung von Windows (Lautstärke-Anzeige und Sperrbildschirm).
+    private async Task<RandomAccessStreamReference?> SystemCover(Track track)
+    {
+        if (track.CoverUrl is { } url) return RandomAccessStreamReference.CreateFromUri(new Uri(url));
+        if (track.LocalPath is { } path)
+            return RandomAccessStreamReference.CreateFromStream(await (await StorageFile.GetFileFromPathAsync(path))
+                .GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.MusicView, 300));
+        if (!track.HasCover || server is not { } api) return null;
+        // Windows liest das Bild aus einem anderen Prozess; dafür braucht es einen eigenen Speicherstrom von Windows.
+        var bytes = await api.CoverAsync(track, lifetime.Token, 300);
+        var memory = new InMemoryRandomAccessStream();
+        await memory.WriteAsync(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(bytes));
+        memory.Seek(0);
+        return RandomAccessStreamReference.CreateFromStream(memory);
+    }
+
     private async void ShowSystemCover(MediaPlaybackItem item, Track track)
     {
         try
         {
-            RandomAccessStreamReference? image = null;
-            if (track.CoverUrl is { } url) image = RandomAccessStreamReference.CreateFromUri(new Uri(url));
-            else if (track.LocalPath is { } path)
-                image = RandomAccessStreamReference.CreateFromStream(await (await StorageFile.GetFileFromPathAsync(path))
-                    .GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.MusicView, 300));
-            else if (track.HasCover && server is { } api)
-                image = RandomAccessStreamReference.CreateFromStream(
-                    new MemoryStream(await api.CoverAsync(track, lifetime.Token, 300)).AsRandomAccessStream());
+            var image = await SystemCover(track);
             if (image == null || closed || media == null || queue.Current?.Id != track.Id) return;
             var info = item.GetDisplayProperties();
             info.Thumbnail = image;
@@ -458,6 +462,7 @@ public sealed partial class MainWindow
             session.PlaybackState == MediaPlaybackState.Playing ? "\uF8AE" : "\uF5B0";
         PlayIcon.Margin = new Thickness(PlayIcon.Glyph == "\uF5B0" ? 2 : 0, 0, 0, 0);
         if (shown != PlayIcon.Glyph) Motion.Pop(PlayIcon);
+        SyncMediaControls();
         TrackState();
         ShowTaskbar();
         ShowDiscord();
