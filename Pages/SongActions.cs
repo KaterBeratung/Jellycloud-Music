@@ -14,7 +14,7 @@ public sealed partial class MainWindow
         {
             var more = new MenuFlyoutSubItem { Text = "Ähnliches", Icon = new FontIcon { Glyph = "\uE93E" } };
             more.Items.Add(MenuItem("Titel-Radio", () => TrackRadio(track)));
-            more.Items.Add(MenuItem("Künstler-Radio", () => ArtistRadio(track.Artist.Split(',', ';')[0].Trim())));
+            more.Items.Add(MenuItem("Künstler-Radio", () => ArtistRadio(track.Artist.Split(',', ';')[0].Trim(), track)));
             more.Items.Add(MenuItem("Ähnliche Titel", () => { Open(SimilarPage(track.Artist.Split(',', ';')[0].Trim(), track.Title)); return Task.CompletedTask; }));
             items.Add(more);
             items.Add(MenuItem("Kaufen", () => BuyLinks(track.Artist, track.Title, track.Album), "\uE7BF"));

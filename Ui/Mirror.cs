@@ -285,6 +285,7 @@ public sealed partial class MainWindow
         var paused = clock.Paused;
         StopSource();
         seekAfterOpen = position;
+        sentThere = (Ids(songs), queue.Source);
         Adopt(target, songs, at, position, paused ? Answer : null);
         var mine = turn;
         ShowVideo();

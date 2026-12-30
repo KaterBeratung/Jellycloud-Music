@@ -51,6 +51,9 @@ public sealed partial class MainWindow
     // Die Liste des anderen Geräts als Titel von hier, neu nur, wenn sich dort etwas ändert.
     private string thereKey = "";
     private Track[] thereTracks = [];
+    // Was zuletzt dorthin ging und woraus: Nur für genau diese Liste ist die Quelle bekannt.
+    private (string Songs, string? Source) sentThere;
+    private static string Ids(IEnumerable<RemoteSong> songs) => string.Join('|', songs.Select(s => s.Id));
     // Die Überschrift in der Liste und ihre stehende Zwillingsschwester darüber.
     private QueueHeading? inlineHeading, pinnedHeading;
     // Die Liste wird gerade neu gesetzt oder von Hand gezogen.
@@ -305,8 +308,10 @@ public sealed partial class MainWindow
                 host.Child = title;
                 break;
             case QueueKind.There:
-                var up = SectionTitle("Wiedergabe fortsetzen", null);
-                up.Padding = new Thickness(8, 14, 8, 8);
+                var from = mirror is { } there && sentThere.Source is { Length: > 0 } sent
+                    && sentThere.Songs == Ids(Device.QueueOf(there.Session).Songs) ? "Von " + sent : null;
+                var up = SectionTitle("Wiedergabe fortsetzen", from);
+                up.Padding = from == null ? new Thickness(8, 14, 8, 8) : new Thickness(8, 6, 8, 4);
                 up.Height = 52;
                 host.Child = up;
                 break;

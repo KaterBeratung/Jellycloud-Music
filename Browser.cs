@@ -136,7 +136,7 @@ public sealed partial class MainWindow
         Tiles.ItemsSource=LyricsList.ItemsSource=null;
         ClearQueueView();
         ViewPane.Content=ExtraPane.Content=null;
-        current=null; playerTab=0; playSource=null; similar.Clear();
+        current=null; playerTab=0; playSource=null; similar.Clear(); radios.Clear();
         foreach(var img in new[]{LargeImage,Backdrop}) UnloadCover(img,new RoutedEventArgs());
         Search.Text="";
         ResetSearch();

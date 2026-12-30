@@ -57,6 +57,8 @@ public sealed partial class MainWindow
         // Unten stehen hier die Knöpfe, Meldungen kommen deshalb von oben.
         Alert.VerticalAlignment = big ? VerticalAlignment.Top : VerticalAlignment.Bottom;
         Alert.Margin = big ? new Thickness(20, 8, 20, 0) : new Thickness(20, 0, 20, 14);
+        Alert.HorizontalAlignment = HorizontalAlignment.Center;
+        Alert.MaxWidth = 640;
         UpdateHeart();
     }
 
@@ -87,6 +89,9 @@ public sealed partial class MainWindow
         Transport.Spacing = Root.ActualWidth < 560 ? 6 : 16;
         // Schmal reicht das Videobild bis an den Rand, der Knopf zum Verkleinern bleibt darüber frei.
         VideoBox.Margin = new Thickness(0, narrow ? 44 : 0, 0, 0);
+        // Breit stehen rechts oben die Reiter: Meldungen bleiben dann links, über dem Cover.
+        Alert.HorizontalAlignment = narrow ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        Alert.MaxWidth = narrow ? 640 : Math.Round(Root.ActualWidth * 9 / 20 - 40);
         SizeArt();
     }
 

@@ -8,7 +8,17 @@ namespace JellycloudMusic;
 // Reiter der großen Ansicht: ähnliche Songs mit Radios und die Angaben zum Titel.
 public sealed partial class MainWindow
 {
-    private readonly Dictionary<string, Track[]> similar = new();
+    // Ähnliche Titel je Titel und die Netztitel der Künstler-Radios je Künstler, bis zur Abmeldung gemerkt.
+    // Wer fragt, während schon gefragt wird, wartet mit.
+    private readonly Dictionary<string, Task<Track[]>> similar = new();
+    private readonly Dictionary<string, Task<Track[]>> radios = new(StringComparer.OrdinalIgnoreCase);
+
+    private static Task<Track[]> Once(Dictionary<string, Task<Track[]>> kept, string key, Func<Task<Track[]>> load)
+    {
+        if (kept.TryGetValue(key, out var known) && !known.IsFaulted && !known.IsCanceled) return known;
+        if (kept.Count > 40) kept.Clear();
+        return kept[key] = load();
+    }
 
     private static TextBlock Caption(string text) => new()
     {
@@ -16,9 +26,10 @@ public sealed partial class MainWindow
     };
 
     // Erst beim Dienst für ähnliche Titel fragen, sonst aus der eigenen Mediathek wählen.
-    private async Task<Track[]> SimilarTracks(Track track)
+    private Task<Track[]> SimilarTracks(Track track) => Once(similar, track.Id, () => FindSimilar(track));
+
+    private async Task<Track[]> FindSimilar(Track track)
     {
-        if (similar.TryGetValue(track.Id, out var known)) return known;
         var tracks = Array.Empty<Track>();
         if (server is { LibraryOnly: false } api)
         {
@@ -33,8 +44,7 @@ public sealed partial class MainWindow
             Random.Shared.Shuffle(near);
             tracks = near.Take(25).ToArray();
         }
-        if (similar.Count > 40) similar.Clear();
-        return similar[track.Id] = tracks;
+        return tracks;
     }
 
     private async void ShowSimilarPane(Track track)
@@ -46,7 +56,12 @@ public sealed partial class MainWindow
         panel.Children.Add(Caption("Mixe und Radio"));
         var mixes = new WrapPanel { Spacing = 12 };
         var artist = track.Artist.Split(',', ';')[0].Trim();
-        if (artist.Length > 0) mixes.Children.Add(MixCard(track, "Künstler-Radio", artist, () => ArtistRadio(artist)));
+        if (artist.Length > 0)
+        {
+            mixes.Children.Add(MixCard(track, "Künstler-Radio", artist, () => ArtistRadio(artist, track)));
+            // Schon jetzt zusammenstellen, dann steht es beim Klick bereit.
+            _ = RadioOnline(artist);
+        }
         mixes.Children.Add(MixCard(track, "Titel-Radio", track.Title, () => TrackRadio(track)));
         panel.Children.Add(mixes);
         panel.Children.Add(Caption("Titel-Empfehlungen"));
@@ -80,7 +95,13 @@ public sealed partial class MainWindow
         stack.Children.Add(text);
         var button = new Button { Content = stack, Padding = new Thickness(0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(16) };
         Label(button, kind + " " + name);
-        button.Click += (_, _) => Run(start, button);
+        button.Click += (_, _) => Run(async () =>
+        {
+            var shade = new Grid { Background = Ink(0, 0, 0, 120), Children = { new ProgressRing { IsActive = true, Width = 32, Height = 32 } } };
+            art.Children.Add(shade);
+            try { await start(); }
+            finally { art.Children.Remove(shade); }
+        }, button);
         return button.Press(1.04f, .97f);
     }
 
@@ -126,50 +147,73 @@ public sealed partial class MainWindow
         return grid;
     }
 
-    // Läuft der Titel schon, wird nur das Folgende ersetzt, ohne neu zu starten.
+    private static string SongOf(Track t) => (t.Title + "|" + t.Artist).ToLowerInvariant();
+
+    // Der Titel ist gerade dran, hier oder auf dem anderen Gerät.
+    private bool Running(Track track) => mirror is { Active: true } there
+        ? there.Session.Track.SameSong(RemoteSong.Of(track)) : queue.Current?.Id == track.Id;
+
     private async Task TrackRadio(Track track)
     {
+        var (list, keep) = (queue.Version, Running(track));
         var tracks = await SimilarTracks(track);
+        // Inzwischen ist etwas anderes gewählt.
+        if (list != queue.Version) return;
         if (tracks.Length == 0) { Message(Notice, "Keine ähnlichen Titel gefunden."); return; }
-        var running = queue.Current?.Id == track.Id;
-        var first = running ? queue.Current! : track;
-        queue.Set([first, .. tracks], first, keepOrder: true);
-        SetSource("radio:" + track.Id, "Titel-Radio · " + track.Title, null);
-        // Läuft er auf dem anderen Gerät, bekommt es die neue Liste an derselben Stelle.
-        var at = mirror is { Active: true } there && there.Session.Track.Id == first.Id ? there.Position(DateTime.UtcNow) : 0;
-        if (mirror is { Active: true } || !running || media == null) PlayChosen(first, at);
-        else
-        {
-            KeepAutoplay();
-            if (page == "Player") DisplayPlayer();
-        }
+        StartRadio("radio:" + track.Id, "Titel-Radio · " + track.Title, track, tracks, keep);
     }
 
-    private async Task ArtistRadio(string artist)
+    // from: der Titel, von dem aus gewählt wurde. Ohne ihn, etwa auf der Künstlerseite, beginnt ein eigener.
+    private async Task ArtistRadio(string artist, Track? from = null)
     {
-        var pool = library.Where(t => t.Artist.Equals(artist, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (server is { LibraryOnly: false } api)
+        var (list, keep) = (queue.Version, from != null && Running(from));
+        var pending = RadioOnline(artist);
+        if (!pending.IsCompleted && page != "Player") Message(Notice, "Künstler-Radio wird zusammengestellt …");
+        var online = await pending;
+        if (list != queue.Version) return;
+        var own = (FindArtist(artist)?.Tracks ?? []).ToArray();
+        Random.Shared.Shuffle(own);
+        var pool = own.Concat(online).DistinctBy(SongOf).ToArray();
+        if (pool.All(t => from != null && SongOf(t) == SongOf(from))) { Message(Notice, "Für diesen Künstler wurde nichts gefunden."); return; }
+        Random.Shared.Shuffle(pool);
+        StartRadio("artistradio:" + artist, "Künstler-Radio · " + artist, from ?? own.FirstOrDefault() ?? pool[0], pool, keep);
+    }
+
+    // Die bekannten Titel des Künstlers aus dem Netz und ein paar von verwandten.
+    private Task<Track[]> RadioOnline(string artist) => Once(radios, artist, () => FindRadio(artist));
+
+    private async Task<Track[]> FindRadio(string artist)
+    {
+        if (server is not { LibraryOnly: false } api) return [];
+        var found = await api.Get($"api/finder/search?query={Downtify.Q(artist)}&limit=10", lifetime.Token);
+        var id = Music.Namesakes(found.Items("artists"), artist, a => a.Str("name")).FirstOrDefault().Str("artist_id");
+        if (id.Length == 0) return [];
+        var data = await api.Get($"api/finder/artist?artist_id={Downtify.Q(id)}&lang=de", lifetime.Token);
+        // Die verwandten Künstler zugleich, danach eine einzige Frage, was davon schon auf dem Server liegt.
+        var others = await Task.WhenAll(data.Items("related").Take(3).Select(other => Optional(
+            api.Get($"api/finder/artist?artist_id={Downtify.Q(other.Str("artist_id"))}&lang=de", lifetime.Token), lifetime.Token)));
+        var rows = Entries(data.Items("top_songs").Concat(others.SelectMany(more => more.Items("top_songs").Take(4))));
+        return (await FindOnServer(rows, lifetime.Token)).Select(StreamTrack).ToArray();
+    }
+
+    // Läuft der Titel schon (keep), spielt er ohne Neustart weiter und nur das Folgende wird ersetzt; pausiert geht er weiter.
+    private void StartRadio(string key, string name, Track first, Track[] next, bool keep)
+    {
+        if (keep && mirror is not { Active: true } && queue.Current is { } now) first = now;
+        queue.Set([first, .. next.Where(t => t.Id != first.Id && SongOf(t) != SongOf(first))], first, keepOrder: true);
+        SetSource(key, name, null);
+        if (mirror is { Active: true } there)
+            // Das andere Gerät bekommt die neue Liste, bei seinem laufenden Titel an derselben Stelle.
+            PlayChosen(first, keep && there.Session.Track.SameSong(RemoteSong.Of(first)) ? there.Position(DateTime.UtcNow) : 0);
+        else if (!keep) PlayChosen(first);
+        else
         {
-            var found = await api.Get($"api/finder/search?query={Downtify.Q(artist)}&limit=10", lifetime.Token);
-            var id = Music.Namesakes(found.Items("artists"), artist, a => a.Str("name")).FirstOrDefault().Str("artist_id");
-            if (id.Length > 0)
-            {
-                var data = await api.Get($"api/finder/artist?artist_id={Downtify.Q(id)}&lang=de", lifetime.Token);
-                pool.AddRange((await FindOnServer(Entries(data.Items("top_songs")), lifetime.Token)).Select(StreamTrack));
-                // Ein paar Titel verwandter Künstler dazu.
-                foreach (var other in data.Items("related").Take(3))
-                {
-                    var more = await Optional(api.Get($"api/finder/artist?artist_id={Downtify.Q(other.Str("artist_id"))}&lang=de", lifetime.Token), lifetime.Token);
-                    pool.AddRange((await FindOnServer(Entries(more.Items("top_songs").Take(4)), lifetime.Token)).Select(StreamTrack));
-                }
-            }
+            if (Resting) Toggle(this, new RoutedEventArgs());
+            KeepAutoplay();
+            UpdatePlayer();
         }
-        var tracks = pool.DistinctBy(t => (t.Title + "|" + t.Artist).ToLowerInvariant()).ToArray();
-        if (tracks.Length == 0) { Message(Notice, "Für diesen Künstler wurde nichts gefunden."); return; }
-        Random.Shared.Shuffle(tracks);
-        queue.Set(tracks, tracks[0], keepOrder: true);
-        SetSource("artistradio:" + artist, "Künstler-Radio · " + artist, null);
-        PlayChosen(queue.Current!);
+        if (page == "Player") QueueView(UpNext, new RoutedEventArgs());
+        else if (keep) Message(Notice, name + " folgt nach diesem Titel");
     }
 
     private void ShowCreditsPane(Track track)
