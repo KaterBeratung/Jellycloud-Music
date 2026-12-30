@@ -1,12 +1,20 @@
+using System.Net;
+
 namespace JellycloudMusic.Core;
 
 // Holt Titel aus dem Netz beim Server vorab, damit sie beim Anklicken sofort starten. Immer nur ein Abruf
 // zugleich: Der Server hat zwei Plätze, einer bleibt für das Angeklickte. Alles auf dem Faden der Oberfläche.
-public sealed class Prefetch(Func<CatalogEntry, CancellationToken, Task> fetch, Func<CatalogEntry, bool> skip)
+public sealed class Prefetch(Func<CatalogEntry, CancellationToken, Task> fetch, Func<CatalogEntry, bool> skip, Func<DateTime>? now = null)
 {
+    // Sagt der Server zweimal nacheinander, dass er gerade nicht liefern kann (503), ruht das Vorausholen.
+    // Vielleicht bremst YouTube ihn, und jeder weitere Abruf machte es schlimmer.
+    public static readonly TimeSpan Pause = TimeSpan.FromMinutes(15);
+    private readonly Func<DateTime> now = now ?? (() => DateTime.UtcNow);
+    private DateTime pausedUntil;
+    private int refused;
     // So viele Wünsche warten höchstens, und so viele kommen je Anlass dazu: aus einer geöffneten Liste, einer
     // Suche, der laufenden Wiedergabe und von der Startseite.
-    public const int Open = 40, PerList = 15, PerSearch = 8, Upcoming = 5, PerStartPage = 8;
+    public const int Open = 8, PerList = 3, PerSearch = 3, Upcoming = 2, PerStartPage = 8;
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(60);
     private readonly List<CatalogEntry> waiting = [];
     private readonly HashSet<string> tried = new(StringComparer.Ordinal);
@@ -17,6 +25,7 @@ public sealed class Prefetch(Func<CatalogEntry, CancellationToken, Task> fetch, 
     // Die neuesten Wünsche kommen zuerst dran, untereinander in ihrer Reihenfolge.
     public void Want(IEnumerable<CatalogEntry> entries)
     {
+        if (now() < pausedUntil) return;
         var at = 0;
         foreach (var entry in entries)
         {
@@ -51,6 +60,8 @@ public sealed class Prefetch(Func<CatalogEntry, CancellationToken, Task> fetch, 
         session = new();
         waiting.Clear();
         tried.Clear();
+        pausedUntil = default;
+        refused = 0;
         // Zuletzt: Mit dem Abbruch kann die Schleife sofort weiterlaufen.
         old.Cancel();
     }
@@ -69,8 +80,21 @@ public sealed class Prefetch(Func<CatalogEntry, CancellationToken, Task> fetch, 
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
                 limit.CancelAfter(Limit);
                 // Nur eine Vorsorge: Scheitert sie, lädt der Player den Titel eben selbst.
+                var owner = session;
+                var unavailable = false;
                 try { await fetch(entry, limit.Token); }
-                catch (Exception) { }
+                catch (Exception ex)
+                {
+                    unavailable = ex is HttpRequestException { StatusCode: HttpStatusCode.ServiceUnavailable }
+                        or ApiException { Status: HttpStatusCode.ServiceUnavailable };
+                }
+                // Nach Abmeldung oder Serverwechsel zählt die Antwort nicht mehr.
+                if (owner != session) continue;
+                refused = unavailable ? refused + 1 : 0;
+                if (refused < 2) continue;
+                refused = 0;
+                pausedUntil = now() + Pause;
+                waiting.Clear();
             }
         }
         finally { busy = false; }

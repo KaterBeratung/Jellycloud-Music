@@ -626,7 +626,8 @@ using(var live=new Downtify(host,net))
     Check(fetched.Count == 0, "Während der Player wartet, beginnt nichts");
     second.Dispose();
     Drain();
-    Check(Prefetch.Open == 40 && fetched.SequenceEqual(Enumerable.Range(0, 40).Select(i => "n" + i)), "Höchstens 40 Wünsche offen");
+    Check(Prefetch.Open == 8 && fetched.SequenceEqual(Enumerable.Range(0, 8).Select(i => "n" + i)), "Höchstens 8 Wünsche offen");
+    Check((Prefetch.PerList, Prefetch.PerSearch, Prefetch.Upcoming) == (3, 3, 2), "Je Liste und Suche drei Titel, aus der Wiedergabe zwei");
 
     // Zwei Listen nacheinander geöffnet, dann die erste noch einmal: Ihre offenen Titel rücken nach vorn.
     fetched.Clear();
@@ -650,6 +651,43 @@ using(var live=new Downtify(host,net))
     ahead.Want(Wish("a"));
     Check(fetched[^1] == "a", "Danach zählt nichts mehr als versucht");
     Drain();
+}
+
+// Zweimal 503 nacheinander: Warteschlange leeren und eine Viertelstunde nichts vorab holen.
+{
+    var wanted503 = new List<string>();
+    var time503 = new DateTime(2026, 12, 30, 12, 0, 0, DateTimeKind.Utc);
+    var replies503 = new Queue<Exception?>();
+    var ahead = new Prefetch((entry, ct) =>
+    {
+        wanted503.Add(entry.Name);
+        return replies503.Count > 0 && replies503.Dequeue() is { } error ? Task.FromException(error) : Task.CompletedTask;
+    }, _ => false, () => time503);
+    CatalogEntry[] Wish(params string[] names) => names.Select(n => Entry("{\"name\":\"" + n + "\"}")).ToArray();
+    Exception Busy() => new HttpRequestException("voll", null, HttpStatusCode.ServiceUnavailable);
+
+    foreach (var answer in new[] { Busy(), null, Busy(), new HttpRequestException("aus"), Busy(), null }) replies503.Enqueue(answer);
+    ahead.Want(Wish("1", "2", "3", "4", "5", "6"));
+    Check(wanted503.Count == 6, "Ein einzelnes 503 hält das Vorausholen nicht an");
+
+    wanted503.Clear();
+    replies503.Enqueue(Busy());
+    replies503.Enqueue(new ApiException(HttpStatusCode.ServiceUnavailable, "voll"));
+    ahead.Want(Wish("7", "8", "9"));
+    Check(wanted503.SequenceEqual(["7", "8"]), "Zweimal 503 nacheinander leert die Warteschlange");
+    time503 += Prefetch.Pause - TimeSpan.FromSeconds(1);
+    ahead.Want(Wish("10"));
+    Check(wanted503.Count == 2, "Eine Viertelstunde lang wird nichts vorab geholt");
+    time503 += TimeSpan.FromSeconds(1);
+    ahead.Want(Wish("11"));
+    Check(wanted503.SequenceEqual(["7", "8", "11"]), "Danach geht es weiter, ohne das Verworfene nachzuholen");
+
+    replies503.Enqueue(Busy());
+    replies503.Enqueue(Busy());
+    ahead.Want(Wish("12", "13"));
+    ahead.Reset();
+    ahead.Want(Wish("14"));
+    Check(wanted503[^1] == "14", "Abmelden beendet die Pause");
 }
 
 // Start mit gemerktem Stand: öffnen ohne Server, prüfen vor der ersten Anfrage mit Anmeldung.
