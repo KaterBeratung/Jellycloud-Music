@@ -1,8 +1,10 @@
-Titel gehen ineinander über, der große Player füllt das ganze Fenster, und Radios starten schneller.
+Alben und mehrere Titel lassen sich vom Server löschen, und die Startseite zeigt, was neu dazugekommen ist.
 
-- Neu unter „Einstellungen“, „Wiedergabe“: „Überblenden“. Kurz vor dem Ende geht ein Titel in den nächsten über, 0,5 bis 5 Sekunden. Voreingestellt ist „Aus“
-- Der große Player ist jetzt eine Ansicht über das ganze Fenster, mit den Reglern unter dem Cover. Läuft die Musik auf einem anderen Gerät, sieht er genauso aus und zeigt dessen Warteschlange
-- „Titel-Radio“ und „Künstler-Radio“ starten schneller: Der laufende Titel spielt weiter, und die Warteschlange zeigt, welches Radio folgt
-- Leitet deine Serveradresse weiter, etwa von der Hauptdomain auf eine Unteradresse, klappt die Anmeldung jetzt
+- Neu: „Album löschen“ im Menü eines Albums. Mit „Auswählen“ markierst du in „Titel“, bei den Favoriten und auf der Albumseite mehrere Titel und löschst sie zusammen. Vorher wird immer nachgefragt; hat dein Server einen Papierkorb, landen die Dateien dort
+- Neu auf der Startseite: die Reihe „Zuletzt hinzugefügt“ mit den neuesten Alben deiner Mediathek
+- In schmalen Fenstern werden Seitentitel, Knöpfe und Eingabefelder nicht mehr abgeschnitten
+- Playlists ab 24 Stunden zeigen die richtige Dauer
+- Ein Klick auf das Herz baut Startseite und Seitenleiste nicht mehr komplett neu auf
+- Verschiebst du den Liedtext, während die Musik auf einem anderen Gerät läuft, stimmt die markierte Zeile
 
 **Schließt sich deine App gleich nach dem Start wieder?** Lade unten `Jellycloud-Music-Setup.exe` herunter und führe sie aus. Anmeldung, Einstellungen und Offline-Titel bleiben erhalten. Meldet Windows SmartScreen eine unbekannte App: „Weitere Informationen“, dann „Trotzdem ausführen“.
