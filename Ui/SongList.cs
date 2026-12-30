@@ -269,7 +269,10 @@ public sealed partial class MainWindow
             var (key, text) = ((SortKey, string))button.Tag;
             var chosen = key == sort.Key && key != SortKey.Default;
             button.Content = chosen ? text + (sort.Reverse ? "  ↓" : "  ↑") : text;
-            Label(button, "Sortieren nach " + (key == SortKey.Default ? "Standardreihenfolge" : text.ToLowerInvariant()));
+            // Playlists sortieren nicht nach Dauer, dort ist der Kopf nur eine Überschrift.
+            var sorts = !(key == SortKey.Duration && page == "Detail" && detail?.List != null);
+            button.IsHitTestVisible = button.IsTabStop = sorts;
+            Label(button, !sorts ? "Länge" : "Sortieren nach " + (key == SortKey.Default ? "Standardreihenfolge" : text.ToLowerInvariant()));
         }
     }
 }

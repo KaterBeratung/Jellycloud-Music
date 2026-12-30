@@ -406,7 +406,7 @@ public sealed partial class MainWindow
         "Podcasts"=>[(SortKey.Default,"Standard"),(SortKey.Title,"Name")],
         "Detail" when detail is {List:null,Podcast:null,Portrait:false,Mix:null}=>[(SortKey.Default,"Albumreihenfolge"),(SortKey.Title,"Titel"),(SortKey.Duration,"Dauer")],
         "Detail" when detail?.List!=null=>[(SortKey.Default,"Reihenfolge der Playlist"),(SortKey.Title,"Name"),(SortKey.Artist,"Künstler"),
-            (SortKey.Album,"Album"),(SortKey.Released,"Erscheinungsdatum"),(SortKey.Added,"Zuletzt hinzugefügt"),(SortKey.Duration,"Dauer")],
+            (SortKey.Album,"Album"),(SortKey.Released,"Erscheinungsdatum"),(SortKey.Added,"Zuletzt hinzugefügt")],
         // Ohne eigene Reihenfolge ordnet die Mediathek nach Künstler, Album und Titelnummer.
         "Recent" or "Likes" or "Detail"=>[(SortKey.Default,page=="Recent"?"Zuletzt gehört":page=="Likes"?"Favoriten-Reihenfolge":detail?.Mix!=null?"Mix-Reihenfolge":"Standard"),
             (SortKey.Title,"Titel"),(SortKey.Artist,"Künstler"),(SortKey.Album,"Album"),(SortKey.Added,"Zuletzt hinzugefügt"),(SortKey.Released,"Erscheinungsdatum"),(SortKey.Duration,"Dauer")],

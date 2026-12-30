@@ -51,7 +51,9 @@ public sealed class Settings
 
     // Jede Playlist merkt sich ihre Sortierung unter ihrem Namen; ohne Eintrag gilt ihre eigene Reihenfolge.
     private static string PlaylistKey(string name) => "list:" + name;
-    public SortChoice PlaylistSort(string name) => Sorting.GetValueOrDefault(PlaylistKey(name)) ?? new();
+    // Nach Dauer sortieren Playlists nicht mehr; eine so gespeicherte Wahl zählt wie keine.
+    public SortChoice PlaylistSort(string name) =>
+        Sorting.GetValueOrDefault(PlaylistKey(name)) is { Key: not SortKey.Duration } kept ? kept : new();
     public void SortPlaylist(string name, SortChoice choice)
     {
         if (choice == new SortChoice()) Sorting.Remove(PlaylistKey(name));

@@ -1976,6 +1976,8 @@ static async Task TasteMixChecks()
         "Sortierung bleibt über den Neustart und zieht beim Umbenennen mit");
     sortAfter.SortPlaylist("Neu", new());
     Check(sortAfter.Sorting.Count == 0, "Die eigene Reihenfolge braucht keinen Eintrag");
+    sortAfter.SortPlaylist("Lang", new(SortKey.Duration, true));
+    Check(sortAfter.PlaylistSort("Lang") == new SortChoice(), "Eine gespeicherte Dauer-Wahl fällt auf die Playlist-Reihenfolge zurück");
     File.Delete(file);
 }
 
