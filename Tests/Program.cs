@@ -550,12 +550,12 @@ var shelved=DownloadList.Of(Listed("""
     [{"status":"done","song":{"name":"alt"}},{"status":"queued","position":3,"song":{"name":"dritter"}},{"status":"downloading","position":1,"song":{"name":"erster"}},
      {"status":"error","song":{"name":"Kaputt","artists":["Eins","Zwei"]}},{"status":"queued","position":2,"song":{"name":"zweiter"}},{"status":"done","song":{"name":"neu"}}]
     """),Listed("""
-    [{"name":"kaputt ","artists":"eins, zwei"},{"name":"Kaputt","artists":"Drei"},{"name":"Fehlt","artists":"Eins"}]
+    [{"name":"kaputt ","artists":"eins, zwei"},{"name":"Kaputt","artists":"Drei"},{"name":"Fehlt","artists":"Eins"},{"name":"Erster"},{"name":"zweiter"},{"name":"alt"}]
     """));
 Check(Titles(shelved.Loading)=="erster" && Titles(shelved.Waiting)=="zweiter,dritter" && Titles(shelved.Done)=="neu,alt" && Titles(shelved.Failed)=="Kaputt" && shelved.Running==3,
     "Downloads unterteilen: als Nächstes nach Platz, Neuestes oben");
-Check(shelved.Missing.Select(DownloadList.ArtistsOf).SequenceEqual(["Drei","Eins"]) && DownloadList.ArtistsOf(Listed("""[{"artists":["A","B"]}]""")[0])=="A, B",
-    "Nicht geladen ohne die Titel, die schon fehlgeschlagen dastehen");
+Check(shelved.Missing.Select(row => row.Str("name")).SequenceEqual(["Kaputt","Fehlt","alt"]) && shelved.Missing.Select(DownloadList.ArtistsOf).SequenceEqual(["Drei","Eins",""]) && shelved.Problems(2)==6 && DownloadList.ArtistsOf(Listed("""[{"artists":["A","B"]}]""")[0])=="A, B",
+    "Nicht geladen ohne die Titel, die fehlgeschlagen, laufend oder wartend dastehen");
 var finished=DownloadList.Of(Listed("""[{"status":"done","song":{"name":"a"}}]"""),[]);
 var broken=DownloadList.Of(Listed("""[{"status":"error","song":{"name":"a"}}]"""),[]);
 Check(shelved.Start(5)==DownloadTab.Running && finished.Start(2)==DownloadTab.Done && broken.Start(1)==DownloadTab.Problems && DownloadList.Of([],[]).Start(0)==DownloadTab.Done

@@ -9,13 +9,16 @@ public sealed record DownloadList(JsonElement[] Loading, JsonElement[] Waiting, 
 {
     public int Running => Loading.Length + Waiting.Length;
 
-    // missing sind die Titel aus api/queue/missing. Was schon als fehlgeschlagener Auftrag dasteht, fällt dort weg.
+    // Die ausgeschlossenen Titel zählen nicht mit: Sie fehlen mit Absicht.
+    public int Problems(int incomplete) => Failed.Length + Missing.Length + incomplete;
+
+    // missing sind die Titel aus api/queue/missing. Was fehlgeschlagen dasteht, gerade lädt oder wartet, fällt dort weg.
     public static DownloadList Of(JsonElement[] queue, JsonElement[] missing)
     {
         JsonElement[] Having(string status) => queue.Where(job => job.Str("status") == status).ToArray();
         static JsonElement[] InTurn(IEnumerable<JsonElement> jobs) => jobs.OrderBy(job => job.Num("position")).ToArray();
         var failed = Having("error");
-        var known = failed.Select(job => new CatalogEntry(job.Obj("song"))).Select(song => Key(song.Name, song.By))
+        var known = queue.Where(job => job.Str("status") != "done").Select(job => new CatalogEntry(job.Obj("song"))).Select(song => Key(song.Name, song.By))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return new(InTurn(Having("downloading")),
             InTurn(queue.Where(job => job.Str("status") is not ("downloading" or "done" or "error"))),

@@ -23,7 +23,7 @@ public sealed partial class MainWindow
             var batches = (await Optional(kit.Api.Get("api/playlists/incomplete", kit.Ct), kit.Ct)).Items("playlists");
             var excluded = kit.Api.Admin ? (await Optional(kit.Api.Get("api/v1/download-policy/exclusions", kit.Ct), kit.Ct)).Items("items") : [];
             var list = DownloadList.Of(rows, lost);
-            var problems = list.Failed.Length + list.Missing.Length + batches.Length + excluded.Length;
+            var problems = list.Problems(batches.Length);
             tab ??= list.Start(problems);
 
             async Task Change(Func<Task> request, bool admin = false)
@@ -99,7 +99,7 @@ public sealed partial class MainWindow
                 }
                 else
                 {
-                    if (problems == 0) page.Note("Keine Probleme.");
+                    if (problems == 0 && excluded.Length == 0) page.Note("Keine Probleme.");
                     if (list.Failed.Length > 0)
                         Section("Fehlgeschlagen", list.Failed, Job, page.Button("Alle erneut versuchen",
                             () => Change(() => Retry(kit.Api, list.Failed.Select(job => job.Obj("song")).ToArray())), "\uE72C"));
