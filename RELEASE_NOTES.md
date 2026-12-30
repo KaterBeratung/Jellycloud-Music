@@ -1,8 +1,10 @@
-Cover sind sofort da, und der große Player funktioniert auch, wenn die Musik auf einem anderen Gerät läuft.
+Startseite, Entdecken und Seitenleiste sind neu sortiert, und die App ist bei großen Mediatheken schneller.
 
-- Cover und Künstlerfotos werden auf dem PC gespeichert (höchstens 250 MB) und beim Abmelden gelöscht
-- Läuft die Musik auf einem anderen Gerät, öffnet das Cover in der Leiste den großen Player mit Position, Steuerung und Lautstärke statt nur die Geräteliste
-- Die Windows-Mediensteuerung zeigt dann Titel und Cover des anderen Geräts und steuert es; sie steht nicht mehr leer mit einer Programmkennung da
-- Titel aus dem Netz holt die App wieder sparsamer vorab (3 je Liste oder Suche, die nächsten 2 beim Hören) und pausiert damit, wenn der Server nicht liefern kann
+- Die Startseite zeigt nur noch Persönliches: Für dich gemixt, Zuletzt gehört, Deine Playlists, Radios, Genre-Mixe, Mixe aus deinen Playlists und neu die Alben deiner Favoriten
+- Top 100 und die wählbaren Genre-Mixe stehen jetzt unter „Entdecken“
+- Neu in der Seitenleiste: „Zuletzt hinzugefügt“ mit den 30 neuesten Alben; die Mediathek ist neu geordnet
+- Das große Cover und die Reihen „Künstler“ und „Podcasts“ entfallen auf der Startseite; Künstler und Podcasts erreichst du in der Seitenleiste
+- Die App startet schneller, die Startseite steht beim erneuten Öffnen sofort, und „Offline verfügbar“ lädt schneller
+- Die Startseite holt keine Titel mehr vorab, damit dein Server YouTube seltener fragt
 
 **Schließt sich deine App gleich nach dem Start wieder?** Lade unten `Jellycloud-Music-Setup.exe` herunter und führe sie aus. Anmeldung, Einstellungen und Offline-Titel bleiben erhalten. Meldet Windows SmartScreen eine unbekannte App: „Weitere Informationen“, dann „Trotzdem ausführen“.
