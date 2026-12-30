@@ -13,7 +13,7 @@ let likes=["t2","t1"];
 const lists=[{name:"Abendstimmung",track_ids:["t2","t3","t2"]},{name:"Unterwegs",track_ids:["t5","t4","t6"]}];
 const jobs=[];
 const episode={id:1,title:"Im Studio",filename:"Podcasts/Studio/Test.wav",duration_seconds:24,position_seconds:5};
-const sockets=new Set(), activity=[], commands=[];
+const sockets=new Set(), activity=[], commands=[], heard=[];
 let lag=0;
 // „Gemerkt“; /test/saved?status=403 spielt eine gekoppelte App, 404 einen älteren Server.
 let saved=[], savedStatus=200;
@@ -35,6 +35,7 @@ const server=http.createServer(async(req,res)=>{
    return send({sockets:sockets.size});
  }
  if(path==="/test/activity")return send(activity);
+ if(path==="/test/heard")return send(heard);
  if(path==="/test/commands")return send(commands);
  // ?gone=1 meldet die Geräte ab; ?title=… lässt das iPhone etwas spielen, das diese App nicht kennt.
  if(path==="/test/players"){
@@ -143,12 +144,17 @@ const server=http.createServer(async(req,res)=>{
  if(path.endsWith("/cover")){res.setHeader("Content-Type","image/jpeg");return require("node:fs").createReadStream(__dirname+"/../Assets/Sleeve"+(path.match(/t(\d+)\//)?.[1]||0)+".jpg").pipe(res)}
  res.writeHead(404);res.end();
 });
-// Nur so viel WebSocket, wie der Test braucht: Handschlag und Textrahmen zum Client.
+// Nur so viel WebSocket, wie der Test braucht: Handschlag, Textrahmen zum Client und kurze Textrahmen von ihm.
 server.on("upgrade",(req,socket)=>{
  if(req.headers.authorization!=="Bearer local-test")return socket.destroy();
  const accept=require("node:crypto").createHash("sha1").update(req.headers["sec-websocket-key"]+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");
  socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "+accept+"\r\n\r\n");
  sockets.add(socket);
+ socket.on("data",data=>{
+  if((data[0]&15)!==1||(data[1]&127)>=126)return;
+  const mask=data.subarray(2,6);
+  heard.push(Buffer.from(data.subarray(6,6+(data[1]&127)).map((b,i)=>b^mask[i%4])).toString());
+ });
  socket.on("close",()=>sockets.delete(socket));socket.on("error",()=>sockets.delete(socket));
 });
 server.listen(45819,"127.0.0.1");

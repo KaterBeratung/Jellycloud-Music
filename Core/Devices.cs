@@ -297,6 +297,21 @@ public sealed partial class Downtify
         }, ct);
     }
 
+    // Unter dieser Kennung führt der Server die eigene Sitzung; null, solange er keine hat.
+    public async Task<string?> OwnSession(string player, CancellationToken ct) =>
+        (await AsDevice(HttpMethod.Get, "api/playback/sessions?player=" + Q(player), null, ct)).Items()
+            .Where(s => s.Bool("current")).Select(s => s.Str("id")).FirstOrDefault(id => id.Length > 0);
+
+    // An ein Gerät, das nichts spielt, geht kein Befehl. Es bekommt die Wiedergabe so: eine Gruppe mit der
+    // spielenden Sitzung als Leiter, dann nur noch das Ziel als Ausgabe. Damit führt es und übernimmt.
+    public async Task HandOver(string source, string target, CancellationToken ct)
+    {
+        await AsDevice(HttpMethod.Post, "api/playback/sync", new { leader = source, members = new[] { target } }, ct);
+        await AsDevice(HttpMethod.Post, "api/playback/sync/output", new { ids = new[] { target } }, ct);
+    }
+
+    public Task EndSync(CancellationToken ct) => AsDevice(HttpMethod.Delete, "api/playback/sync", null, ct);
+
     // Diese App hat die Wiedergabe übernommen, das andere Gerät pausiert.
     public Task Transfer(string id, CancellationToken ct) =>
         AsDevice(HttpMethod.Post, "api/playback/transfer", new { id, deviceName = DeviceName }, ct);

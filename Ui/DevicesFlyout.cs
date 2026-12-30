@@ -76,6 +76,10 @@ public sealed partial class MainWindow
         private readonly TextBlock own = Muted("");
         private readonly TextBlock renameNote = Muted("");
         private readonly Grid editor = new() { ColumnSpacing = 8, Visibility = Visibility.Collapsed };
+        private readonly StackPanel unlock = new() { Spacing = 8, Visibility = Visibility.Collapsed };
+        private readonly PasswordBox password = new() { PlaceholderText = "Passwort" };
+        private readonly TextBlock wrong = Muted("");
+        private readonly TextBlock trouble = Muted("");
         private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
         private Dictionary<string, string> platforms = new();
         private PlayerSession[] sessions = [];
@@ -89,6 +93,7 @@ public sealed partial class MainWindow
             var content = new StackPanel { Width = 320, Spacing = 12, Padding = new Thickness(0, 0, 12, 0) };
             content.Children.Add(new TextBlock { Text = "Geräte", FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.Bold });
             content.Children.Add(Current());
+            content.Children.Add(trouble);
             content.Children.Add(heading);
             content.Children.Add(rows);
             content.Children.Add(status);
@@ -158,7 +163,9 @@ public sealed partial class MainWindow
             finally { polling = false; }
         }
 
-        private DeviceKind KindOf(PlayerSession s) => Device.KindOf(s.Id, s.Name, platforms.GetValueOrDefault(s.Id.Split(':')[0], ""));
+        private DeviceKind KindOf(PlayerSession s) => KindOf(s.Id, s.Name);
+
+        private DeviceKind KindOf(string id, string name) => Device.KindOf(id, name, platforms.GetValueOrDefault(id.Split(':')[0], ""));
 
         // Oben das Gerät mit der Musik, darunter alle anderen. Vorhandene Zeilen bleiben stehen, damit nichts springt.
         private void Draw()
@@ -201,8 +208,10 @@ public sealed partial class MainWindow
                 else streamed = items[current].Stream != null;
             }
 
-            var targets = sessions.Where(s => s.Id != source?.Id).Select(s => (Key: s.Id, Session: (PlayerSession?)s)).ToList();
-            if (source != null) targets.Insert(0, ("", null));
+            // Erst wer gerade etwas spielt oder pausiert hat, dann wer nur die App offen hat.
+            var targets = sessions.Where(s => s.Id != source?.Id).Select(s => (Key: s.Id, Label: s.ShownName, Kind: KindOf(s)))
+                .Concat(window.Idle(sessions).Select(d => (Key: d.Id, Label: Device.ShownName(d.Name), Kind: KindOf(d.Id, d.Name)))).ToList();
+            if (source != null) targets.Insert(0, (Key: "", Label: "Dieser PC", Kind: DeviceKind.Computer));
             foreach (var gone in known.Keys.Except(targets.Select(t => t.Key)).ToArray())
             {
                 rows.Children.Remove(known[gone].Root);
@@ -210,23 +219,24 @@ public sealed partial class MainWindow
             }
             for (var i = 0; i < targets.Count; i++)
             {
-                var (key, session) = targets[i];
+                var (key, label, kind) = targets[i];
                 if (!known.TryGetValue(key, out var row))
                 {
                     known[key] = row = new Row(this, key);
                     rows.Children.Insert(Math.Min(i, rows.Children.Count), row.Root);
                 }
                 // Der Browser-Player von Downtify übernimmt nur Titel der Mediathek.
-                var browser = session != null && streamed && KindOf(session) == DeviceKind.Browser;
-                row.Show(session == null ? DeviceGlyph(DeviceKind.Computer) : DeviceGlyph(KindOf(session)),
-                    session?.ShownName ?? "Dieser PC", browser ? "Nur Titel aus der Mediathek" : "", blocked == null && !browser);
+                var browser = key.Length > 0 && streamed && kind == DeviceKind.Browser;
+                row.Show(DeviceGlyph(kind), label, browser ? "Nur Titel aus der Mediathek" : "", blocked == null && !browser);
             }
             heading.Visibility = V(targets.Count > 0);
             var empty = api == null ? "Andere Geräte erscheinen, sobald du mit deinem Server verbunden bist."
-                : !asked && sessions.Length == 0 ? "Suche andere Geräte …"
-                : sessions.Length == 0 ? "Gerade ist kein anderes Gerät aktiv." : blocked ?? "";
+                : !asked && targets.Count == 0 ? "Suche andere Geräte …"
+                : targets.Count == 0 ? "Gerade ist kein anderes Gerät verbunden." : blocked ?? "";
             status.Text = empty;
             status.Visibility = V(empty.Length > 0);
+            trouble.Text = window.reportProblem is { } problem ? "Andere Geräte sehen diesen PC gerade nicht. " + problem : "";
+            trouble.Visibility = V(trouble.Text.Length > 0);
             UpdateOwn();
         }
 
@@ -235,7 +245,8 @@ public sealed partial class MainWindow
             if (api == null || switching) return;
             var source = window.Elsewhere(sessions);
             var target = key.Length == 0 ? null : sessions.FirstOrDefault(s => s.Id == key);
-            if (key.Length > 0 && target == null) return;
+            var idle = key.Length > 0 && target == null ? window.Idle(sessions).FirstOrDefault(d => d.Id == key) : null;
+            if (key.Length > 0 && target == null && idle == null) return;
             var position = source == null ? 0
                 : window.mirror is { } clock && clock.Session.Id == source.Id ? clock.Position(DateTime.UtcNow)
                 : source.Position + (source.Paused ? 0 : (DateTime.UtcNow - polled).TotalSeconds);
@@ -244,11 +255,11 @@ public sealed partial class MainWindow
             row.Busy(true);
             try
             {
-                if (await window.SwitchTo(api, source, position, target)) Close();
+                if (await (idle != null ? window.SendToIdle(api, source, position, idle) : window.SwitchTo(api, source, position, target))) Close();
             }
             catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound)
             {
-                window.Message(window.Notice, $"„{target?.ShownName}“ ist nicht mehr verbunden.");
+                window.Message(window.Notice, $"„{(idle != null ? Device.ShownName(idle.Name) : target?.ShownName)}“ ist nicht mehr verbunden.");
                 polled = default;
             }
             finally
@@ -283,7 +294,7 @@ public sealed partial class MainWindow
         private StackPanel Footer()
         {
             var panel = new StackPanel { Spacing = 6 };
-            var hint = Muted("Geräte erscheinen, sobald dort Musik läuft oder vor Kurzem pausiert wurde.");
+            var hint = Muted("Ein Gerät erscheint, sobald dort die App geöffnet ist.");
             hint.FontSize = 12;
             panel.Children.Add(hint);
 
@@ -303,7 +314,15 @@ public sealed partial class MainWindow
                 if (api != null)
                 {
                     api.DeviceName = window.MyDeviceName;
-                    await window.SyncDeviceName(api);
+                    await Rename(api);
+                    // Umbenennen darf nur eine Web-Sitzung. Fehlt sie oder ist sie abgelaufen, einmal nach dem Passwort fragen.
+                    if (window.settings.DeviceRenamePending && !api.SignedIn && window.server == api)
+                    {
+                        password.Password = wrong.Text = "";
+                        wrong.Visibility = Visibility.Collapsed;
+                        unlock.Visibility = Visibility.Visible;
+                        password.Focus(FocusState.Programmatic);
+                    }
                 }
                 UpdateOwn();
             }
@@ -333,20 +352,73 @@ public sealed partial class MainWindow
             line.Children.Add(rename);
             panel.Children.Add(line);
             panel.Children.Add(editor);
+            panel.Children.Add(Unlock());
             panel.Children.Add(renameNote);
             return panel;
+        }
+
+        // Gleicht den Namen ab. Was dabei an der Web-Sitzung passiert ist, bleibt gespeichert, und die anderen
+        // sehen den neuen Namen mit der nächsten Meldung, die deshalb gleich kommt.
+        private async Task Rename(Downtify server)
+        {
+            var signedIn = server.SignedIn;
+            await window.SyncDeviceName(server);
+            if (signedIn && !server.SignedIn && window.server == server) window.KeepSession();
+            if (!window.settings.DeviceRenamePending)
+            {
+                window.pace.Again();
+                // Bei verbundenen Geräten ohne Wiedergabe liest der Server den Namen nur beim Verbinden.
+                window.reconnect?.Cancel();
+            }
+        }
+
+        private StackPanel Unlock()
+        {
+            var why = Muted("Damit der Name sofort gilt, verlangt Downtify einmal dein Passwort. Es wird nicht gespeichert.");
+            AutomationProperties.SetName(password, "Passwort");
+            async Task SignIn()
+            {
+                if (api == null || window.server != api || password.Password.Length == 0) return;
+                try
+                {
+                    await api.SignInWeb(api.Current!.User, password.Password, window.lifetime.Token);
+                    window.KeepSession();
+                    await Rename(api);
+                    unlock.Visibility = Visibility.Collapsed;
+                }
+                catch (Exception ex) when (ex is ApiException or HttpRequestException)
+                {
+                    wrong.Text = window.Describe(ex);
+                    wrong.Visibility = Visibility.Visible;
+                }
+                password.Password = "";
+                UpdateOwn();
+            }
+            password.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; window.Run(SignIn); } };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            buttons.Children.Add(Pill("Anmelden", SignIn));
+            buttons.Children.Add(Pill("Abbrechen", () =>
+            {
+                password.Password = "";
+                unlock.Visibility = Visibility.Collapsed;
+                UpdateOwn();
+                return Task.CompletedTask;
+            }));
+            unlock.Children.Add(why);
+            unlock.Children.Add(password);
+            unlock.Children.Add(wrong);
+            unlock.Children.Add(buttons);
+            return unlock;
         }
 
         private void UpdateOwn()
         {
             var shown = api == null ? window.MyDeviceName : window.knownName ?? window.MyDeviceName;
             own.Text = "Dieser PC heißt „" + shown + "“";
-            // Ohne Passwort darf die App den Namen beim Server nicht ändern.
-            var later = api != null && !api.SignedIn;
+            // Wer die Passwortfrage abbricht, bekommt den neuen Namen erst mit der nächsten Anmeldung.
             var waiting = (window.settings.DeviceRenamePending || shown == Device.OldName) && shown != window.MyDeviceName;
-            renameNote.Text = waiting ? $"Der neue Name „{window.MyDeviceName}“ gilt ab der nächsten Anmeldung."
-                : later ? "Ein neuer Name gilt ab der nächsten Anmeldung." : "";
-            renameNote.Visibility = V(renameNote.Text.Length > 0 && (waiting || editor.Visibility == Visibility.Visible));
+            renameNote.Text = waiting ? $"Der neue Name „{window.MyDeviceName}“ gilt ab der nächsten Anmeldung." : "";
+            renameNote.Visibility = V(waiting && unlock.Visibility != Visibility.Visible);
         }
 
         private StackPanel Off()

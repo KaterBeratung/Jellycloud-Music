@@ -38,6 +38,9 @@ public sealed partial class MainWindow
         live?.Cancel();
         live = null;
         libraryStale = listsStale = false;
+        reportProblem = null;
+        present = [];
+        reconnect = null;
         others = [];
         LeaveMirror();
         if (pace.Idle || server is not { } api) return;
@@ -60,6 +63,22 @@ public sealed partial class MainWindow
             this.player.IsMuted ? 0 : this.player.Volume) { Queue = items, Index = at };
     }
 
+    // Warum dieser PC sich gerade nicht melden kann; null, solange es klappt.
+    private string? reportProblem;
+
+    private void Reported(Exception? error)
+    {
+        if (error == null == (reportProblem == null))
+        {
+            if (error != null) reportProblem = Describe(error);
+            return;
+        }
+        // Ins Protokoll nur der Wechsel, nicht jede Meldung.
+        CrashLog.Note(error == null ? "Live-Aktivität: Melden klappt wieder" : "Live-Aktivität: Melden fehlgeschlagen · "
+            + CrashLog.Clean($"{error.GetType().Name} {(error as System.Net.Http.HttpRequestException)?.StatusCode} {error.Message}"));
+        reportProblem = error == null ? null : Describe(error);
+    }
+
     private async void ReportActivity()
     {
         if (server is not { } api || loading != null) return;
@@ -72,30 +91,50 @@ public sealed partial class MainWindow
         }
         var now = CurrentState();
         if (!pace.Due(now, DateTime.UtcNow)) return;
-        // Eine verpasste Meldung wird nicht nachgeholt, die nächste ersetzt sie.
         var withQueue = pace.WithQueue;
-        try { await api.ReportPlayback(settings.PlayerId, now, lifetime.Token, withQueue); }
-        catch (Exception) { }
+        try
+        {
+            await api.ReportPlayback(settings.PlayerId, now, lifetime.Token, withQueue);
+            if (api == server) Reported(null);
+        }
+        catch (Exception ex)
+        {
+            if (api != server || closed) return;
+            pace.Missed();
+            Reported(ex);
+        }
     }
+
+    // Beendet nur die Echtzeitverbindung, die dann gleich neu aufgebaut wird.
+    private CancellationTokenSource? reconnect;
 
     private async void Listen(Downtify api, CancellationToken ct)
     {
         var wait = 3;
         var connectedBefore = false;
+        // Nach einem gewollten Neuaufbau ist nichts verpasst worden.
+        var planned = false;
         while (!ct.IsCancellationRequested && server == api)
         {
             var started = DateTime.UtcNow;
+            using var one = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            reconnect = one;
             try
             {
-                if (connectedBefore) { Changed(library: true, lists: true); othersStale = true; }
+                if (connectedBefore && !planned) { Changed(library: true, lists: true); othersStale = true; }
                 connectedBefore = true;
                 await api.Events(settings.PlayerId, value => DispatcherQueue.TryEnqueue(() =>
-                { if (!ct.IsCancellationRequested && server == api) Handle(value); }), ct);
+                { if (!ct.IsCancellationRequested && server == api) Handle(value); }), () => settings.LiveActivity, one.Token);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             { if (server == api) HandleError(ex); return; }
             catch (Exception) { /* Ohne Echtzeitverbindung bleibt die App voll nutzbar. */ }
-            wait = DateTime.UtcNow - started > TimeSpan.FromMinutes(1) ? 3 : Math.Min(wait * 2, 60);
+            if (ct.IsCancellationRequested || server != api) return;
+            // Wer gerade da ist, weiß nur die laufende Verbindung.
+            present = [];
+            devicesChanged = true;
+            planned = one.IsCancellationRequested;
+            wait = planned ? 1 : DateTime.UtcNow - started > TimeSpan.FromMinutes(1) ? 3 : Math.Min(wait * 2, 60);
             try { await Task.Delay(TimeSpan.FromSeconds(wait), ct); }
             catch (OperationCanceledException) { return; }
         }
@@ -123,6 +162,11 @@ public sealed partial class MainWindow
             case "podcasts": Changed(lists: true); break;
             case "playback_transferred" when settings.LiveActivity && value.IsFor(settings.PlayerId):
                 player.Pause(); UpdatePlayer(); break;
+            // Welche Geräte verbunden sind, auch ohne etwas zu spielen.
+            case "presence": present = value.Devices ?? []; devicesChanged = true; break;
+            // Ein anderes Gerät hat diesen PC als Ausgabe gewählt, während hier nichts lief.
+            case "playback_sync" when settings.LiveActivity && value.IsFor(settings.PlayerId) && value is { Action: "output", From: { } from }:
+                Run(() => TakeOver(from)); break;
             case "playback_command" when settings.LiveActivity && value.IsFor(settings.PlayerId):
                 Command(value); break;
         }

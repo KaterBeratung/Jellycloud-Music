@@ -169,6 +169,8 @@ public sealed partial class MainWindow
                 && queue.Items.ToList().FindIndex(t => t.Id == song.Id) is var row and >= 0)
             {
                 queue.Pick(row);
+                // Die gemerkte Stelle gehörte zum vorigen Titel.
+                seekAfterOpen = 0;
                 MarkRows();
             }
             if (page == "Player") DisplayPlayer();
@@ -374,6 +376,93 @@ public sealed partial class MainWindow
         if (fresh) EnterMirror();
         ShowMirror();
         UpdatePlayer();
+    }
+
+    // Verbundene Geräte ohne eigene Sitzung: Sie spielen nichts, lassen sich aber wählen.
+    private PresentDevice[] present = [];
+
+    private PresentDevice[] Idle(PlayerSession[] seen) =>
+        present.Where(d => d.Player != settings.PlayerId && seen.All(s => s.Id != d.Id)).ToArray();
+
+    // So lange darf das gewählte Gerät brauchen, bis es als spielend erscheint.
+    private static readonly TimeSpan HandOverLimit = TimeSpan.FromSeconds(15);
+
+    // Die Musik geht an ein Gerät, das gerade nichts spielt. false: Es gab nichts zu übergeben.
+    private async Task<bool> SendToIdle(Downtify api, PlayerSession? source, double position, PresentDevice target)
+    {
+        var from = source?.Id;
+        var playing = source is { Paused: false };
+        if (source == null)
+        {
+            var now = CurrentState();
+            // Liegt der letzte Titel nur bereit, meldet ihn dieser PC als pausiert; lädt er noch, als spielend.
+            if (now.State == "stopped" && now.Index >= 0) now = now with { State = loading == null ? "paused" : "playing", Position = seekAfterOpen };
+            if (now.State == "stopped" || now.Index < 0) return false;
+            await api.ReportPlayback(settings.PlayerId, now, lifetime.Token);
+            from = await api.OwnSession(settings.PlayerId, lifetime.Token);
+            (position, playing) = (now.Position, now.State == "playing");
+        }
+        if (from == null) return false;
+        var started = DateTime.UtcNow;
+        PlayerSession? there = null;
+        var mine = turn;
+        try
+        {
+            await api.HandOver(from, target.Id, lifetime.Token);
+            while (there == null && DateTime.UtcNow - started < HandOverLimit)
+            {
+                await Task.Delay(500, lifetime.Token);
+                // Inzwischen hier etwas anderes gewählt: nichts mehr anfassen.
+                if (mine != turn || api != server || closed) return false;
+                there = (await api.Players(settings.PlayerId, lifetime.Token)).FirstOrDefault(s => s.Id == target.Id && !s.Paused);
+            }
+        }
+        finally
+        {
+            // Die Gruppe war nur der Weg dorthin.
+            try { await api.EndSync(lifetime.Token); }
+            catch (Exception) { }
+        }
+        if (there == null)
+        {
+            Message(Notice, $"„{Device.ShownName(target.Name)}“ hat nicht übernommen.");
+            return false;
+        }
+        // Der Web-Player beginnt vorn: an die Stelle springen.
+        var expected = position + (playing ? (DateTime.UtcNow - started).TotalSeconds : 0);
+        if (expected - there.Position > 5)
+        {
+            await api.Command(target.Id, "seek", lifetime.Token, position: expected);
+            there = there with { Position = expected };
+        }
+        if (source == null) Rest();
+        else
+        {
+            try { await api.Transfer(source.Id, lifetime.Token); }
+            catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound) { }
+        }
+        var (songs, at) = Device.QueueOf(there);
+        Adopt(there, songs, at, there.Position);
+        return true;
+    }
+
+    // Die eigene Wiedergabe hält an, weil sie jetzt woanders läuft.
+    private void Rest()
+    {
+        if (loading != null) { var at = seekAfterOpen; StopSource(); seekAfterOpen = at; }
+        else if (media != null) { player.Pause(); pausing = true; }
+    }
+
+    // Dieser PC wurde als Ausgabe gewählt: die Warteschlange an der Stelle der bisherigen Sitzung übernehmen.
+    private async Task TakeOver(string from)
+    {
+        if (server is not { } api) return;
+        var source = (await api.Players(settings.PlayerId, lifetime.Token)).FirstOrDefault(s => s.Id == from);
+        if (source == null || api != server || closed) return;
+        var (songs, at) = Device.QueueOf(source);
+        if (!PlayRemote(songs, at, source.Position)) return;
+        try { await api.Transfer(from, lifetime.Token); }
+        catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound) { }
     }
 
     // ---------- Titel von anderen Geräten ----------

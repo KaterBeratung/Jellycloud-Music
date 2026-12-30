@@ -252,6 +252,14 @@ var lost = await api.Command("dev9:x", "pause", default).ContinueWith(t => t.Exc
 Check(lost is { Status: HttpStatusCode.NotFound }, "Verschwundenes Gerät erkennen");
 handler.Gone = false;
 
+Check(await api.OwnSession("me", default) == ":x" && handler.Query == "?player=me" && handler.Cookie == null, "Kennung der eigenen Sitzung beim Server lesen");
+await api.HandOver(":x", "dev2:idle", default);
+await api.EndSync(default);
+Check(handler.Synced is [("POST", "/music/api/playback/sync", var group), ("POST", "/music/api/playback/sync/output", var output), ("DELETE", "/music/api/playback/sync", "")]
+    && JsonDocument.Parse(group).RootElement is var grouped && grouped.Str("leader") == ":x" && grouped.GetProperty("members")[0].GetString() == "dev2:idle"
+    && JsonDocument.Parse(output).RootElement.GetProperty("ids")[0].GetString() == "dev2:idle" && handler.Cookie == null && handler.Bearer == "Bearer test-key",
+    "Wiedergabe an ein untätiges Gerät übergeben und die Gruppe wieder auflösen");
+
 Check(await api.SyncDeviceName(null, default) == api.DeviceName && handler.Cookie == "downtify_session=web-1" && handler.Path.EndsWith("/api/auth/devices/dev1")
     && Command().Str("name") == api.DeviceName, "Alten Namen „Jellycloud Music“ mit Web-Sitzung ersetzen");
 handler.OwnName = "Wohnzimmer";
@@ -504,6 +512,10 @@ var command=Read("""{"type":"playback_command","player":"dev1:me","action":"load
 Check(command.IsFor("me") && !command.IsFor("you") && command.Position==12.5 && command.Index==1 && command.Queue is [{Id:"t1"},{Id:"t2"}],"Fernsteuerungsbefehl lesen");
 var told=Read("""{"type":"playback_state","session":{"id":"dev2:phone","paused":false}}""")!;
 Check(told.IsFor("phone") && !told.IsFor("me") && Read("""{"type":"playback_state","id":"dev1:me","stopped":true}""")!.IsFor("me"),"Stand eines anderen Players von der eigenen Meldung unterscheiden");
+var there=Read("""{"type":"presence","devices":[{"id":"dev2:phone","player":"phone","auto_sync":false,"label":"Max iPhone","volume":0.5},{"player":"ohne"}]}""")!;
+Check(there.Devices is [{Id:"dev2:phone",Player:"phone",Name:"Max iPhone"}] && Read("""{"type":"presence"}""")!.Devices is [],"Verbundene Geräte lesen");
+var asOutput=Read("""{"type":"playback_sync","group":{"leader":{"id":"dev1:me","player":"me"},"members":[]},"handover":{"from":"dev2:phone","reason":"output"}}""")!;
+Check(asOutput.IsFor("me") && asOutput is {Action:"output",From:"dev2:phone"} && Read("""{"type":"playback_sync","group":null}""") is {Player:null,From:null},"Als Ausgabe gewählt worden");
 var pace=new ActivityPace(); var t0=new DateTime(2026,1,1,12,0,0,DateTimeKind.Utc);
 bool Due(string state,double at,double after)=>pace.Due(new(state,mixed[0],at,1),t0.AddSeconds(after));
 Check(Due("playing",0,0) && !Due("playing",1,1) && Due("playing",30,30),"Laufende Wiedergabe alle 30 Sekunden melden");
@@ -511,6 +523,9 @@ Check(Due("playing",100,31) && !Due("playing",101,32),"Sprung in der Zeitleiste 
 Check(Due("paused",101,32) && !Due("paused",101,40) && Due("paused",101,62),"Pausierte Wiedergabe bleibt sichtbar");
 Check(!Due("paused",101,1900),"Nach 30 Minuten Pause verstummen");
 Check(Due("stopped",0,1901) && !Due("stopped",0,1990) && pace.Idle,"Gestoppt nur einmal melden");
+Check(Due("playing",0,2000) && !Due("playing",4,2004) && ((Func<bool>)(() => { pace.Missed(); return !Due("playing",4,2004) && Due("playing",5,2005) && pace.WithQueue && !Due("playing",11,2011); }))(),
+    "Verpasste Meldung nach fünf Sekunden samt Warteschlange nachholen");
+Check(((Func<bool>)(() => { pace.Again(); return Due("playing",12,2012) && !pace.WithQueue && !Due("playing",13,2013); }))(), "Auf Wunsch gleich noch einmal melden");
 var beats=new ActivityPace();
 bool Report(double after,double volume=1,params Track[] list)=>beats.Due(new("paused",mixed[0],5,volume){Queue=list,Index=0},t0.AddSeconds(after));
 Check(Report(0,1,mixed[0]) && beats.WithQueue && Report(31,1,mixed[0]) && !beats.WithQueue,"Warteschlange nicht mit jedem Herzschlag");
@@ -712,7 +727,7 @@ using (var moved = new Downtify(host, stranger))
     moved.Resume(saved with { ServerId = "other" }, features);
     await Reject<InvalidDataException>(() => moved.LibraryAsync(false, default), "Anderer Server unter der Adresse abgewiesen");
     await Reject<InvalidDataException>(() => moved.SignInWeb("test", "password", default), "Auch kein Passwort an den anderen Server");
-    await Reject<InvalidDataException>(() => moved.Events("me", _ => { }, default), "Auch kein WebSocket zum anderen Server");
+    await Reject<InvalidDataException>(() => moved.Events("me", _ => { }, () => true, default), "Auch kein WebSocket zum anderen Server");
     await Reject<InvalidDataException>(() => moved.VerifyAsync(default, now: true), "Abweisung bleibt bestehen");
     Check(moved.ServerChanged && stranger.Asked.All(a => a is ("/music/api/server/info", null)), "Nichts Vertrauliches hinausgegangen");
 }
@@ -1198,8 +1213,10 @@ if (args.Contains("--fixture"))
     Check(stream.Duration?.TotalSeconds == 24, "Windows öffnet den signierten Teststream");
     var heard = new List<ServerEvent>();
     using var listening = CancellationTokenSource.CreateLinkedTokenSource(ct);
-    var events = client.Events("test-player", value => { heard.Add(value); listening.Cancel(); }, listening.Token);
+    var events = client.Events("test-player", value => { heard.Add(value); listening.Cancel(); }, () => true, listening.Token);
     await Task.Delay(500, ct);
+    using (var ask = new HttpClient())
+        Check((await ask.GetStringAsync("http://127.0.0.1:45819/test/heard", ct)).Contains("""{\"type\":\"presence\",\"auto_sync\":false}"""), "Anwesenheit über den WebSocket gemeldet");
     using (var push = new HttpClient())
         await push.PostAsync("http://127.0.0.1:45819/test/push", new StringContent("""{"type":"library_changed"}"""), ct);
     try { await events; } catch (OperationCanceledException) { }
@@ -1853,6 +1870,7 @@ sealed class Mock : HttpMessageHandler
     public bool Revoked, Empty, Down, Portal, Silent, Gone;
     public string OwnName = "Jellycloud Music";
     public List<(string Path, string? Bearer)> Asked = [];
+    public List<(string Method, string Path, string Body)> Synced = [];
     public int Version = 1;
     public string Body = "", Path = "", Query = "", Device = "";
     public string? Range;
@@ -1903,6 +1921,11 @@ sealed class Mock : HttpMessageHandler
                     track = new { track_id = "t2", title = "B", artist = "Y", duration = 11 },
                     queue = new { items = new[] { new { track_id = "t1" }, new { track_id = "t2" } }, index = 1 } },
                 new { id = ":x", current = true } });
+        if (path.StartsWith("/music/api/playback/sync", StringComparison.Ordinal))
+        {
+            Synced.Add((req.Method.Method, path, Body));
+            return Reply(new { ok = true });
+        }
         if (path is "/music/api/playback/command" or "/music/api/playback/transfer")
             return Gone ? new(HttpStatusCode.NotFound) { Content = new StringContent("""{"detail":"No such player"}""") } : Reply(new { ok = true });
         if (path == "/music/api/auth/status")

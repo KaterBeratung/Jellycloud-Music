@@ -24,31 +24,45 @@ public sealed class ActivityPace
     // Die Warteschlange geht nur mit, wenn sie oder der Titel neu ist; sonst behält der Server die letzte.
     public bool WithQueue { get; private set; }
     public void Reset() => key = "stopped";
+    private bool missed, again;
+    // Die letzte Meldung kam nicht an: nach fünf Sekunden noch einmal, samt Warteschlange.
+    public void Missed() => missed = true;
+    // Gleich noch einmal melden, etwa weil der Server das Gerät jetzt anders nennt.
+    public void Again() => again = true;
 
     public bool Due(NowState now, DateTime time)
     {
         var next = now.State == "stopped" ? "stopped" : now.State + " " + now.Track?.Id;
         var list = next == "stopped" ? "" : now.Index + " " + string.Join(",", now.Queue.Select(t => t.Id));
         var since = time - sent;
-        var beat = since >= TimeSpan.FromSeconds(30) && (now.State == "playing"
-            || now.State == "paused" && time - changed < TimeSpan.FromMinutes(30));
+        var alive = now.State == "playing" || now.State == "paused" && time - changed < TimeSpan.FromMinutes(30);
+        var beat = alive && (since >= TimeSpan.FromSeconds(30) || missed && since >= TimeSpan.FromSeconds(5));
         // Gesprungen: Die Position passt nicht zur seit der letzten Meldung vergangenen Zeit.
         var jumped = next != "stopped"
             && Math.Abs(now.Position - position - (now.State == "playing" ? since.TotalSeconds : 0)) > 5;
         // Andere Geräte zeigen die Lautstärke an, sie soll nicht erst beim nächsten Herzschlag stimmen.
         var louder = next != "stopped" && Math.Abs(now.Volume - volume) >= .01;
-        if (next == key && list == queued && !beat && !jumped && !louder) return false;
+        if (next == key && list == queued && !beat && !jumped && !louder && !again) return false;
         if (next != key) changed = time;
-        WithQueue = next != key || list != queued;
+        WithQueue = next != key || list != queued || missed;
+        missed = again = false;
         (key, queued, position, volume, sent) = (next, list, now.Position, now.Volume, time);
         return true;
     }
 }
 
+// Ein verbundenes Gerät, auch wenn es gerade nichts spielt. Id ist dieselbe wie die einer Sitzung dieses Players.
+public sealed record PresentDevice(string Id, string Player, string Name);
+
 // Nachricht vom Server: Änderungen an der Mediathek oder ein Befehl zur Fernsteuerung.
 public sealed record ServerEvent(string Type, string? Player = null, string? Action = null,
     double? Position = null, double? Level = null, RemoteSong[]? Queue = null, int Index = 0)
 {
+    // Nur bei „presence“: alle verbundenen Geräte.
+    public PresentDevice[]? Devices { get; init; }
+    // Nur bei „playback_sync“ mit Übergabe: die Sitzung, die bisher gespielt hat. Player ist dann der neue Leiter.
+    public string? From { get; init; }
+
     public static ServerEvent? Parse(ReadOnlyMemory<byte> data)
     {
         try
@@ -70,6 +84,21 @@ public sealed record ServerEvent(string Type, string? Player = null, string? Act
                 if (queue.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
                     songs = items.EnumerateArray().Select(RemoteSong.From).ToArray();
                 index = (int)(Number(queue, "index") ?? 0);
+            }
+            if (type == "presence")
+                return new(type)
+                {
+                    Devices = root.TryGetProperty("devices", out var list) && list.ValueKind == JsonValueKind.Array
+                        ? list.EnumerateArray().Select(d => new PresentDevice(Text(d, "id") ?? "", Text(d, "player") ?? "", Text(d, "label") ?? ""))
+                            .Where(d => d.Id.Length > 0).ToArray()
+                        : []
+                };
+            if (type == "playback_sync")
+            {
+                var leader = root.TryGetProperty("group", out var group) && group.ValueKind == JsonValueKind.Object
+                    && group.TryGetProperty("leader", out var lead) && lead.ValueKind == JsonValueKind.Object ? Text(lead, "player") : null;
+                var handed = root.TryGetProperty("handover", out var handover) && handover.ValueKind == JsonValueKind.Object;
+                return new(type, leader, handed ? Text(handover, "reason") : null) { From = handed ? Text(handover, "from") : null };
             }
             // Der Stand eines Players nennt ihn als session.id, sein Ende als id.
             var player = type != "playback_state" ? Text(root, "player")
@@ -167,8 +196,33 @@ public sealed partial class Downtify
             : throw new InvalidDataException("Für diesen Titel gibt es keine abspielbare Quelle. Lade ihn auf den Server.");
     }
 
+    // So meldet ein verbundenes Gerät, dass es da ist. auto_sync bleibt aus, sonst steckte der Server es von selbst
+    // in eine Gruppe mit anderen. Er vergisst ein Gerät nach 90 Sekunden ohne diese Meldung.
+    private static readonly byte[] Presence = """{"type":"presence","auto_sync":false}"""u8.ToArray();
+    public TimeSpan PresenceBeat { get; init; } = TimeSpan.FromSeconds(30);
+
+    // Solange present gilt, gleich und dann regelmäßig melden. Gilt es nicht mehr, endet die Verbindung:
+    // Nur so verschwindet das Gerät sofort aus den Listen.
+    private async Task Announce(ClientWebSocket socket, Func<bool> present, CancellationToken ct)
+    {
+        var sent = DateTime.MinValue;
+        while (!ct.IsCancellationRequested && socket.State == WebSocketState.Open)
+        {
+            if (present())
+            {
+                if (DateTime.UtcNow - sent >= PresenceBeat)
+                {
+                    await socket.SendAsync(Presence.AsMemory(), WebSocketMessageType.Text, true, ct);
+                    sent = DateTime.UtcNow;
+                }
+            }
+            else if (sent != DateTime.MinValue) { socket.Abort(); return; }
+            await Task.Delay(TimeSpan.FromSeconds(1), ct);
+        }
+    }
+
     // Läuft, bis die Verbindung endet oder abgebrochen wird.
-    public async Task Events(string player, Action<ServerEvent> received, CancellationToken ct)
+    public async Task Events(string player, Action<ServerEvent> received, Func<bool> present, CancellationToken ct)
     {
         if (Current == null) return;
         // Der WebSocket läuft nicht über den HttpClient und wartet deshalb selbst auf die Prüfung.
@@ -178,22 +232,34 @@ public sealed partial class Downtify
         var address = new UriBuilder(new Uri(http.BaseAddress!, "api/ws?client_id=" + Uri.EscapeDataString(player)));
         address.Scheme = address.Scheme == "https" ? "wss" : "ws";
         await socket.ConnectAsync(address.Uri, ct);
-        var buffer = new byte[16 * 1024];
-        using var message = new MemoryStream();
-        while (!ct.IsCancellationRequested)
+        using var open = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var announcing = Announce(socket, present, open.Token);
+        try
         {
-            var part = await socket.ReceiveAsync(buffer.AsMemory(), ct);
-            if (part.MessageType == WebSocketMessageType.Close)
+            var buffer = new byte[16 * 1024];
+            using var message = new MemoryStream();
+            while (!ct.IsCancellationRequested)
             {
-                if ((int?)socket.CloseStatus == 4401)
-                    throw new HttpRequestException("Gerät abgemeldet", null, HttpStatusCode.Unauthorized);
-                return;
+                var part = await socket.ReceiveAsync(buffer.AsMemory(), ct);
+                if (part.MessageType == WebSocketMessageType.Close)
+                {
+                    if ((int?)socket.CloseStatus == 4401)
+                        throw new HttpRequestException("Gerät abgemeldet", null, HttpStatusCode.Unauthorized);
+                    return;
+                }
+                message.Write(buffer, 0, part.Count);
+                if (message.Length > 4 * 1024 * 1024) return;
+                if (!part.EndOfMessage) continue;
+                if (ServerEvent.Parse(message.ToArray()) is { } value) received(value);
+                message.SetLength(0);
             }
-            message.Write(buffer, 0, part.Count);
-            if (message.Length > 4 * 1024 * 1024) return;
-            if (!part.EndOfMessage) continue;
-            if (ServerEvent.Parse(message.ToArray()) is { } value) received(value);
-            message.SetLength(0);
+        }
+        finally
+        {
+            open.Cancel();
+            // Ein Fehler beim Senden zeigt sich auch beim Empfangen.
+            try { await announcing; }
+            catch (Exception) { }
         }
     }
 }
