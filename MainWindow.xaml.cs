@@ -365,7 +365,9 @@ public sealed partial class MainWindow : Window
         Downtify? candidate = null;
         try
         {
-            candidate = new Downtify(Address.Text) { DeviceName = MyDeviceName };
+            // Nur beim Anmelden wird gesucht, wohin eine Adresse weiterleitet; eine gemerkte Anmeldung bleibt bei ihrer.
+            var address = saved == null ? await Downtify.LocateAsync(Address.Text, connecting.Token) : Address.Text;
+            candidate = new Downtify(address) { DeviceName = MyDeviceName };
             var session = await candidate.ConnectAsync(User.Text.Trim(), Password.Password,
                 pairing ? Code.Text.Trim() : null, saved, connecting.Token);
             CrashLog.Hide(session.Address, session.User);

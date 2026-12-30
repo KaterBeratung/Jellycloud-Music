@@ -74,16 +74,79 @@ public sealed partial class Downtify : IDisposable
 
     public Downtify(string address, HttpMessageHandler? handler = null)
     {
-        if (!Uri.TryCreate(address.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var uri)
-            || uri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(uri.UserInfo)
-            || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment) || uri.Host.Length == 0)
-            throw new InvalidDataException("Gib eine vollständige Serveradresse mit https:// oder http:// ein.");
-        var transport = new Gate(handler ?? new HttpClientHandler
-        {
-            AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All
-        }, this);
+        var uri = BaseOf(address);
+        var transport = new Gate(handler ?? Plain(), this);
         http = new HttpClient(transport) { BaseAddress = uri, Timeout = TimeSpan.FromSeconds(75) };
         web = new HttpClient(transport, false) { BaseAddress = uri, Timeout = TimeSpan.FromMinutes(5) };
+    }
+
+    private static Uri BaseOf(string address) =>
+        Uri.TryCreate(address.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var uri)
+        && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo)
+        && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment) && uri.Host.Length > 0
+            ? uri : throw new InvalidDataException("Gib eine vollständige Serveradresse mit https:// oder http:// ein.");
+
+    // Keine Umleitungen: Sonst ginge die Anmeldung dorthin mit.
+    private static HttpClientHandler Plain() =>
+        new() { AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All };
+
+    private static string Redirected(string host) =>
+        $"Die Adresse leitet auf {host} weiter. Dort antwortet kein Downtify, oder eine zusätzliche Anmeldung davor sperrt die App aus.";
+
+    // Nur beim Anmelden, ohne Token und Passwort: Antwortet die eingetippte Adresse, aber nicht als Downtify, etwa weil
+    // die Domain auf eine Subdomain weiterleitet, wird dort gesucht, wohin sie führt. Gibt die Serveradresse zurück.
+    public static async Task<string> LocateAsync(string address, CancellationToken ct, HttpMessageHandler? handler = null)
+    {
+        const string info = "api/server/info";
+        var typed = BaseOf(address);
+        using var client = new HttpClient(handler ?? Plain(), handler == null) { Timeout = TimeSpan.FromSeconds(75) };
+
+        async Task<(Uri? Next, bool Found)> Ask(Uri url)
+        {
+            using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+            var next = (int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } to ? new Uri(url, to) : null;
+            var found = false;
+            if (response.IsSuccessStatusCode && url.AbsolutePath.EndsWith("/" + info, StringComparison.Ordinal))
+                try { found = (await response.Content.ReadFromJsonAsync<Info>(Json, ct))?.Product == "Downtify"; }
+                catch (Exception ex) when (ex is JsonException or NotSupportedException) { }
+            return (next, found);
+        }
+        // Ein Ziel, das nicht antwortet, fällt einfach aus.
+        async Task<(Uri? Next, bool Found)> Try(Uri url)
+        {
+            try { return await Ask(url); }
+            catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or OperationCanceledException or IOException) { return default; }
+        }
+        // Wohin die Umleitungen führen. Von https geht es nie auf http: Ein solches Ziel wird nur genannt.
+        async Task<Uri> Follow(Uri url)
+        {
+            for (var hop = 0; hop < 10; hop++)
+            {
+                if ((await Try(url)).Next is not { Scheme: "http" or "https" } next) break;
+                var down = url.Scheme == "https" && next.Scheme == "http";
+                url = next;
+                if (down) break;
+            }
+            return url;
+        }
+
+        // Ein Netzfehler hier ist der der Anmeldung; gesucht wird dann nicht.
+        var first = await Ask(new Uri(typed, info));
+        if (first.Found) return typed.AbsoluteUri;
+        Uri[] ends = [await Follow(new Uri(typed, info)), await Follow(typed)];
+        var tried = new HashSet<string> { typed.AbsoluteUri };
+        foreach (var end in ends)
+        {
+            if (typed.Scheme == "https" && end.Scheme != "https") continue;
+            var root = end.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped) + "/";
+            var path = end.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped);
+            var folder = path.EndsWith("/" + info, StringComparison.Ordinal) ? path[..^info.Length] : path.TrimEnd('/') + "/";
+            foreach (var candidate in new[] { folder, root })
+                if (tried.Add(candidate) && (await Try(new Uri(new Uri(candidate), info))).Found) return candidate;
+        }
+        // Nur eine Umleitung bekommt die eigene Meldung; alles andere meldet die Anmeldung wie bisher.
+        var away = first.Next != null ? ends[0] : ends[1].Host != typed.Host ? ends[1] : null;
+        return away == null ? typed.AbsoluteUri : throw new InvalidDataException(Redirected(away.Host));
     }
 
     // Falsch nur nach Resume, solange der Server noch nicht geantwortet hat.
@@ -166,10 +229,13 @@ public sealed partial class Downtify : IDisposable
         }
     }
 
-    private async Task<T> Send<T>(string path, CancellationToken ct, object? body = null)
+    private async Task<T> Send<T>(string path, CancellationToken ct, object? body = null, bool signingIn = false)
     {
         using var res = body is null ? await http.GetAsync(path, ct)
             : await http.PostAsJsonAsync(path, body, Json, ct);
+        // server/info kann offen sein und die Anmeldung dahinter trotzdem woandershin führen.
+        if (signingIn && (int)res.StatusCode is >= 300 and < 400 && res.Headers.Location is { } to)
+            throw new InvalidDataException(Redirected(new Uri(http.BaseAddress!, to).Host));
         res.EnsureSuccessStatusCode();
         return await res.Content.ReadFromJsonAsync<T>(Json, ct) ?? throw new JsonException();
     }
@@ -193,8 +259,8 @@ public sealed partial class Downtify : IDisposable
             var deviceName = DeviceName;
             var login = code is null
                 ? await Send<Login>("api/auth/token", ct,
-                    new { username = user, password, deviceName, platform = "windows" })
-                : await Send<Login>("api/auth/pair", ct, new { code, deviceName, platform = "windows" });
+                    new { username = user, password, deviceName, platform = "windows" }, signingIn: true)
+                : await Send<Login>("api/auth/pair", ct, new { code, deviceName, platform = "windows" }, signingIn: true);
             if (string.IsNullOrWhiteSpace(login.Token)) throw new JsonException();
             Current = new(address, info.ServerId, login.User?.Username ?? user, login.Token);
             // Mit Passwort zusätzlich wie im Browser anmelden, für die Verwaltungsfunktionen.

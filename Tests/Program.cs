@@ -427,6 +427,39 @@ using var empty = new Downtify(host, new Mock { Empty = true });
 await empty.ConnectAsync("", "", null, session, default);
 Check((await empty.LibraryAsync(false, default)).Length == 0, "Leere Bibliothek");
 
+// Die Domain leitet weiter, Downtify liegt woanders: nur beim Anmelden suchen, ohne Token und Passwort.
+const string subInfo = "https://music.example.test/api/server/info";
+var toSub = new Forwarding(url => url.Host == "example.test" ? (302, "https://music.example.test" + url.AbsolutePath) : url.AbsoluteUri == subInfo ? (200, "downtify") : (404, ""));
+Check(await Downtify.LocateAsync("https://example.test", default, toSub) == "https://music.example.test/", "Weiterleitung auf eine Subdomain wird gefunden");
+Check(toSub.Asked.All(r => r.Method == "GET" && !r.Signed), "Die Suche schickt weder Token noch Passwort");
+var toPath = new Forwarding(url => url.Host == "example.test" ? (302, "https://music.example.test/radio/start?von=1#oben")
+    : url.AbsoluteUri is "https://music.example.test/radio/start/api/server/info" ? (200, "downtify") : (404, ""));
+Check(await Downtify.LocateAsync("https://example.test", default, toPath) == "https://music.example.test/radio/start/", "Weiterleitung auf einen Pfad: ohne Abfrage und Sprungmarke");
+var toRoot = new Forwarding(url => url.Host == "example.test" ? url.AbsolutePath == "/" ? (301, "https://music.example.test/login") : (404, "")
+    : url.AbsoluteUri == subInfo ? (200, "downtify") : (200, "<html>"));
+Check(await Downtify.LocateAsync("https://example.test", default, toRoot) == "https://music.example.test/", "Nur die Startseite leitet weiter: Die Wurzel des Ziels zählt auch");
+var loginPage = new Forwarding(url => url.Host == "auth.example.test" ? (200, "<html>") : (302, "https://auth.example.test/login?rd=x"));
+var turnedAway = "";
+try { await Downtify.LocateAsync("https://example.test", default, loginPage); }
+catch (InvalidDataException ex) { turnedAway = ex.Message; }
+Check(turnedAway.Contains("auth.example.test") && turnedAway.Contains("zusätzliche Anmeldung"), "Anmeldeseite davor: Meldung mit dem Ziel");
+var toHttp = new Forwarding(url => url.Scheme == "https" ? (302, "http://music.example.test" + url.AbsolutePath) : (200, "downtify"));
+await Reject<InvalidDataException>(() => Downtify.LocateAsync("https://example.test", default, toHttp), "Von https nie auf http");
+Check(toHttp.Asked.All(r => r.Url.StartsWith("https://", StringComparison.Ordinal)), "Ohne eine Anfrage über http");
+var direct = new Forwarding(_ => (200, "downtify"));
+Check(await Downtify.LocateAsync("https://music.example.test/", default, direct) == "https://music.example.test/" && direct.Asked.Count == 1, "Richtige Adresse: eine Anfrage, keine Suche");
+var nowhere = new Forwarding(_ => (404, ""));
+Check(await Downtify.LocateAsync("https://example.test/x", default, nowhere) == "https://example.test/x/" && nowhere.Asked.All(r => r.Url.StartsWith("https://example.test/", StringComparison.Ordinal)), "Ohne Weiterleitung bleibt die Adresse, die Anmeldung meldet den Fehler");
+var unreachable = new Forwarding(_ => throw new HttpRequestException("aus"));
+await Reject<HttpRequestException>(() => Downtify.LocateAsync("https://example.test", default, unreachable), "Netzfehler: keine Suche");
+Check(unreachable.Asked.Count == 1, "Nach dem Netzfehler keine weitere Anfrage");
+var loginMoves = new Forwarding(url => url.AbsolutePath.EndsWith("/api/server/info", StringComparison.Ordinal) ? (200, "downtify") : (302, "https://auth.example.test/login"));
+using var signingIn = new Downtify("https://music.example.test", loginMoves);
+turnedAway = "";
+try { await signingIn.ConnectAsync("a", "b", null, null, default); }
+catch (InvalidDataException ex) { turnedAway = ex.Message; }
+Check(turnedAway.Contains("auth.example.test") && signingIn.Current == null, "Erst die Anmeldung leitet weiter: dieselbe Meldung");
+
 var sorted=Music.Albums([tracks[0] with {TrackNumber=2},tracks[0] with {Id="t3", TrackNumber=1},tracks[0] with {Artist="B"}]);
 Check(sorted.Length==2 && sorted[0].Tracks[0].Id=="t3","Albumgruppierung und Titelnummer");
 Track[] favored=[tracks[0] with {Id="f1",Album="Eins"},tracks[0] with {Id="f2",Album="Zwei"},tracks[0] with {Id="f3",Album="Eins"},tracks[0] with {Id="f4",Album=""}];
@@ -1852,6 +1885,21 @@ sealed class Answers(HttpStatusCode code, Func<string, string> body) : HttpMessa
     {
         Asked.Add(req.Method + " " + req.RequestUri!.AbsolutePath[req.RequestUri.AbsolutePath.IndexOf("/api/", StringComparison.Ordinal)..]);
         return Task.FromResult(new HttpResponseMessage(code) { Content = new StringContent(body(req.RequestUri.AbsolutePath)) });
+    }
+}
+// Server mit Weiterleitungen: je Adresse Status und Ziel; „downtify“ antwortet als Downtify.
+sealed class Forwarding(Func<Uri, (int Status, string Data)> route) : HttpMessageHandler
+{
+    public List<(string Method, string Url, bool Signed)> Asked = [];
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+    {
+        Asked.Add((req.Method.Method, req.RequestUri!.AbsoluteUri, req.Headers.Authorization != null || req.Headers.Contains("Cookie")));
+        var (status, data) = route(req.RequestUri);
+        var response = new HttpResponseMessage((HttpStatusCode)status);
+        if (status is >= 300 and < 400) response.Headers.Location = new Uri(data, UriKind.RelativeOrAbsolute);
+        else response.Content = new StringContent(data == "downtify"
+            ? """{"product":"Downtify","api_version":1,"server_id":"test","capabilities":{"password_sign_in":true}}""" : data);
+        return Task.FromResult(response);
     }
 }
 sealed class DeezerMock(string answer) : HttpMessageHandler
