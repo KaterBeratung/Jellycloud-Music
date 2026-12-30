@@ -5,12 +5,12 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace JellycloudMusic;
 
-// Die Startseite zeigt nur Persönliches, in fester Reihenfolge: Für dich gemixt, Zuletzt gehört, Deine Playlists,
-// Radios für dich, Deine Genre-Mixe, Mixe aus deinen Playlists, Aus deinen Favoriten.
+// Die Startseite zeigt nur Persönliches, in fester Reihenfolge: Für dich gemixt, Zuletzt gehört, Zuletzt hinzugefügt,
+// Deine Playlists, Radios für dich, Deine Genre-Mixe, Mixe aus deinen Playlists, Aus deinen Favoriten.
 public sealed partial class MainWindow
 {
     private readonly Dictionary<StackPanel, object?[]> drawnParts = [];
-    private StackPanel[] HomeSections => [ForYou, HomeRecent, HomeLists, HomeStations, HomeBlends, HomeLiked];
+    private StackPanel[] HomeSections => [ForYou, HomeRecent, HomeAdded, HomeLists, HomeStations, HomeBlends, HomeLiked];
 
     // Neu gebaut wird ein Abschnitt nur, wenn sich etwas ändert, wovon er abhängt. Bei großer Mediathek
     // kostet die ganze Seite sonst bei jedem Öffnen eine spürbare Pause.
@@ -40,6 +40,11 @@ public sealed partial class MainWindow
         ShowForYou();
         Fill(HomeRecent, [index, server, .. recent.Select(t => t.Id)],
             () => CoverRow("Zuletzt gehört", recent.Select(t => new Shelf(t.Title, t.Artist, [t])), "Recent"));
+        // Wie die Seite „Zuletzt hinzugefügt“: albums steht schon mit dem Neuesten vorn. Eigene Dateien haben kein
+        // Datum, da gäbe es kein „zuletzt“. Verglichen werden die gezeigten Titel selbst: Ändert sich anderswo etwas,
+        // bleibt die Reihe stehen, wie sie ist.
+        var added = albums.FirstOrDefault()?.Tracks.Any(t => t.Added > 0) == true ? albums.Take(24).ToArray() : [];
+        Fill(HomeAdded, [server, .. added.SelectMany(a => a.Tracks)], () => CoverRow("Zuletzt hinzugefügt", added, "Added"));
         // lists ist schon sortiert: angeheftete vorn, dann die eigenen.
         Fill(HomeLists, [lists, server], () => CoverRow("Deine Playlists", lists.Where(l => l.Tracks.Length > 0), "Lists"));
         // Was erst beim Blättern zu sehen ist, entsteht gleich danach, damit die Seite sofort steht.

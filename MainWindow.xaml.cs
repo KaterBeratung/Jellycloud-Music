@@ -503,7 +503,8 @@ public sealed partial class MainWindow : Window
         try
         {
             var tracks = await source.LibraryAsync(true, lifetime.Token);
-            if (source == server && !closed) { covers.Clear(); library = tracks; Reindex(); RefreshView(); await SyncExtras(); }
+            // Wer selbst aktualisiert, will auch neue Cover: Die Reihe der neuen Alben bliebe sonst stehen.
+            if (source == server && !closed) { covers.Clear(); drawnParts.Remove(HomeAdded); library = tracks; Reindex(); RefreshView(); await SyncExtras(); }
         }
         catch (Exception ex) { if (!closed && server == source) HandleError(ex); }
         finally { if (!closed) SetBusy(false); }

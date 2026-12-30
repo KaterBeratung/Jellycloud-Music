@@ -176,6 +176,7 @@
       <StackPanel x:Name="HomeEmpty" Spacing="10" Visibility="Collapsed"/>
       <StackPanel x:Name="ForYou" Spacing="26" Visibility="Collapsed"/>
       <StackPanel x:Name="HomeRecent" Visibility="Collapsed"/>
+      <StackPanel x:Name="HomeAdded" Visibility="Collapsed"/>
       <StackPanel x:Name="HomeLists" Visibility="Collapsed"/>
       <StackPanel x:Name="HomeStations" Spacing="26" Visibility="Collapsed"/>
       <StackPanel x:Name="HomeBlends" Visibility="Collapsed"/>
