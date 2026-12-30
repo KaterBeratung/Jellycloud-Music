@@ -13,8 +13,8 @@ public sealed class Prefetch(Func<CatalogEntry, CancellationToken, Task> fetch, 
     private DateTime pausedUntil;
     private int refused;
     // So viele Wünsche warten höchstens, und so viele kommen je Anlass dazu: aus einer geöffneten Liste, einer
-    // Suche, der laufenden Wiedergabe und von der Startseite.
-    public const int Open = 8, PerList = 3, PerSearch = 3, Upcoming = 2, PerStartPage = 8;
+    // Suche und der laufenden Wiedergabe. Die Startseite holt nichts vorab.
+    public const int Open = 8, PerList = 3, PerSearch = 3, Upcoming = 2;
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(60);
     private readonly List<CatalogEntry> waiting = [];
     private readonly HashSet<string> tried = new(StringComparer.Ordinal);
