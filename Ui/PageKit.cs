@@ -192,10 +192,7 @@ public sealed partial class MainWindow
             var source = url;
             if (source != null && source.StartsWith("//", StringComparison.Ordinal)) source = "https:" + source;
             if (source != null && source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-            {
-                Motion.Arrive(image);
-                image.Source = new BitmapImage(new Uri(source)) { DecodePixelWidth = (int)(size * 2) };
-            }
+                window.ShowWebCover(image, source, (int)(size * 2));
             else image.Source = Fallback(seed);
             return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(round ? size / 2 : size > 100 ? 18 : 10), Child = image, VerticalAlignment = VerticalAlignment.Center };
         }

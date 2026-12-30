@@ -229,11 +229,11 @@ public sealed partial class MainWindow
         try
         {
             var bytes = artist.Length > 0 ? await Photo(artist) : null;
+            bytes ??= fallback == null ? null : await CoverBytes(fallback, pixels);
+            if (bytes == null || source != server) return;
             await coverSlots.WaitAsync(lifetime.Token);
             try
             {
-                bytes ??= fallback == null ? null : await CoverBytes(fallback, pixels);
-                if (bytes == null || source != server) return;
                 var picture = await Decoded(bytes, gray, pixels);
                 if (faces.Count >= 120) faces.Clear();
                 faces[key] = picture;
@@ -256,7 +256,8 @@ public sealed partial class MainWindow
         {
             try
             {
-                var bytes = await api.Bytes("api/artists/photo-proxy?name=" + Downtify.Q(artist), lifetime.Token);
+                var (bytes, _) = await ServerPicture(api, "photo\n" + artist,
+                    token => api.Bytes("api/artists/photo-proxy?name=" + Downtify.Q(artist), token), lifetime.Token);
                 // Für Unbekannte liefert Deezer eine graue Silhouette von wenigen Kilobyte.
                 return bytes.Length > 5000 ? bytes : null;
             }
@@ -267,7 +268,7 @@ public sealed partial class MainWindow
     private async Task<byte[]?> CoverBytes(Track track, int pixels)
     {
         if (track.CoverUrl is { } address)
-            return address.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? await PictureWeb.GetByteArrayAsync(address, lifetime.Token) : null;
+            return address.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? (await WebPicture(address, lifetime.Token)).Bytes : null;
         if (track.LocalPath is { } path)
         {
             var file = await StorageFile.GetFileFromPathAsync(path);
@@ -277,7 +278,7 @@ public sealed partial class MainWindow
             await thumbnail.AsStreamForRead().CopyToAsync(copy);
             return copy.ToArray();
         }
-        return track.HasCover && server is { } api ? await api.CoverAsync(track, lifetime.Token, pixels > 300 ? 600 : 300) : null;
+        return track.HasCover && server is { } api ? (await CoverPicture(api, track, pixels > 300 ? 600 : 300, lifetime.Token)).Bytes : null;
     }
 
     private static async Task<ImageSource> Decoded(byte[] bytes, bool gray, int pixels)

@@ -58,6 +58,7 @@ public sealed partial class MainWindow
         HistoryStore.Clear(HistoryFile);
         history = null;
         audioCache.Clear();
+        pictures.Clear();
         LoudnessStore.Clear(LoudnessFile);
         loudness = null;
         SavedDevice.Clear(SavedFile);

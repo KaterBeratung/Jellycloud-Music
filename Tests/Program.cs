@@ -1513,6 +1513,76 @@ CrashProtocol();
 StartNet();
 await LooseAnswers();
 await TasteMixChecks();
+await CoverStore();
+
+// ---------- Cover auf der Platte ----------
+static async Task CoverStore()
+{
+    var folder = Path.Combine(Path.GetTempPath(), "jc-cover-" + Guid.NewGuid().ToString("N"));
+    var time = new DateTime(2030, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+    var asked = 0;
+    // Ein JPEG-Anfang mit einem Merkmal dahinter, in gewünschter Länge.
+    static byte[] Jpeg(byte mark, int length = 100) { var b = new byte[length]; b[0] = 0xFF; b[1] = 0xD8; b[2] = 0xFF; b[3] = mark; return b; }
+    Func<CancellationToken, Task<byte[]>> Answer(byte[] bytes) => _ => { asked++; return Task.FromResult(bytes); };
+    int Stored() => Directory.Exists(folder) ? Directory.GetFiles(folder).Length : 0;
+    try
+    {
+        var store = new PictureCache(folder, now: () => time);
+        var first = await store.Get("Geheimer Titel", Answer(Jpeg(1)), default);
+        var again = await store.Get("Geheimer Titel", Answer(Jpeg(2)), default);
+        Check(asked == 1 && first.Bytes[3] == 1 && again.Bytes[3] == 1 && again.Renewed == null && Stored() == 1,
+            "Cover: was auf der Platte liegt, braucht den Server nicht");
+        Check(!Directory.GetFiles(folder)[0].Contains("Geheim"), "Cover: die Dateinamen verraten nichts");
+        var page = "<html>Fehler</html>"u8.ToArray();
+        await store.Get("Seite", Answer(page), default);
+        await store.Get("leer", Answer([]), default);
+        Check(Stored() == 1 && PictureCache.IsPicture([0x89, 0x50, 0x4E, 0x47, 13, 10]) && PictureCache.IsPicture("GIF89a"u8)
+            && PictureCache.IsPicture("RIFF0000WEBPVP8 "u8) && !PictureCache.IsPicture("RIFF0000WAVEfmt "u8) && !PictureCache.IsPicture(page),
+            "Cover: gespeichert wird nur ein echtes Bild");
+
+        time = time.AddDays(1).AddMinutes(1);
+        var stale = await store.Get("Geheimer Titel", Answer(Jpeg(2)), default);
+        var renewed = await stale.Renewed!;
+        var after = await store.Get("Geheimer Titel", Answer(Jpeg(3)), default);
+        Check(stale.Bytes[3] == 1 && renewed?[3] == 2 && after.Bytes[3] == 2 && after.Renewed == null,
+            "Cover: nach einem Tag sofort zeigen und dahinter ersetzen");
+        time = time.AddDays(2);
+        var same = await (await store.Get("Geheimer Titel", Answer(Jpeg(2)), default)).Renewed!;
+        var settled = await store.Get("Geheimer Titel", Answer(Jpeg(4)), default);
+        Check(same == null && settled.Renewed == null, "Cover: ein unverändertes gilt wieder einen Tag");
+        time = time.AddDays(2);
+        var lost = await (await store.Get("Geheimer Titel", _ => throw new HttpRequestException("weg"), default)).Renewed!;
+        var junk = await (await store.Get("Geheimer Titel", Answer(page), default)).Renewed!;
+        Check(lost == null && junk == null && (await store.Get("Geheimer Titel", Answer(Jpeg(2)), default)).Bytes[3] == 2,
+            "Cover: kommt beim Nachholen nichts Brauchbares, bleibt das bisherige");
+
+        store.Clear();
+        Check(Stored() == 0, "Cover: Abmelden leert alles");
+        var late = new TaskCompletionSource<byte[]>();
+        var waiting = store.Get("unterwegs", _ => late.Task, default);
+        store.Clear();
+        late.SetResult(Jpeg(5));
+        Check((await waiting).Bytes[3] == 5 && Stored() == 0, "Cover: eine Antwort von vor dem Leeren wird nicht mehr abgelegt");
+
+        var small = new PictureCache(folder, limit: 1000, now: () => time);
+        for (byte i = 1; i <= 10; i++) { time = time.AddMinutes(1); await small.Get("bild" + i, Answer(Jpeg(i)), default); }
+        Check(Stored() == 10, "Cover: bis zur Grenze bleibt alles");
+        time = time.AddMinutes(1);
+        await small.Get("bild11", Answer(Jpeg(11)), default);
+        asked = 0;
+        await small.Get("bild11", Answer(Jpeg(11)), default);
+        await small.Get("bild10", Answer(Jpeg(10)), default);
+        var newest = asked;
+        await small.Get("bild1", Answer(Jpeg(1)), default);
+        Check(Directory.GetFiles(folder).Sum(f => new FileInfo(f).Length) <= 1000 && newest == 0 && asked == 1,
+            "Cover: über der Grenze gehen die ältesten zuerst");
+        File.WriteAllBytes(Path.Combine(folder, "halb.bild.1.part"), Jpeg(1));
+        small.Sweep();
+        Check(!File.Exists(Path.Combine(folder, "halb.bild.1.part")) && Stored() > 0 && PictureCache.DefaultLimit == 250 * 1024 * 1024,
+            "Cover: halb Geschriebenes geht beim Start, die Grenze sind 250 MB");
+    }
+    finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+}
 
 // ---------- Sicherheitsnetz ----------
 static void StartNet()

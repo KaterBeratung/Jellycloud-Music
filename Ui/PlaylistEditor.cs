@@ -163,6 +163,7 @@ public sealed partial class MainWindow
                 await api.Upload(System.Net.Http.HttpMethod.Put, address, image.Bytes, image.Type, lifetime.Token);
             else await api.Delete(address, lifetime.Token);
             covers.Clear();
+            pictures.Clear();
         }
         await PlaylistsChanged("Playlist gespeichert");
     }
@@ -190,18 +191,14 @@ public sealed partial class MainWindow
         image.Tag = request;
         try
         {
-            await coverSlots.WaitAsync(request.Token);
-            try
-            {
-                var bytes = await api.Bytes("playlist-cover?file=" + Downtify.Q(cover), request.Token);
-                var bitmap = new BitmapImage { DecodePixelWidth = Decode(image, 600) };
-                using var stream = new MemoryStream(bytes).AsRandomAccessStream();
-                await bitmap.SetSourceAsync(stream);
-                if (request.IsCancellationRequested || api != server) return;
-                Keep(key, bitmap);
-                Put(image, bitmap);
-            }
-            finally { coverSlots.Release(); }
+            var (bytes, renewed) = await ServerPicture(api, "list\n" + cover,
+                token => api.Bytes("playlist-cover?file=" + Downtify.Q(cover), token), request.Token);
+            var bitmap = new BitmapImage { DecodePixelWidth = Decode(image, 600) };
+            await SetPicture(bitmap, bytes);
+            if (request.IsCancellationRequested || api != server) return;
+            Keep(key, bitmap);
+            Put(image, bitmap);
+            Renew(bitmap, renewed);
         }
         // Ohne Bild steht das Ersatzcover da, auch bei einer kaputten Datei: Die meldet Windows als ungültiges Argument,
         // und das beendete die App.

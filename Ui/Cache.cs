@@ -24,6 +24,8 @@ public sealed partial class MainWindow
         if (remembered == null) audioCache.Clear();
         else audioCache.Sweep();
         audioCache.Trim();
+        if (remembered == null) pictures.Clear();
+        else pictures.Sweep();
     }
 
     // Woran ein Song wiedererkannt wird. Radio, Videos, Podcasts und eigene oder gespeicherte Dateien nicht.

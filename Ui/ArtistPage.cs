@@ -174,37 +174,41 @@ public sealed partial class MainWindow
         return panel;
     }
 
+    // Das Foto liegt unter dem Namen auf der Platte; so braucht der nächste Start weder Suche noch Netz.
     private async void FindPortrait(string name, Image picture)
     {
         if (server is not { LibraryOnly: false } api) return;
+        try
+        {
+            var (bytes, renewed) = await ServerPicture(api, "portrait\n" + name, token => Portrait(api, name, token), lifetime.Token);
+            // Ohne Foto bleibt das eigene Cover stehen.
+            if (!PictureCache.IsPicture(bytes) || api != server) return;
+            var bitmap = new BitmapImage { DecodePixelWidth = 600 };
+            await SetPicture(bitmap, bytes);
+            Drop(picture);
+            Put(picture, bitmap);
+            Renew(bitmap, renewed);
+        }
+        catch (Exception) when (!closed) { }
+    }
+
+    private async Task<byte[]> Portrait(Downtify api, string name, CancellationToken ct)
+    {
         if (!portraits.TryGetValue(name, out var address))
         {
-            try
-            {
-                var found = await api.Get($"api/finder/search?query={Downtify.Q(name)}&limit=5", lifetime.Token);
-                var match = Music.Namesakes(found.Items("artists"), name, a => a.Str("name")).FirstOrDefault();
-                address = match.Str("cover_url", match.Str("picture_url"));
-            }
-            // Ohne Foto bleibt das eigene Cover stehen.
-            catch (Exception ex) when (ex is ApiException or HttpRequestException or OperationCanceledException or JsonException) { return; }
-            portraits[name] = address;
+            var found = await api.Get($"api/finder/search?query={Downtify.Q(name)}&limit=5", ct);
+            var match = Music.Namesakes(found.Items("artists"), name, a => a.Str("name")).FirstOrDefault();
+            portraits[name] = address = match.Str("cover_url", match.Str("picture_url"));
         }
-        if (!address.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return;
-        Drop(picture);
-        Motion.Arrive(picture);
-        picture.Source = new BitmapImage(new Uri(address)) { DecodePixelWidth = 600 };
+        return address.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? await Download(address, ct) : [];
     }
 
     // ---------- Bausteine ----------
 
-    private static Image Remote(string url, string seed)
+    private Image Remote(string url, string seed)
     {
         var image = new Image { Stretch = Stretch.UniformToFill };
-        if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            Motion.Arrive(image);
-            image.Source = new BitmapImage(new Uri(url)) { DecodePixelWidth = 600 };
-        }
+        if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) ShowWebCover(image, url, 600);
         else image.Source = Fallback(seed);
         return image;
     }

@@ -450,7 +450,7 @@ public sealed partial class MainWindow : Window
         ResetBrowser();
         covers.Clear();
         ResetPlayer();
-        if (remembered == null) audioCache.Clear();
+        if (remembered == null) { audioCache.Clear(); pictures.Clear(); }
         videos = [];
         posters.Clear();
         library = visible = [];
@@ -603,10 +603,8 @@ public sealed partial class MainWindow : Window
         // Katalogtitel bringen ihre Bildadresse selbst mit.
         if (track.CoverUrl is { } address)
         {
-            var uri = new Uri(address);
-            if (image.Source is BitmapImage shown && shown.UriSource == uri) return;
-            Motion.Arrive(image);
-            image.Source = new BitmapImage(uri) { DecodePixelWidth = Decode(image, large ? 600 : 300) };
+            if (!large && !covers.ContainsKey("web:" + Decode(image, 300) + ":" + address)) image.Source = null;
+            ShowWebCover(image, address, large ? 600 : 300);
             return;
         }
         if (!track.HasCover) { image.Source = Fallback(seed); return; }
@@ -621,31 +619,32 @@ public sealed partial class MainWindow : Window
         var source = server;
         try
         {
-            await coverSlots.WaitAsync(request.Token);
-            try
+            var bmp = new BitmapImage { DecodePixelWidth = Decode(image, size) };
+            Task<byte[]?>? renewed = null;
+            if (covers.TryGetValue(key, out var ready)) bmp = ready;
+            else if (track.LocalPath is { } path)
             {
-                var bmp = new BitmapImage { DecodePixelWidth = Decode(image, size) };
-                if (covers.TryGetValue(key, out var ready)) bmp = ready;
-                else if (track.LocalPath is { } path)
+                await coverSlots.WaitAsync(request.Token);
+                try
                 {
                     var file = await StorageFile.GetFileFromPathAsync(path);
                     using var thumbnail = await file.GetThumbnailAsync(ThumbnailMode.MusicView, (uint)size, ThumbnailOptions.None);
                     if (thumbnail?.Type != ThumbnailType.Image) { if (!request.IsCancellationRequested) Put(image, Fallback(seed)); return; }
                     await bmp.SetSourceAsync(thumbnail);
                 }
-                else if (source != null)
-                {
-                    var bytes = await source.CoverAsync(track, request.Token, size);
-                    using var stream = new MemoryStream(bytes).AsRandomAccessStream();
-                    await bmp.SetSourceAsync(stream);
-                }
-                if (!request.IsCancellationRequested && source == server)
-                {
-                    Keep(key, bmp);
-                    Put(image, bmp);
-                }
+                finally { coverSlots.Release(); }
             }
-            finally { coverSlots.Release(); }
+            else if (source != null)
+            {
+                (var bytes, renewed) = await CoverPicture(source, track, size, request.Token);
+                await SetPicture(bmp, bytes);
+            }
+            if (!request.IsCancellationRequested && source == server)
+            {
+                Keep(key, bmp);
+                Put(image, bmp);
+                Renew(bmp, renewed);
+            }
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {

@@ -166,7 +166,7 @@ public sealed partial class MainWindow
         VideoFrame.SetMediaPlayer(null);
         FullFrame.SetMediaPlayer(null);
         player.Dispose();
-        if (remembered == null) audioCache.Clear();
+        if (remembered == null) { audioCache.Clear(); pictures.Clear(); }
     }
 
     private void SelectSong(object sender, ItemClickEventArgs e) => PlayFrom((Track)e.ClickedItem);
@@ -394,7 +394,7 @@ public sealed partial class MainWindow
                 .GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.MusicView, 300));
         if (!track.HasCover || server is not { } api) return null;
         // Windows liest das Bild aus einem anderen Prozess; dafür braucht es einen eigenen Speicherstrom von Windows.
-        var bytes = await api.CoverAsync(track, lifetime.Token, 300);
+        var (bytes, _) = await CoverPicture(api, track, 300, lifetime.Token);
         var memory = new InMemoryRandomAccessStream();
         await memory.WriteAsync(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(bytes));
         memory.Seek(0);
