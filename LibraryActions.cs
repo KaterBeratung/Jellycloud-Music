@@ -175,6 +175,8 @@ public sealed partial class MainWindow
             }
             if(!current && detail?.List is {Writable:true} open)
                 Item("Aus dieser Playlist entfernen","\uE738",async()=>await ChangeList(open.Name,t,true));
+            if(!current && !selecting && CanSelect && Downtify.Deletable([t]).Length>0)
+                Item("Auswählen","\uE762",()=>StartSelection(t));
             if(server!=null && offline!=null)
                 {
                 var kept=offline.Find(t)!=null;

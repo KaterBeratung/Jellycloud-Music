@@ -59,8 +59,12 @@ public sealed partial class MainWindow
 
     private bool Runs(CatalogEntry entry) => PlayQueue.Runs(queue.Current, entry.ToTrack(), Known(entry));
 
-    // Die Auswahl der Titelliste folgt dem, was läuft.
-    private void SelectRunning() => Songs.SelectedItem = visible.FirstOrDefault(Runs);
+    // Die Auswahl der Titelliste folgt dem, was läuft; beim Auswählen zeigt sie das Ausgewählte.
+    private void SelectRunning()
+    {
+        if (selecting) RestoreSelection();
+        else Songs.SelectedItem = visible.FirstOrDefault(Runs);
+    }
 
     // Zeilen aus dem Netz stehen nicht in der Tabelle. Jede zieht ihre Markierung selbst nach, solange sie zu sehen ist.
     private event Action? RowsMarked;

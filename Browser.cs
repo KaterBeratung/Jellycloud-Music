@@ -124,6 +124,7 @@ public sealed partial class MainWindow
     private void ResetBrowser()
     {
         view.Cancel();
+        EndSelection();
         offlineMode=false;
         trail.Clear(); recent.Clear(); PlaylistLinks.Children.Clear();
         ResetMixes();
@@ -179,6 +180,7 @@ public sealed partial class MainWindow
         if (remember && (page!=next || detail!=item || current!=view)) trail.Push((page,detail,Search.Text,CurrentScroller()?.VerticalOffset ?? 0,current));
         else if (next=="Home") trail.Clear();
         this.view.Cancel(); this.view.Dispose(); this.view=new CancellationTokenSource();
+        EndSelection();
         // Beim Öffnen steht in der Wiedergabeliste der laufende Titel oben.
         if (next=="Player" && page!="Player") queueScroll=true;
         switching=true;
@@ -245,6 +247,11 @@ public sealed partial class MainWindow
         var typing=focused is TextBox or PasswordBox or ComboBox or ComboBoxItem;
         var control=Held(VirtualKey.Control);
         if (e.Key==VirtualKey.Escape && FullVideo.Visibility==Visibility.Visible) SetFullScreen(false);
+        else if (e.Key==VirtualKey.Escape && selecting) EndSelection();
+        else if (e.Key==VirtualKey.Delete && selecting && !typing) DeleteSelection();
+        else if (e.Key==VirtualKey.A && control && selecting && !typing) SelectAllRows(true);
+        // Die Leertaste hakt beim Auswählen die Zeile ab, statt die Wiedergabe anzuhalten.
+        else if (e.Key==VirtualKey.Space && selecting && focused is ListViewItem) return;
         else if (e.Key==VirtualKey.Escape && headFilter is {Text.Length:>0} && ReferenceEquals(focused,headFilter)) headFilter.Text="";
         else if (e.Key==VirtualKey.Escape && page!="Home") Back(sender,e);
         else if (e.Key==VirtualKey.Left && Held(VirtualKey.Menu)) Back(sender,e);
@@ -314,6 +321,8 @@ public sealed partial class MainWindow
         NewList.Visibility=V(page=="Lists" && (server?.CanEdit ?? true));
         DetailMenu.Visibility=V(page=="Podcasts" && server!=null || page=="Lists" && server!=null);
         PlayRow.Visibility=V(!tile);
+        if(selecting && !CanSelect) EndSelection();
+        SelectStart.Visibility=V(page is "Tracks" or "Likes" && OwnServer);
         // Bei Titellisten stehen Filter und Sortierung neben den Play-Knöpfen, bei Kacheln neben der Überschrift.
         Find.Visibility=V(page is not ("Search" or "Detail"));
         if(Find.Visibility==Visibility.Visible && Find.Text!=Search.Text) Find.Text=Search.Text;
@@ -455,7 +464,10 @@ public sealed partial class MainWindow
         var query=Search.Text.Trim();
         if(query!=searchShown) { searchShown=query; searchAll=false; }
         BuildHeader();
+        // Beim Austauschen der Liste meldet sie alles als abgewählt; das zählt nicht.
+        repainting=true;
         Songs.ItemsSource=SearchRows(query);
+        repainting=false;
         SelectRunning();
         ArrangeSearch();
         // Ohne eigene Treffer spricht bei der Suche der Katalog; ohne Katalog steht es mitten auf der Seite.

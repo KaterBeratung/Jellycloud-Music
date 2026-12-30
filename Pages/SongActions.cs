@@ -38,7 +38,7 @@ public sealed partial class MainWindow
                 file.Items.Add(MenuItem("Eigene Audiodatei hochladen", () => UploadReplacement(track)));
             }
             file.Items.Add(new MenuFlyoutSeparator());
-            file.Items.Add(DangerItem("Vom Server löschen", () => DeleteFromServer(track)));
+            file.Items.Add(DangerItem("Vom Server löschen", () => DeleteFromServer([track])));
         }
         items.Add(file);
     }
@@ -186,36 +186,4 @@ public sealed partial class MainWindow
         Message(Notice, "Audio ersetzt · " + track.Title);
     }
 
-    // Mit eingerichtetem Papierkorb lässt sich das Löschen rückgängig machen, sonst nicht.
-    private async Task DeleteFromServer(Track track)
-    {
-        if (server is not { } api || !await EnsureWeb()) return;
-        var trash = api.Admin ? await Optional(api.Get("api/v1/library/trash/capabilities", lifetime.Token), lifetime.Token) : default;
-        if (trash.Bool("enabled") && trash.Bool("can_manage"))
-        {
-            var request = await api.Post("api/v1/library/trash/preview", new Dictionary<string, object> { ["track_ids"] = new[] { track.Id } }, lifetime.Token);
-            var state = default(System.Text.Json.JsonElement);
-            for (var i = 0; i < 40; i++)
-            {
-                state = await api.Get("api/v1/library/trash/preview/" + Downtify.Q(request.Str("request_id")), lifetime.Token);
-                if (state.Str("state") != "preparing") break;
-                await Task.Delay(500, lifetime.Token);
-            }
-            var confirmation = state.Obj("preview").Str("confirmation");
-            if (confirmation.Length == 0) { Message(Notice, "Der Papierkorb ist gerade beschäftigt."); return; }
-            if (!await ConfirmDelete("In den Papierkorb?", track + "\n\nUnter Verwaltung › Papierkorb lässt sich das rückgängig machen.", "Verschieben")) return;
-            await api.Post("api/v1/library/trash/confirm", new { confirmation }, lifetime.Token);
-            Message(Notice, "In den Papierkorb verschoben · " + track.Title);
-        }
-        else
-        {
-            if (!await ConfirmDelete("Endgültig vom Server löschen?", track + "\n\nDie Datei wird unwiderruflich gelöscht.")) return;
-            var result = await api.Delete("delete?file=" + Downtify.Q(track.File!), lifetime.Token);
-            if (!result.Bool("deleted") && !result.Bool("released"))
-            { Message(Notice, "Nicht gelöscht: " + result.Str("error", "keine Berechtigung")); return; }
-            Message(Notice, "Gelöscht · " + track.Title);
-        }
-        await Task.Delay(800, lifetime.Token);
-        await RefreshLibrary();
-    }
 }

@@ -1853,6 +1853,89 @@ static async Task TasteMixChecks()
         "Als Playlist speichern: erst anlegen, dann füllen; vorhandene nur ergänzen");
 }
 
+// Löschen: nur Dateien der eigenen Mediathek, in Paketen zu 200, mit Papierkorb oder endgültig.
+{
+    Track Doomed(int i, string? name = null) => new("r" + i, "Titel " + i, "A", "B", 1) { File = (name ?? "f" + i) + ".mp3" };
+    Track[] lot = [.. Enumerable.Range(0, 450).Select(i => Doomed(i))];
+    Check(Downtify.Deletable([lot[0], lot[0], Doomed(1) with { File = null }, Doomed(2) with { LocalPath = "C:/x.mp3" }, Doomed(3) with { Stream = new CatalogEntry(default) }])
+        .Select(t => t.Id).SequenceEqual(["r0"]), "Löschen nur, was als Datei auf dem Server liegt, jedes einmal");
+
+    var bin = new RemovalServer();
+    using var remover = new Downtify("https://demo.invalid/", bin);
+    var all = await remover.DeleteTracks(lot, default);
+    Check(bin.Sent.SequenceEqual([200, 200, 50]) && all.Gone.Length == 450 && all is { Released: 0, Failed.Length: 0 }, "Endgültig löschen in Paketen zu 200");
+    Track[] odd = [Doomed(1), Doomed(2, "geteilt"), Doomed(3, "fremd"), Doomed(4, "weg")];
+    var some = await remover.DeleteTracks(odd, default);
+    Check(some.Gone.Select(t => t.Id).SequenceEqual(["r1", "r2"]) && some.Released == 1
+        && some.Failed.Select(f => f.Track.Id + " " + f.Reason).SequenceEqual(
+            ["r3 Das darf nur ein Administrator oder wer den Titel geladen hat.", "r4 Die Datei ist nicht mehr da."]),
+        "Gelöscht, nur aus der eigenen Mediathek entfernt und Fehlschläge je Datei");
+
+    bin.Sent.Clear();
+    var moved = await remover.TrashTracks(lot, default);
+    Check(bin.Sent.SequenceEqual([200, 200, 50]) && bin.Confirmed.SequenceEqual(["c1", "c2", "c3"]) && moved.Gone.Length == 450,
+        "Papierkorb: je Paket Vorschau und Bestätigung, auf die Vorschau wird gewartet");
+    bin.Confirmed.Clear();
+    lot[210] = lot[210] with { Id = "läuft" };
+    moved = await remover.TrashTracks(lot, default);
+    Check(moved.Gone.Length == 250 && moved.Failed.Length == 200 && moved.Failed[0].Reason.Contains("wird gerade abgespielt") && bin.Confirmed.Count == 2,
+        "Läuft ein Titel, bleibt nur sein Paket liegen");
+    lot[210] = Doomed(210);
+    bin.DownAfter = 1;
+    var half = await remover.DeleteTracks(lot, default);
+    Check(half.Gone.Length == 200 && half.Failed.Length == 250 && half.Failed[^1].Reason == "Der Server ist nicht erreichbar.",
+        "Bricht die Verbindung ab, zählt, was schon gelöscht ist");
+    bin.DownAfter = 0;
+    await Reject<HttpRequestException>(() => remover.DeleteTracks(lot, default), "Ohne Verbindung gleich ein Fehler");
+    bin.DownAfter = null;
+    Check(await remover.TrashAccess(default) == (true, false), "Papierkorb eingerichtet, aber nicht für dieses Konto");
+    bin.Old = true;
+    Check(await remover.TrashAccess(default) == (false, false), "Älterer Server ohne Papierkorb");
+}
+
+// Löschen auf dem Server, mit und ohne Papierkorb.
+sealed class RemovalServer : HttpMessageHandler
+{
+    public List<int> Sent = [];
+    public List<string> Confirmed = [];
+    public int? DownAfter;
+    public bool Old;
+    private int previews, waiting;
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+    {
+        var path = req.RequestUri!.AbsolutePath;
+        var body = req.Content == null ? default : JsonDocument.Parse(await req.Content.ReadAsStringAsync(ct)).RootElement.Clone();
+        HttpResponseMessage Reply(object data, HttpStatusCode status = HttpStatusCode.OK) =>
+            new(status) { Content = new StringContent(JsonSerializer.Serialize(data), System.Text.Encoding.UTF8, "application/json"), RequestMessage = req };
+        if (path.EndsWith("/capabilities")) return Old ? Reply(new { detail = "Not Found" }, HttpStatusCode.NotFound) : Reply(new { enabled = true, can_manage = false });
+        if (req.Method == HttpMethod.Delete && path == "/delete/batch")
+        {
+            if (DownAfter is { } left) { if (left == 0) throw new HttpRequestException("weg"); DownAfter = left - 1; }
+            var files = body.GetProperty("files").EnumerateArray().Select(f => f.GetString()!).ToArray();
+            Sent.Add(files.Length);
+            return Reply(new
+            {
+                results = files.ToDictionary(f => f, f => (object)(f.StartsWith("geteilt") ? new { released = true }
+                    : f.StartsWith("fremd") ? new { deleted = false, error = "Only an admin or whoever downloaded it can delete this song" }
+                    : f.StartsWith("weg") ? new { deleted = false, error = "File not found" } : new { deleted = true }))
+            });
+        }
+        if (path == "/api/v1/library/trash/preview")
+        {
+            var ids = body.GetProperty("track_ids").EnumerateArray().Select(f => f.GetString()).ToArray();
+            Sent.Add(ids.Length);
+            if (ids.Contains("läuft")) return Reply(new { detail = new { code = "track_is_playing" } }, HttpStatusCode.Conflict);
+            waiting = 1;
+            return Reply(new { request_id = "p" + ++previews, state = "preparing" }, HttpStatusCode.Accepted);
+        }
+        if (path.StartsWith("/api/v1/library/trash/preview/"))
+            return waiting-- > 0 ? Reply(new { state = "preparing" }) : Reply(new { state = "ready", preview = new { confirmation = "c" + path.Split('p')[^1] } });
+        if (path == "/api/v1/library/trash/confirm") { Confirmed.Add(body.GetProperty("confirmation").GetString()!); return Reply(new { state = "pending" }, HttpStatusCode.Accepted); }
+        return Reply(new { detail = "Not Found" }, HttpStatusCode.NotFound);
+    }
+}
+
 // Ein Server, der Felder weglässt oder leer lässt.
 sealed class Loose : HttpMessageHandler
 {

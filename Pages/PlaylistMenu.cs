@@ -76,6 +76,11 @@ public sealed partial class MainWindow
             items.Add(new MenuFlyoutSeparator());
             items.Add(DangerItem("Playlist löschen", () => DeleteList(list)));
         }
+        if (OwnServer && AlbumOf(item) is { } album && Downtify.Deletable(album.Tracks).Length > 0)
+        {
+            items.Add(new MenuFlyoutSeparator());
+            items.Add(DangerItem("Album löschen", () => DeleteFromServer(album.Tracks, album.Name)));
+        }
     }
 
     // „In Playlist anzeigen“: die Playlists, in denen der Titel steckt. Die gerade offene zählt nicht.

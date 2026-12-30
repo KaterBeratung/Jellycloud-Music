@@ -244,6 +244,8 @@ public sealed partial class MainWindow
         }
         if (server != null && offline != null && item.Podcast == null && item.Tracks.Length > 0 && !IsAlbumOrList(item))
             yield return OfflineAction(item);
+        if (OwnServer && item is { List: null, Podcast: null, Mix: null, Portrait: false } && Downtify.Deletable(item.Tracks).Length > 0)
+            yield return Action("\uE762", "Auswählen", _ => StartSelection());
         yield return Action("\uE712", "Mehr", button => ShelfMenu(item, button));
     }
 
