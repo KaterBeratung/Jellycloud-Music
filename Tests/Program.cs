@@ -30,6 +30,20 @@ queue.Set(tracks, tracks[0]);
 Check(queue.Move(1,false) == tracks[1] && queue.Move(1,false) == null, "Automatisches Ende der Liste");
 Check(queue.Move(1,true) == tracks[0] && queue.Move(-1,true) == tracks[1], "Manueller Titelwechsel");
 Check(PlayQueue.Filter(tracks,"  NACHT ").Single().Id == "t2", "Suche nach Album");
+queue.Set(tracks, tracks[0]);
+Check(queue.Peek(1,false) == tracks[1] && queue.Current == tracks[0], "Der nächste Titel lässt sich ansehen, ohne zu wechseln");
+queue.Move(1,false);
+Check(queue.Peek(1,false) == null && queue.Peek(1,true) == tracks[0] && new PlayQueue().Peek(1,true) == null, "Am Ende folgt nur beim Wiederholen wieder der erste");
+
+// Titel überblenden.
+Check(Fade.Clean(2.3) == 2.5 && Fade.Clean(0.2) == 0 && Fade.Clean(-1) == 0 && Fade.Clean(12) == 5 && Fade.Clean(double.NaN) == 0,
+    "Die Blende hat halbe Sekunden zwischen aus und fünf");
+Check(Fade.Label(0) == "Aus" && Fade.Label(2.5) == "2,5 s" && Fade.Label(3) == "3 s", "Anzeige der Blende");
+Check(Fade.Fits(5,10) && !Fade.Fits(5,9.9) && !Fade.Fits(0,200) && !Fade.Fits(2,0), "Zu kurze Titel werden nicht überblendet");
+Check(Fade.Gains(0) is (1, 0) && Math.Abs(Fade.Gains(1).Old) < 1e-9 && Fade.Gains(1).New == 1 && Fade.Gains(7).New == 1 && Fade.Gains(-1).Old == 1,
+    "Am Anfang der Blende klingt nur der alte Titel, am Ende nur der neue");
+Check(Enumerable.Range(0, 11).Select(i => Fade.Gains(i / 10d)).All(g => Math.Abs(g.Old * g.Old + g.New * g.New - 1) < 1e-9)
+    && Math.Abs(Fade.Gains(0.5).Old - Fade.Gains(0.5).New) < 1e-9, "Die Leistung beider Titel bleibt über die Blende gleich");
 
 var order = Enumerable.Range(0, 30).Select(i => new Track("s" + i, "T" + i, "X", "Y", 1)).ToArray();
 var shuffled = new PlayQueue();
@@ -519,6 +533,13 @@ try
         "Ein älteres Fenster setzt nichts zurück");
     oldWindow.Theme="AMOLED"; newWindow.ShowOnDiscord=false;
     Check(newWindow.Save(prefs) && oldWindow.Save(prefs) && Settings.Load(prefs) is {ShowOnDiscord:false,Theme:"AMOLED"},"Ausschalten bleibt aus");
+
+    var faded=Settings.Load(prefs);
+    var unfaded=faded.Crossfade;
+    faded.Crossfade=2.5;
+    Check(unfaded==0 && faded.Save(prefs) && Settings.Load(prefs).Crossfade==2.5,"Überblenden ist anfangs aus und wird gemerkt");
+    faded.Crossfade=40; faded.Save(prefs);
+    Check(Settings.Load(prefs).Crossfade==5,"Eine zu lange Blende wird begrenzt");
 
     // Was diese Version nicht kennt, etwa aus einer neueren, bleibt in der Datei.
     var older=Settings.Load(prefs);

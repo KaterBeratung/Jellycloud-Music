@@ -256,13 +256,22 @@ public sealed class PlayQueue
         return i >= 0 ? i : list.FindIndex(t => t.Id == track.Id);
     }
 
+    // Der Titel, auf dem Move landen würde.
+    public Track? Peek(int step, bool wrap) => Target(step, wrap) is var next and >= 0 ? Items[next] : null;
+
     public Track? Move(int step, bool wrap)
     {
-        if (Items.Count == 0) return null;
-        var next = Index + step;
-        if (!wrap && (next < 0 || next >= Items.Count)) return null;
-        Index = (next + Items.Count) % Items.Count;
+        if (Target(step, wrap) is not (var next and >= 0)) return null;
+        Index = next;
         return Current;
+    }
+
+    private int Target(int step, bool wrap)
+    {
+        if (Items.Count == 0) return -1;
+        var next = Index + step;
+        if (!wrap && (next < 0 || next >= Items.Count)) return -1;
+        return (next + Items.Count) % Items.Count;
     }
 
     public static Track[] Filter(IEnumerable<Track> source, string query)

@@ -29,6 +29,8 @@ public sealed class Settings
     public bool NormalizeVolume { get; set; }
     // Wann der Server zuletzt nach der Messung gefragt wurde.
     public DateTime? LoudnessAsked { get; set; }
+    // So viele Sekunden geht ein Titel in den nächsten über; 0 heißt aus.
+    public double Crossfade { get; set; }
     // Grenze des Zwischenspeichers für gehörte Songs in MB; 0 heißt aus.
     public int CacheMegabytes { get; set; } = 1024;
     // Was in den Titellisten zu sehen ist.
@@ -68,6 +70,7 @@ public sealed class Settings
         }
         value.Volume = double.IsFinite(value.Volume) ? Math.Clamp(value.Volume, 0, 100) : 70;
         value.Repeat = Math.Clamp(value.Repeat, 0, 2);
+        value.Crossfade = Fade.Clean(value.Crossfade);
         value.CacheMegabytes = Math.Clamp(value.CacheMegabytes, 0, 10240);
         value.Sorting ??= new();
         value.LyricOffsets ??= new();

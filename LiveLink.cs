@@ -60,7 +60,7 @@ public sealed partial class MainWindow
             : this.player.PlaybackSession.PlaybackState is MediaPlaybackState.Playing or MediaPlaybackState.Buffering ? "playing" : "paused";
         var (items, at) = SharedQueue();
         return new(state, queue.Current, media == null ? 0 : this.player.PlaybackSession.Position.TotalSeconds,
-            this.player.IsMuted ? 0 : this.player.Volume) { Queue = items, Index = at };
+            this.player.IsMuted ? 0 : this.level) { Queue = items, Index = at };
     }
 
     // Warum dieser PC sich gerade nicht melden kann; null, solange es klappt.
@@ -161,7 +161,7 @@ public sealed partial class MainWindow
             case "likes":
             case "podcasts": Changed(lists: true); break;
             case "playback_transferred" when settings.LiveActivity && value.IsFor(settings.PlayerId):
-                player.Pause(); UpdatePlayer(); break;
+                PausePlayback(); UpdatePlayer(); break;
             // Welche Geräte verbunden sind, auch ohne etwas zu spielen.
             case "presence": present = value.Devices ?? []; devicesChanged = true; break;
             // Ein anderes Gerät hat diesen PC als Ausgabe gewählt, während hier nichts lief.
@@ -179,7 +179,7 @@ public sealed partial class MainWindow
         {
             // Was andere Geräte befehlen, läuft hier und geht nie über PlayChosen weiter.
             case "play" when !playing && (loading == null || hold) && !(Awaiting && ranOut) && queue.Items.Count > 0: Toggle(this, new RoutedEventArgs()); break;
-            case "pause": StopWaiting(); hold = true; player.Pause(); UpdatePlayer(); break;
+            case "pause": StopWaiting(); hold = true; PausePlayback(); UpdatePlayer(); break;
             case "next": Skip(1); break;
             case "previous": Skip(-1); break;
             case "seek" when value.Position is { } to && media != null && player.PlaybackSession.CanSeek:

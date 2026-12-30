@@ -354,7 +354,7 @@ public sealed partial class MainWindow
         var from = media == null ? seekAfterOpen : player.PlaybackSession.Position.TotalSeconds;
         await api.Load(target.Id, mine, current, from, lifetime.Token);
         if (loading != null) { StopSource(); seekAfterOpen = from; }
-        else if (media != null) { player.Pause(); pausing = true; }
+        else if (media != null) { PausePlayback(); pausing = true; }
         Adopt(target, mine, current, from);
         return true;
     }
@@ -446,7 +446,7 @@ public sealed partial class MainWindow
     private void Rest()
     {
         if (loading != null) { var at = seekAfterOpen; StopSource(); seekAfterOpen = at; }
-        else if (media != null) { player.Pause(); pausing = true; }
+        else if (media != null) { PausePlayback(); pausing = true; }
     }
 
     // Dieser PC wurde als Ausgabe gewählt: die Warteschlange an der Stelle der bisherigen Sitzung übernehmen.

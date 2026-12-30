@@ -425,6 +425,13 @@
          <ToggleSwitch x:Name="AutoplaySwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Endlos weiterspielen"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="Überblenden"/><TextBlock Text="Ein Titel geht in den nächsten über" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Slider x:Name="CrossfadeSlider" Width="132" Minimum="0" Maximum="5" StepFrequency="0.5" SmallChange="0.5" LargeChange="0.5" IsThumbToolTipEnabled="False" VerticalAlignment="Center" ValueChanged="CrossfadeChanged" AutomationProperties.Name="Überblenden"/>
+          <TextBlock x:Name="CrossfadeText" Text="Aus" Width="48" TextAlignment="Right" VerticalAlignment="Center"/>
+         </StackPanel>
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
          <StackPanel VerticalAlignment="Center"><TextBlock Text="Einschlaf-Timer"/><TextBlock Text="Hält die Wiedergabe nach der gewählten Zeit an" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
          <ComboBox x:Name="SleepBox" Grid.Column="1" Width="190" VerticalAlignment="Center" SelectionChanged="SleepChanged" AutomationProperties.Name="Einschlaf-Timer"/>
         </Grid>

@@ -81,7 +81,7 @@ public sealed partial class MainWindow
         SaveShuffle();
     }
 
-    private void ShowSpeaker() => ShowSpeakerLevel(player.IsMuted ? 0 : player.Volume);
+    private void ShowSpeaker() => ShowSpeakerLevel(player.IsMuted ? 0 : level);
 
     private void ShowSpeakerLevel(double level)
     {

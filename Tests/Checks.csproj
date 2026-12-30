@@ -42,6 +42,7 @@
     <Compile Include="../Core/SingleInstance.cs" />
     <Compile Include="../Core/PictureCache.cs" />
     <Compile Include="../Core/DownloadList.cs" />
+    <Compile Include="../Core/Fade.cs" />
  </ItemGroup>
  <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />

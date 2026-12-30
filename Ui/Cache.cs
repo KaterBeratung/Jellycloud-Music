@@ -56,13 +56,13 @@ public sealed partial class MainWindow
 
     // Läuft der Strom über die Weiterleitung auf diesem Rechner, schreibt sie ihn dabei mit. Sonst holt der Player
     // ihn wie immer selbst.
-    private Uri Through(Downtify api, Track track, Uri source)
+    private (Uri Address, MediaRelay? Relay, (CacheWriter Writer, Downtify Api, Uri Source)? Keeping) Through(
+        Downtify api, Track track, Uri source)
     {
         if (CacheId(track) is not { } id
-            || audioCache.Begin(id.Account, id.Key, id.Version, Offline.Ext(track)) is not { } writer) return source;
-        keeping = (writer, api, source);
-        relayed = new MediaRelay((range, ct) => api.OpenStream(source, range, ct), writer);
-        return relayed.Address;
+            || audioCache.Begin(id.Account, id.Key, id.Version, Offline.Ext(track)) is not { } writer) return (source, null, null);
+        var relay = new MediaRelay((range, ct) => api.OpenStream(source, range, ct), writer);
+        return (relay.Address, relay, (writer, api, source));
     }
 
     // Ganz geladene Songs, etwa die aus dem Netz, werden gleich abgelegt.

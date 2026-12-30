@@ -13,10 +13,11 @@ public sealed partial class MainWindow
     private MediaTile? mediaTile;
     private string tileKey = "";
 
-    private void InitMediaControls()
+    // Jeder der beiden Player hat seine eigene Steuerung; eingeschaltet ist nur die des laufenden.
+    private void WireMediaControls(MediaPlayer source)
     {
         var ui = DispatcherQueue;
-        var system = player.SystemMediaTransportControls;
+        var system = source.SystemMediaTransportControls;
         // Beide melden sich auf einem fremden Faden.
         system.ButtonPressed += (_, args) =>
         {

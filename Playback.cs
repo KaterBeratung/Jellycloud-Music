@@ -11,7 +11,6 @@ namespace JellycloudMusic;
 
 public sealed partial class MainWindow
 {
-    private readonly MediaPlayer player = new();
     private readonly PlayQueue queue = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private CancellationTokenSource? loading;
@@ -30,12 +29,25 @@ public sealed partial class MainWindow
 
     private void InitPlayer()
     {
-        player.Volume = Volume.Value / 100;
-        var ui = DispatcherQueue;
+        level = Volume.Value / 100;
+        ApplyVolume();
         UpdateHeart();
+        Wire(deck);
+        timer.Tick += (_, _) => { UpdatePlayer(); WatchCrossfade(); };
+        fader.Tick += (_, _) => FadeStep();
+        UpdatePlayer();
+    }
+
+    // Beide Player melden sich. Was nicht der laufende sagt, betrifft nur die Blende.
+    private void Wire(Deck own)
+    {
+        var player = own.Player;
+        var ui = DispatcherQueue;
         player.MediaOpened += (_,_) => ui.TryEnqueue(() =>
         {
-            if (closed || media == null) return;
+            if (closed) return;
+            if (own != deck) { UpcomingOpened(own); return; }
+            if (media == null) return;
             if (seekAfterOpen > 0 && player.PlaybackSession.CanSeek)
             { player.PlaybackSession.Position = TimeSpan.FromSeconds(seekAfterOpen); seekAfterOpen = 0; }
             if (queue.Current?.Podcast is not { } ep) return;
@@ -45,7 +57,9 @@ public sealed partial class MainWindow
         });
         player.MediaEnded += (_, _) => ui.TryEnqueue(() =>
         {
-            if (closed || media == null || loading != null) return;
+            if (closed) return;
+            if (own != deck) { EndFade(); return; }
+            if (media == null || loading != null) return;
             FinishKeeping();
             if(queue.Current is {Podcast:not null} finished)ReportProgress(finished,player.PlaybackSession.NaturalDuration.TotalSeconds,true);
             if(sleepAfterTrack)
@@ -63,7 +77,9 @@ public sealed partial class MainWindow
         });
         player.MediaFailed += (_, error) => ui.TryEnqueue(() =>
         {
-            if (closed || media == null) return;
+            if (closed) return;
+            if (own != deck) { UpcomingFailed(own); EndFade(); return; }
+            if (media == null) return;
             // Taugt die Datei im Zwischenspeicher nicht, geht sie, und der Titel kommt neu vom Server.
             if (playingCached is { } spoiled && HasSpeaker && queue.Current is { } again)
             {
@@ -95,14 +111,15 @@ public sealed partial class MainWindow
             args.Handled = true;
             ui.TryEnqueue(() => { if (!closed) BarSkip(-1); });
         };
-        InitMediaControls();
-        timer.Tick += (_, _) => UpdatePlayer();
-        UpdatePlayer();
+        // Pause und Springen über die Mediensteuerung von Windows erledigt sie selbst; die Blende endet dabei mit.
+        player.CommandManager.PauseReceived += (_, _) => ui.TryEnqueue(() => { if (!closed && own == deck) EndFade(); });
+        player.PlaybackSession.SeekCompleted += (_, _) => ui.TryEnqueue(() => { if (!closed && own == deck) EndFade(); });
+        WireMediaControls(player);
     }
 
     private void Halt()
     {
-        player.Pause();
+        PausePlayback();
         player.PlaybackSession.Position = TimeSpan.Zero;
         UpdatePlayer();
     }
@@ -114,6 +131,7 @@ public sealed partial class MainWindow
         similarWait = null;
         pausing = false;
         timer.Stop();
+        StopCrossfade();
         player.Pause();
         player.Source = null;
         media?.Dispose();
@@ -166,6 +184,7 @@ public sealed partial class MainWindow
         VideoFrame.SetMediaPlayer(null);
         FullFrame.SetMediaPlayer(null);
         player.Dispose();
+        spare?.Player.Dispose();
         if (remembered == null) { audioCache.Clear(); pictures.Clear(); }
     }
 
@@ -247,17 +266,8 @@ public sealed partial class MainWindow
         loading = request;
         // Wer hier etwas startet, sieht wieder die eigene Leiste.
         LeaveMirror();
-        BeginReport();
-        // Beim Wiederholen gehört ein gespielter ähnlicher Titel nicht zur Liste.
-        if (repeatMode != 0) queue.DropAutoplay();
         var ct = request.Token;
-        ShowCurrent(track);
-        SelectRunning();
-        MarkRows();
-        if(page=="Player")DisplayPlayer();
-        Message(Notice);
-        UpdatePlayer();
-        KeepAutoplay();
+        Announce(track);
         try
         {
             // Liegt er schon im Zwischenspeicher, startet er sofort, ohne beim Server nachzufragen.
@@ -330,7 +340,9 @@ public sealed partial class MainWindow
             {
                 var url = await server.StreamAsync(track, ct);
                 ct.ThrowIfCancellationRequested();
-                media = MediaSource.CreateFromUri(Through(server, track, url));
+                var way = Through(server, track, url);
+                (relayed, keeping) = (way.Relay, way.Keeping);
+                media = MediaSource.CreateFromUri(way.Address);
             }
             else if (server != null)
             {
@@ -342,13 +354,7 @@ public sealed partial class MainWindow
             }
             else return;
             ShowVideo();
-            var item = new MediaPlaybackItem(media);
-            var info = item.GetDisplayProperties();
-            info.Type = Windows.Media.MediaPlaybackType.Music;
-            info.MusicProperties.Title = track.Title;
-            info.MusicProperties.Artist = track.Artist;
-            info.MusicProperties.AlbumTitle = track.Album;
-            item.ApplyDisplayProperties(info);
+            var item = PlaybackItem(media, track);
             // Noch nie gemessen: kurz auf die Antwort warten, damit die Lautstärke ab dem ersten Ton stimmt.
             if (settings.NormalizeVolume && !measuring.IsCompleted && !Loudnesses.Tracks.ContainsKey(track.Id))
             {
@@ -363,9 +369,7 @@ public sealed partial class MainWindow
             timer.Start();
             ShowSystemCover(item, track);
             WishNext();
-            // Der folgende Titel steht dann schon fest.
-            if (settings.NormalizeVolume && queue.Index + 1 < queue.Items.Count && queue.Items[queue.Index + 1] is var next
-                && !Loudnesses.Tracks.ContainsKey(next.Id)) _ = Measure(next);
+            MeasureFollowing();
         }
         catch (Exception ex)
         {
@@ -383,6 +387,40 @@ public sealed partial class MainWindow
             if (loading == request) loading = null;
             if (!closed) UpdatePlayer();
         }
+    }
+
+    // Ein neuer Titel ist dran, ob frisch gestartet oder eingeblendet: Leiste, Listen und Zählung ziehen nach.
+    private void Announce(Track track)
+    {
+        BeginReport();
+        // Beim Wiederholen gehört ein gespielter ähnlicher Titel nicht zur Liste.
+        if (repeatMode != 0) queue.DropAutoplay();
+        ShowCurrent(track);
+        SelectRunning();
+        MarkRows();
+        if(page=="Player")DisplayPlayer();
+        Message(Notice);
+        UpdatePlayer();
+        KeepAutoplay();
+    }
+
+    private static MediaPlaybackItem PlaybackItem(MediaSource source, Track track)
+    {
+        var item = new MediaPlaybackItem(source);
+        var info = item.GetDisplayProperties();
+        info.Type = Windows.Media.MediaPlaybackType.Music;
+        info.MusicProperties.Title = track.Title;
+        info.MusicProperties.Artist = track.Artist;
+        info.MusicProperties.AlbumTitle = track.Album;
+        item.ApplyDisplayProperties(info);
+        return item;
+    }
+
+    // Der folgende Titel steht dann schon fest.
+    private void MeasureFollowing()
+    {
+        if (settings.NormalizeVolume && queue.Index + 1 < queue.Items.Count && queue.Items[queue.Index + 1] is var next
+            && !Loudnesses.Tracks.ContainsKey(next.Id)) _ = Measure(next);
     }
 
     // Cover für die Mediensteuerung von Windows (Lautstärke-Anzeige und Sperrbildschirm).
@@ -425,7 +463,8 @@ public sealed partial class MainWindow
             if (queue.Current is { } track) StartTrack(track, seekAfterOpen);
             else if(queue.Items.Count>0)StartTrack(queue.Pick(0)); else PlayVisible(sender, e);
         }
-        else if (player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) player.Pause();
+        // In der Blende öffnet der neue Player womöglich noch: Auch dann heißt ein Druck anhalten.
+        else if (player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing || leaving != null) PausePlayback();
         else { pausing = hold = false; player.Play(); }
         UpdatePlayer();
     }
@@ -459,7 +498,7 @@ public sealed partial class MainWindow
         Total.Text = Track.Clock(duration);
         var shown = PlayIcon.Glyph;
         PlayIcon.Glyph = loading != null && !hold || Awaiting && ranOut ? "\uE71A" : media != null &&
-            session.PlaybackState == MediaPlaybackState.Playing ? "\uF8AE" : "\uF5B0";
+            (session.PlaybackState == MediaPlaybackState.Playing || leaving != null) ? "\uF8AE" : "\uF5B0";
         PlayIcon.Margin = new Thickness(PlayIcon.Glyph == "\uF5B0" ? 2 : 0, 0, 0, 0);
         if (shown != PlayIcon.Glyph) Motion.Pop(PlayIcon);
         SyncMediaControls();
@@ -482,6 +521,7 @@ public sealed partial class MainWindow
         {
             // Wer zurückspult, wartet nicht mehr auf den nächsten.
             similarWait = null;
+            EndFade();
             player.PlaybackSession.Position = TimeSpan.FromSeconds(e.NewValue);
         }
     }
@@ -490,13 +530,15 @@ public sealed partial class MainWindow
     {
         if (mirror != null) { MuteThere(); return; }
         player.IsMuted = !player.IsMuted;
+        ApplyVolume();
         ShowSpeaker();
     }
 
     private void VolumeChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
-        player.Volume = e.NewValue / 100;
+        level = e.NewValue / 100;
         player.IsMuted = false;
+        ApplyVolume();
         // Kommt die Lautstärke als Befehl, während die Leiste ein anderes Gerät zeigt, bleibt dessen Zeichen stehen.
         if (Speaker != null && mirror == null) ShowSpeaker();
     }

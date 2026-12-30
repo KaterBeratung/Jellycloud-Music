@@ -34,7 +34,7 @@ public sealed partial class MainWindow
         {
             sleep.Stop();
             SleepBox.SelectedIndex = 0;
-            player.Pause();
+            PausePlayback();
             UpdatePlayer();
             Message(Notice, "Einschlaf-Timer · Wiedergabe angehalten");
         };
@@ -58,6 +58,8 @@ public sealed partial class MainWindow
         LiveSwitch.IsOn = settings.LiveActivity;
         DiscordSwitch.IsOn = settings.ShowOnDiscord;
         NormalizeSwitch.IsOn = settings.NormalizeVolume;
+        CrossfadeSlider.Value = settings.Crossfade;
+        CrossfadeText.Text = Core.Fade.Label(settings.Crossfade);
         DiscordRow.Visibility = V(Core.DiscordPresence.ApplicationId.Length > 0);
         AutoUpdateSwitch.IsOn = settings.AutoUpdate;
         CacheBox.SelectedIndex = Array.FindIndex(CacheSizes, s => s.Megabytes == settings.CacheMegabytes) is var size and >= 0 ? size : 2;
@@ -119,6 +121,16 @@ public sealed partial class MainWindow
         ApplyAppearance();
         SaveSettings();
         ShowDiscord();
+    }
+
+    // Ein eigener Weg: Beim Ziehen des Reglers soll nicht jedes Mal das Aussehen neu aufgebaut werden.
+    private void CrossfadeChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (filling) return;
+        settings.Crossfade = Core.Fade.Clean(e.NewValue);
+        CrossfadeText.Text = Core.Fade.Label(settings.Crossfade);
+        if (settings.Crossfade == 0) StopCrossfade();
+        SaveSettings();
     }
 
     private void SleepChanged(object sender, SelectionChangedEventArgs e)

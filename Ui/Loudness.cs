@@ -11,9 +11,6 @@ public sealed partial class MainWindow
     private const string LoudnessEffect = "Jellycloud.LoudnessEffect";
     private static readonly string LoudnessFile = Path.Combine(SessionStore.Folder, "loudness.json");
 
-    private readonly PropertySet levels = new();
-    // Der Effekt hängt nur am Player, solange angeglichen wird.
-    private bool leveling;
     private LoudnessBook? loudness;
 
     // Die Messungen der jetzigen Anmeldung. Auf der Platte liegen sie nur zu einer gemerkten.
@@ -38,53 +35,63 @@ public sealed partial class MainWindow
         track.Id == "radio:live" || track.Podcast != null || ClipFor(track) != null ? 0
         : Loudnesses.GainFor(Measurable(track) ? track.Id : null);
 
-    // Vor jedem neuen Titel, solange noch nichts zu hören ist.
-    private void LevelNext(Track track)
+    private IEnumerable<Deck> Decks => spare is { } other ? [deck, other] : [deck];
+
+    // Vor jedem neuen Titel, solange noch nichts zu hören ist. on: der zweite Player, wenn er ihn bereitlegt.
+    private void LevelNext(Track track, Deck? on = null)
     {
+        var target = on ?? deck;
+        target.Track = track;
         if (!settings.NormalizeVolume)
         {
-            if (leveling) player.RemoveAllEffects();
-            leveling = false;
+            if (target.Leveling) target.Player.RemoveAllEffects();
+            target.Leveling = false;
             return;
         }
-        levels.Remove("from");
-        levels["gain"] = LevelFor(track);
-        levels["title"] = turn;
-        AttachLeveling();
+        target.Levels.Remove("from");
+        target.Levels["gain"] = LevelFor(track);
+        target.Levels["title"] = turn;
+        AttachLeveling(target);
     }
 
-    private void AttachLeveling()
+    private void AttachLeveling(Deck target)
     {
-        if (leveling) return;
+        if (target.Leveling) return;
         // Fehlt der Effekt, spielt der Titel eben unverändert.
-        player.AddAudioEffect(LoudnessEffect, true, levels);
-        leveling = true;
+        target.Player.AddAudioEffect(LoudnessEffect, true, target.Levels);
+        target.Leveling = true;
     }
 
     // Während des Titels: Der Effekt wechselt weich auf den neuen Wert.
     private void LevelAgain(Track track)
     {
-        if (leveling && settings.NormalizeVolume && queue.Current?.Id == track.Id) levels["gain"] = LevelFor(track);
+        if (!settings.NormalizeVolume) return;
+        foreach (var target in Decks)
+            if (target.Leveling && target.Track?.Id == track.Id) target.Levels["gain"] = LevelFor(track);
     }
 
-    // Der Schalter wurde umgelegt, womöglich mitten im Titel.
+    // Der Schalter wurde umgelegt, womöglich mitten im Titel oder in der Blende.
     private void LevelingChanged()
     {
         if (!settings.NormalizeVolume)
         {
-            if (leveling) levels["gain"] = 0d;
+            foreach (var target in Decks) if (target.Leveling) target.Levels["gain"] = 0d;
             return;
         }
+        // Auch der ausklingende oder der schon bereitliegende Titel.
+        if (spare is { Track: { } also } other && (leaving != null || upcoming?.Item != null)) SwitchLeveling(other, also);
         if (queue.Current is not { } track) return;
-        if (!leveling && media != null)
-        {
-            levels["from"] = 0d;
-            levels["gain"] = LevelFor(track);
-            levels["title"] = turn;
-            AttachLeveling();
-        }
-        else if (leveling) levels["gain"] = LevelFor(track);
+        if (deck.Leveling || media != null) SwitchLeveling(deck, track);
         _ = Measure(track);
+    }
+
+    private void SwitchLeveling(Deck target, Track track)
+    {
+        if (target.Leveling) { target.Levels["gain"] = LevelFor(track); return; }
+        target.Levels["from"] = 0d;
+        target.Levels["gain"] = LevelFor(track);
+        target.Levels["title"] = turn;
+        AttachLeveling(target);
     }
 
     // Holt die Messung eines Titels und merkt sie. Der gemerkte Wert gilt schon, während aufgefrischt wird.
@@ -116,7 +123,7 @@ public sealed partial class MainWindow
     private void InitTestBuild()
     {
         // Der Effekt meldet dann unter „heard“, für welchen Titel er wirklich Ton verarbeitet.
-        levels["report"] = true;
+        deck.Levels["report"] = true;
         AppWindow.Title = "Jellycloud Music · Testversion";
         var probe = new Microsoft.UI.Xaml.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         probe.Tick += (_, _) => BrandText.Text = "Jellycloud Music · Test · " + LevelState();
@@ -127,6 +134,7 @@ public sealed partial class MainWindow
     {
         if (!settings.NormalizeVolume) return "Angleichen aus";
         if (queue.Current is not { } track || media == null) return "Angleichen an";
+        var levels = deck.Levels;
         var gain = levels.TryGetValue("gain", out var value) ? (double)value : 0;
         var source = track.Id == "radio:live" || track.Podcast != null || ClipFor(track) != null ? "bleibt unverändert"
             : Measurable(track) && Loudnesses.Tracks.ContainsKey(track.Id) ? "gemessen" : "nicht gemessen";
