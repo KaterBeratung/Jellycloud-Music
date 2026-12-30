@@ -46,7 +46,7 @@ public sealed partial class MainWindow
             LyricsList.ItemsSource = lines;
             TextStatus.Text = lines.Length == 0 ? "Für diesen Titel ist kein Liedtext verfügbar." : "";
             ShowLyricTools();
-            Highlight(media != null ? player.PlaybackSession.Position.TotalSeconds : 0);
+            Highlight(mirror?.Position(DateTime.UtcNow) ?? (media != null ? player.PlaybackSession.Position.TotalSeconds : 0));
         }
         catch (Exception ex)
         {
@@ -122,8 +122,12 @@ public sealed partial class MainWindow
 
     private void JumpLine(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is not Line { Seconds: >= 0 } l || media == null || !player.PlaybackSession.CanSeek) return;
-        player.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, l.Seconds + lyricOffset));
+        if (e.ClickedItem is not Line { Seconds: >= 0 } l) return;
+        var to = Math.Max(0, l.Seconds + lyricOffset);
+        // Auf dem anderen Gerät springt der Regler hin; er schickt die Stelle dorthin.
+        if (mirror != null) Position.Value = to;
+        else if (media == null || !player.PlaybackSession.CanSeek) return;
+        else player.PlaybackSession.Position = TimeSpan.FromSeconds(to);
         lyricFollow = true;
         ShowLyricTools();
     }

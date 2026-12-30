@@ -475,7 +475,7 @@ public sealed partial class MainWindow
         SyncLyrics(this,new RoutedEventArgs()); LyricsLater(this,new RoutedEventArgs()); await Task.Delay(1200); await shot("lyricsshifted");
         LyricsReset(this,new RoutedEventArgs());
         ShowExpandHint(this,new RoutedEventArgs()); await shot("hint"); HideExpandHint(this,new RoutedEventArgs());
-        QueueView(ExpandButton,new RoutedEventArgs()); await shot("collapsed");
+        Back(this,new RoutedEventArgs()); await shot("collapsed");
         // „Weiter“ am Ende der Warteschlange: ähnliche Titel abwarten und dann weiterspielen.
         Go("Tracks"); PlayFrom(visible[^1]); await Task.Delay(1500);
         var before=queue.Items.Count; var last=queue.Index; Skip(1); await Task.Delay(4000);

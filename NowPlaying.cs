@@ -51,14 +51,11 @@ public sealed partial class MainWindow
         if(queue.Current==null)PlayChosen(queue.Pick(0));
         else if(queue.Current.Id!=track.Id && queue.Move(1,true) is { } next)PlayChosen(next);
     }
-    // Beim Überfahren des kleinen Covers: Pfeile zum Vergrößern, in der großen Ansicht zum Verkleinern.
+    // Beim Überfahren des kleinen Covers: Pfeile zum Vergrößern.
     private void ShowExpandHint(object sender,RoutedEventArgs e)
     {
-        ExpandGlyph.Glyph=page=="Player" ? "\uE73F" : "\uE740";
         ExpandHint.Opacity=1;
         Motion.Scale(ExpandGlyph,1,220);
-        var label=page=="Player" ? "Player verkleinern" : "Großer Player";
-        Label(ExpandButton,label);
     }
     private void HideExpandHint(object sender,RoutedEventArgs e) { ExpandHint.Opacity=0; Motion.Scale(ExpandGlyph,.6f); }
 
@@ -73,13 +70,15 @@ public sealed partial class MainWindow
     private void QueueView(object sender,RoutedEventArgs e)
     {
         // Auch wenn die Musik auf einem anderen Gerät läuft: Hier öffnet sich der große Player. Die Geräte
-        // wählt man nur über ihren Knopf und den Streifen darunter.
+        // wählt man nur über ihren Knopf.
         if(queue.Current==null && mirror==null)return;
-        // Der Knopf in der Leiste schließt die große Ansicht wieder, das Cover auch.
-        if(page=="Player" && ReferenceEquals(sender,ExpandButton)){Back(sender,e);HideExpandHint(sender,e);return;}
-        if(page=="Player" && ReferenceEquals(sender,QueueButton) && playerTab==0){Back(sender,e);return;}
+        // Mit der Warteschlange der Leiste geht er gleich bei der Liste auf. Im großen Player selbst gibt es den Knopf
+        // nur schmal, dort wechselt er zwischen Cover und Liste.
+        if(ReferenceEquals(sender,QueueButton)) bigPanel=page!="Player" || !(bigPanel && playerTab==0);
         if(ReferenceEquals(sender,QueueButton) || ReferenceEquals(sender,UpNext)) playerTab=0;
-        if(page=="Player")DisplayPlayer(); else Go("Player",remember:true);
+        if(page!="Player") { Go("Player",remember:true); return; }
+        ArrangeBig();
+        DisplayPlayer();
     }
     private void LyricsView(object sender,RoutedEventArgs e) { playerTab=1; DisplayPlayer(); }
     private void SimilarView(object sender,RoutedEventArgs e) { playerTab=2; DisplayPlayer(); }
@@ -89,19 +88,26 @@ public sealed partial class MainWindow
 
     private void DisplayPlayer()
     {
-        // Läuft die Musik auf einem anderen Gerät, zeigt der große Player dieses (Ui/There.cs).
-        if(mirror!=null){DisplayThere();return;}
-        if(queue.Current is not { } t)return;
+        // Läuft die Musik auf einem anderen Gerät, zeigt derselbe Player deren Titel.
+        var there=mirror;
+        if((there==null ? queue.Current : mirrorTrack ?? there.Session.Track.Display()) is not { } t)return;
+        // Was diese App nicht kennt, hat weder Album noch Liedtext noch Ähnliche.
+        var known=there==null || mirrorTrack!=null;
         BigTitle.Content=t.Title;
         BigArtist.Content=t.Artist;
+        BigTitle.IsHitTestVisible=BigArtist.IsHitTestVisible=BigTitle.IsTabStop=BigArtist.IsTabStop=known;
         ShowSuggested();
-        ShowCover(LargeImage,t);ShowCover(Backdrop,t);Backdrop.Opacity=.42;
+        BigQuality.Visibility=V(there==null && BigQualityText.Text.Length>0);
+        if(there!=null) BigSpark.Visibility=Visibility.Collapsed;
+        ShowCover(LargeImage,t);
+        ShowCover(Backdrop,t);Backdrop.Opacity=.42;
         ShowVideo();
-        var canRead=server is {HasLyrics:true} && t.InLibrary;
-        var canMatch=server!=null && t.Podcast==null;
+        var canRead=known && server is {HasLyrics:true} && t.InLibrary;
+        var canMatch=known && server!=null && t.Podcast==null;
         ShowLyrics.Visibility=V(canRead);
         ShowSimilar.Visibility=V(canMatch);
-        if(playerTab==1 && !canRead || playerTab==2 && !canMatch) playerTab=0;
+        ShowCredits.Visibility=V(known);
+        if(playerTab==1 && !canRead || playerTab==2 && !canMatch || playerTab==3 && !known) playerTab=0;
         Selected(UpNext,playerTab==0);
         Selected(ShowLyrics,playerTab==1);
         Selected(ShowSimilar,playerTab==2);
@@ -158,7 +164,8 @@ public sealed partial class MainWindow
 
     private void Observe(double position,double duration)
     {
-        Highlight(position);
+        // Auf einem anderen Gerät zählt dessen Stelle (FollowThere).
+        if(mirror==null)Highlight(position);
         var now=DateTime.UtcNow;
         var delta=Math.Clamp((now-tick).TotalSeconds,0,1.5);
         tick=now;

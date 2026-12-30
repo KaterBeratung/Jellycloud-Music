@@ -114,7 +114,6 @@ public sealed partial class MainWindow
     {
         HideExpandHint(this, new RoutedEventArgs());
         SetFullScreen(false);
-        MirrorStrip.Visibility = Visibility.Visible;
         Volume.Visibility = Visibility.Collapsed;
         RemoteVolume.Visibility = Visibility.Visible;
     }
@@ -129,8 +128,9 @@ public sealed partial class MainWindow
         pausedThere = false;
         remoteSeek.Stop();
         remoteLevel.Stop();
+        thereKey = "";
         if (closed) return;
-        MirrorStrip.Visibility = Visibility.Collapsed;
+        ShowDeviceLabel();
         RemoteVolume.Visibility = Visibility.Collapsed;
         Volume.Visibility = Visibility.Visible;
         MuteButton.IsEnabled = Shuffle.IsEnabled = Repeat.IsEnabled = true;
@@ -192,19 +192,14 @@ public sealed partial class MainWindow
         PlayIcon.Glyph = clock.Paused ? "\uF5B0" : "\uF8AE";
         PlayIcon.Margin = new Thickness(clock.Paused ? 2 : 0, 0, 0, 0);
         if (glyph != PlayIcon.Glyph) Motion.Pop(PlayIcon);
-        // Zufall, Wiederholung und Warteschlange gehören zu diesem Gerät.
-        QueueButton.IsEnabled = Shuffle.IsEnabled = Repeat.IsEnabled = false;
-        ExpandButton.IsEnabled = PreviousButton.IsEnabled = NextButton.IsEnabled = true;
+        // Zufall und Wiederholung gehören zu diesem Gerät.
+        Shuffle.IsEnabled = Repeat.IsEnabled = false;
+        ExpandButton.IsEnabled = QueueButton.IsEnabled = PreviousButton.IsEnabled = NextButton.IsEnabled = true;
         RemoteVolume.IsEnabled = MuteButton.IsEnabled = clock.Volume != null;
         ShowSpeakerLevel(clock.Volume ?? 1);
         NowQuality.Visibility = NowSource.Visibility = Visibility.Collapsed;
-        var where = (clock.Active ? "Wiedergabe über " : "Pausiert auf ") + session.ShownName;
-        if (MirrorName.Text != where)
-        {
-            MirrorName.Text = where;
-            Label(MirrorStrip, where + " · Geräte öffnen");
-        }
-        ShowThere();
+        ShowDeviceLabel();
+        FollowThere();
         SyncMediaControls();
         TrackState();
     }

@@ -268,40 +268,48 @@
 
      </Grid>
     </Grid>
-    <Grid x:Name="Expanded" Grid.Row="1" ColumnDefinitions="9*,11*" ColumnSpacing="22" Padding="24,12,24,14" Visibility="Collapsed">
-     <Grid x:Name="LargeArt" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="7" VerticalAlignment="Center" SizeChanged="SizeVideo">
-      <Border CornerRadius="26" HorizontalAlignment="Center" VerticalAlignment="Center" x:Name="BigFrame"><Image x:Name="LargeImage" Stretch="UniformToFill"/></Border>
-      <Border x:Name="VideoBox" CornerRadius="20" Background="Black" Height="240" Visibility="Collapsed" DoubleTapped="FullScreenTapped">
-       <Grid>
-        <MediaPlayerElement x:Name="VideoFrame" AreTransportControlsEnabled="False" Stretch="Uniform"/>
-        <StackPanel x:Name="VideoWait" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24,0" Spacing="12">
-         <ProgressRing x:Name="VideoWaitRing" IsActive="False" Width="36" Height="36" Foreground="White"/>
-         <TextBlock x:Name="VideoWaitText" FontSize="13" Foreground="#D8D6E0" TextWrapping="Wrap" TextAlignment="Center"/>
-        </StackPanel>
-       </Grid>
-      </Border>
-      <local:LinkButton x:Name="BigTitle" Grid.Row="1" Style="{StaticResource Link}" FontSize="26" FontWeight="SemiBold" Foreground="#F5F5F7" HorizontalAlignment="Center" Click="CurrentAlbum"/>
-      <local:LinkButton x:Name="BigArtist" Grid.Row="2" Style="{StaticResource Link}" FontSize="16" Foreground="#D8D6E0" HorizontalAlignment="Center" Click="CurrentArtist"/>
-       <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+    <!-- Der große Player füllt das ganze Fenster. Seine Regler sind die der Leiste, die solange hier stehen (Ui/BigPlayer.cs);
+         er sieht deshalb gleich aus, ob die Musik hier oder auf einem anderen Gerät läuft. -->
+    <Grid x:Name="Expanded" Grid.Row="1" ColumnDefinitions="9*,11*" RowDefinitions="*,Auto" ColumnSpacing="22" Padding="24,0,24,14" Visibility="Collapsed" SizeChanged="SizeBig">
+     <Grid x:Name="LargeArt" Grid.RowSpan="2" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" VerticalAlignment="Center">
+      <Grid x:Name="BigArt">
+       <Border CornerRadius="26" Background="#282737" HorizontalAlignment="Center" VerticalAlignment="Center" x:Name="BigFrame"><Grid><FontIcon Glyph="&#xE8D6;" FontSize="64" Foreground="{StaticResource Accent}"/><Image x:Name="LargeImage" Stretch="UniformToFill"/></Grid></Border>
+       <Border x:Name="VideoBox" CornerRadius="20" Background="Black" Height="240" Visibility="Collapsed" DoubleTapped="FullScreenTapped">
+        <Grid>
+         <MediaPlayerElement x:Name="VideoFrame" AreTransportControlsEnabled="False" Stretch="Uniform"/>
+         <StackPanel x:Name="VideoWait" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24,0" Spacing="12">
+          <ProgressRing x:Name="VideoWaitRing" IsActive="False" Width="36" Height="36" Foreground="White"/>
+          <TextBlock x:Name="VideoWaitText" FontSize="13" Foreground="#D8D6E0" TextWrapping="Wrap" TextAlignment="Center"/>
+         </StackPanel>
+        </Grid>
+       </Border>
+      </Grid>
+      <StackPanel x:Name="BigInfo" Grid.Row="1" Spacing="6" SizeChanged="SizeBig">
+       <local:LinkButton x:Name="BigTitle" Style="{StaticResource Link}" FontSize="26" FontWeight="SemiBold" Foreground="#F5F5F7" HorizontalAlignment="Center" Click="CurrentAlbum"/>
+       <local:LinkButton x:Name="BigArtist" Style="{StaticResource Link}" FontSize="16" Foreground="#D8D6E0" HorizontalAlignment="Center" Click="CurrentArtist"/>
+       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
         <Border x:Name="BigSpark" Style="{StaticResource QualityChip}" Margin="0" Visibility="Collapsed">
          <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z" Foreground="{StaticResource Accent}" VerticalAlignment="Center"/><TextBlock Style="{StaticResource QualityText}" Text="Vorschlag"/></StackPanel>
         </Border>
         <Border x:Name="BigQuality" Style="{StaticResource QualityChip}" Margin="0" Visibility="Collapsed"><TextBlock x:Name="BigQualityText" Style="{StaticResource QualityText}"/></Border>
        </StackPanel>
-      <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,5,0,0">
-       <local:PillButton x:Name="VideoButton" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="ToggleVideo" Visibility="Collapsed"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE714;" FontSize="15"/><TextBlock x:Name="VideoLabel" Text="Video ansehen" FontSize="13" FontWeight="SemiBold"/></StackPanel></local:PillButton>
-       <Button x:Name="FullButton" Style="{StaticResource IconButton}" Width="36" Height="36" CornerRadius="18" Background="#1CFFFFFF" Click="FullScreen" Visibility="Collapsed" AutomationProperties.Name="Vollbild" ToolTipService.ToolTip="Vollbild"><FontIcon Glyph="&#xE740;" FontSize="14"/></Button>
+       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+        <local:PillButton x:Name="VideoButton" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="ToggleVideo" Visibility="Collapsed"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE714;" FontSize="15"/><TextBlock x:Name="VideoLabel" Text="Video ansehen" FontSize="13" FontWeight="SemiBold"/></StackPanel></local:PillButton>
+        <Button x:Name="FullButton" Style="{StaticResource IconButton}" Width="36" Height="36" CornerRadius="18" Background="#1CFFFFFF" Click="FullScreen" Visibility="Collapsed" AutomationProperties.Name="Vollbild" ToolTipService.ToolTip="Vollbild"><FontIcon Glyph="&#xE740;" FontSize="14"/></Button>
+       </StackPanel>
+      </StackPanel>
+      <StackPanel x:Name="BigControls" Grid.Row="2" HorizontalAlignment="Center" Spacing="6" SizeChanged="SizeBig">
+       <StackPanel x:Name="BigActions" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4"/>
       </StackPanel>
      </Grid>
      <Grid x:Name="DetailPanel" Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="14">
-      <Grid ColumnDefinitions="*,Auto">
-       <local:WrapPanel x:Name="PlayerTabs" Spacing="8">
+      <Grid>
+       <local:WrapPanel x:Name="PlayerTabs" Spacing="8" Margin="0,0,48,0">
         <local:PillButton x:Name="UpNext" Content="Warteschlange" Style="{StaticResource Tab}" Click="QueueView"/>
         <local:PillButton x:Name="ShowLyrics" Content="Liedtext" Style="{StaticResource Tab}" Click="LyricsView"/>
         <local:PillButton x:Name="ShowSimilar" Content="Ähnliche Songs" Style="{StaticResource Tab}" Click="SimilarView"/>
         <local:PillButton x:Name="ShowCredits" Content="Credits" Style="{StaticResource Tab}" Click="CreditsView"/>
        </local:WrapPanel>
-       <Button x:Name="CollapseButton" Grid.Column="1" VerticalAlignment="Top" Style="{StaticResource IconButton}" AutomationProperties.Name="Player verkleinern" ToolTipService.ToolTip="Player verkleinern" Click="Back"><FontIcon Glyph="&#xE70D;" FontSize="17"/></Button>
       </Grid>
       <Grid x:Name="QueueArea" Grid.Row="1">
        <ListView x:Name="QueueList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="PickQueue" ContextRequested="QueueContext"
@@ -374,36 +382,7 @@
        </Border>
       </StackPanel>
      </Grid>
-     <!-- Läuft die Musik auf einem anderen Gerät, steht hier statt Cover und Warteschlange nur dessen Titel mit der
-          Steuerung dafür. -->
-     <Grid x:Name="ThereStage" Grid.ColumnSpan="2" Visibility="Collapsed" SizeChanged="SizeThere">
-      <StackPanel x:Name="ThereColumn" HorizontalAlignment="Center" VerticalAlignment="Center" Width="420" Spacing="6">
-       <Border x:Name="ThereArt" CornerRadius="26" Background="#282737" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <Grid><FontIcon Glyph="&#xE8D6;" FontSize="64" Foreground="{StaticResource Accent}"/><Image x:Name="ThereImage" Stretch="UniformToFill"/></Grid>
-       </Border>
-       <local:LinkButton x:Name="ThereTitle" Style="{StaticResource Link}" FontSize="24" FontWeight="SemiBold" Foreground="#F5F5F7" HorizontalAlignment="Center" Margin="0,8,0,0" Click="CurrentAlbum"/>
-       <local:LinkButton x:Name="ThereArtist" Style="{StaticResource Link}" FontSize="16" Foreground="#D8D6E0" HorizontalAlignment="Center" Click="CurrentArtist"/>
-       <Slider x:Name="TherePosition" Minimum="0" Maximum="1" IsThumbToolTipEnabled="False" ValueChanged="SeekThere" Margin="0,8,0,0" AutomationProperties.Name="Position auf dem anderen Gerät"/>
-       <Grid ColumnDefinitions="*,Auto" Margin="0,-8,0,0">
-        <TextBlock x:Name="ThereElapsed" Text="0:00" FontSize="12" Foreground="{StaticResource Muted}"/>
-        <TextBlock x:Name="ThereLeft" Grid.Column="1" Text="0:00" FontSize="12" Foreground="{StaticResource Muted}" AutomationProperties.Name="Restzeit"/>
-       </Grid>
-       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="24">
-        <Button x:Name="TherePrevious" Click="Previous" Style="{StaticResource IconButton}" Width="52" Height="52" CornerRadius="26" VerticalAlignment="Center" AutomationProperties.Name="Zurück auf dem anderen Gerät" ToolTipService.ToolTip="Zurück"><FontIcon Glyph="&#xE892;" FontSize="22"/></Button>
-        <Button x:Name="ThereToggle" Click="BarToggle" Style="{StaticResource IconButton}" Width="64" Height="64" CornerRadius="32" Background="{StaticResource Accent}" Foreground="#151127" AutomationProperties.Name="Wiedergabe oder Pause auf dem anderen Gerät" ToolTipService.ToolTip="Wiedergabe oder Pause"><FontIcon x:Name="TherePlayIcon" Glyph="&#xF5B0;" FontSize="24"/></Button>
-        <Button x:Name="ThereNext" Click="Next" Style="{StaticResource IconButton}" Width="52" Height="52" CornerRadius="26" VerticalAlignment="Center" AutomationProperties.Name="Weiter auf dem anderen Gerät" ToolTipService.ToolTip="Weiter"><FontIcon Glyph="&#xE893;" FontSize="22"/></Button>
-       </StackPanel>
-       <!-- Nur, wenn das Gerät eine Lautstärke meldet. -->
-       <Grid x:Name="ThereVolumeRow" ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="40,4,40,0" Visibility="Collapsed">
-        <Button x:Name="ThereMute" Click="Mute" Style="{StaticResource IconButton}" Width="34" Height="34" AutomationProperties.Name="Ton auf dem anderen Gerät umschalten" ToolTipService.ToolTip="Ton umschalten"><FontIcon x:Name="ThereSpeaker" Glyph="&#xE767;" FontSize="17"/></Button>
-        <Slider x:Name="ThereVolume" Grid.Column="1" Minimum="0" Maximum="100" VerticalAlignment="Center" ValueChanged="ThereVolumeChanged" PointerWheelChanged="VolumeWheel" AutomationProperties.Name="Lautstärke im großen Player"/>
-       </Grid>
-       <local:PillButton x:Name="ThereDevice" Style="{StaticResource Pill}" HorizontalAlignment="Center" Height="40" MinHeight="0" Padding="18,0" Margin="0,8,0,0" Click="ShowDevices">
-        <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE767;" FontSize="14"/><TextBlock x:Name="ThereDeviceName" FontSize="13" FontWeight="SemiBold" MaxWidth="320" TextTrimming="CharacterEllipsis"/></StackPanel>
-       </local:PillButton>
-      </StackPanel>
-      <Button x:Name="ThereCollapse" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource IconButton}" AutomationProperties.Name="Player verkleinern" ToolTipService.ToolTip="Player verkleinern" Click="Back"><FontIcon Glyph="&#xE70D;" FontSize="17"/></Button>
-     </Grid>
+     <Button x:Name="CollapseButton" Grid.ColumnSpan="2" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource IconButton}" AutomationProperties.Name="Player verkleinern" ToolTipService.ToolTip="Player verkleinern" Click="Back"><FontIcon Glyph="&#xE70D;" FontSize="17"/></Button>
     </Grid>
 
     <ScrollViewer x:Name="ViewPane" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed"/>
@@ -540,7 +519,7 @@
      <Button x:Name="Dismiss" Grid.Column="1" Style="{StaticResource IconButton}" Width="34" Height="34" AutomationProperties.Name="Schließen" ToolTipService.ToolTip="Schließen" Click="DismissNotice"><FontIcon Glyph="&#xE711;" FontSize="12"/></Button>
     </Grid>
    </Border>
-   <Border Grid.Row="3" Grid.ColumnSpan="2" Margin="8" CornerRadius="20" Background="{StaticResource BarBrush}" BorderThickness="1" BorderBrush="#18FFFFFF" Padding="14,8,14,8" Tapped="BarTapped">
+   <Border x:Name="BarShell" Grid.Row="3" Grid.ColumnSpan="2" Margin="8" CornerRadius="20" Background="{StaticResource BarBrush}" BorderThickness="1" BorderBrush="#18FFFFFF" Padding="14,8,14,8" Tapped="BarTapped">
     <Grid x:Name="PlayerBar" ColumnDefinitions="*,1.5*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16">
      <Grid x:Name="NowBlock" Grid.RowSpan="2" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center" Background="Transparent" PointerWheelChanged="BarSwipe">
       <Button x:Name="ExpandButton" Click="QueueView" AutomationProperties.Name="Großer Player" ToolTipService.ToolTip="Großer Player" Background="Transparent" BorderThickness="0" Padding="0" CornerRadius="12" PointerEntered="ShowExpandHint" PointerExited="HideExpandHint" GotFocus="ShowExpandHint" LostFocus="HideExpandHint" ContextRequested="CurrentContext">
@@ -576,7 +555,8 @@
      </Grid>
      <StackPanel x:Name="ExtraBlock" Grid.Column="2" Grid.RowSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
       <local:StateButton x:Name="QueueButton" Glyph="&#xE90B;" Style="{StaticResource IconButton}" AutomationProperties.Name="Warteschlange" ToolTipService.ToolTip="Warteschlange" Click="QueueView"/>
-      <Button x:Name="DevicesButton" Style="{StaticResource IconButton}" AutomationProperties.Name="Geräte" ToolTipService.ToolTip="Geräte" Click="ShowDevices"><FontIcon Glyph="&#xE977;" FontSize="17"/></Button>
+      <!-- Läuft die Musik woanders, steht der Name des Geräts gleich daneben. -->
+      <Button x:Name="DevicesButton" Style="{StaticResource IconButton}" AutomationProperties.Name="Geräte" ToolTipService.ToolTip="Geräte" Click="ShowDevices"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE977;" FontSize="17"/><TextBlock x:Name="DeviceLabel" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/></StackPanel></Button>
       <Grid HorizontalAlignment="Right" ColumnDefinitions="40,*" x:Name="SoundPanel" Width="174">
        <Button x:Name="MuteButton" Click="Mute" Style="{StaticResource IconButton}" AutomationProperties.Name="Ton umschalten" ToolTipService.ToolTip="Ton umschalten"><FontIcon x:Name="Speaker" Glyph="&#xE767;" FontSize="17"/></Button>
        <Slider Grid.Column="1" x:Name="Volume" HorizontalAlignment="Stretch" Minimum="0" Maximum="100" Value="70" ValueChanged="VolumeChanged" PointerWheelChanged="VolumeWheel" AutomationProperties.Name="Lautstärke" VerticalAlignment="Center"/>
@@ -586,14 +566,6 @@
      </StackPanel>
     </Grid>
    </Border>
-   <!-- Streifen unter der Leiste, solange sie ein anderes Gerät zeigt. Er sieht in jedem Zustand gleich aus
-        und wächst nicht beim Überfahren: Über die ganze Breite ragte er sonst aus dem Fenster. -->
-   <Button x:Name="MirrorStrip" Grid.Row="4" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="8,-4,8,8" Height="30" MinHeight="0" Padding="16,0" CornerRadius="15" BorderThickness="0" Background="{StaticResource Accent}" Foreground="#151127" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="ShowDevices">
-    <Button.Resources>
-     <SolidColorBrush x:Key="ButtonShade" Color="Transparent"/>
-    </Button.Resources>
-    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" HorizontalAlignment="Right"><FontIcon Glyph="&#xE767;" FontSize="14"/><TextBlock x:Name="MirrorName" Grid.Column="1" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></Grid>
-   </Button>
   </Grid>
    <!-- Musikvideo im Vollbild über allem. -->
   <Grid x:Name="FullVideo" Grid.RowSpan="2" Background="Black" Visibility="Collapsed">

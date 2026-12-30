@@ -197,8 +197,8 @@ public sealed partial class MainWindow
     // Die Angaben zum laufenden Titel stehen im großen Player.
     private void ShowFacts()
     {
-        playerTab=3;
-        if(page=="Player")DisplayPlayer(); else Go("Player",remember:true);
+        (playerTab,bigPanel)=(3,true);
+        if(page=="Player"){ArrangeBig();DisplayPlayer();} else Go("Player",remember:true);
     }
 
     // Menüzeile mit dem Namen klein darunter. Das kann der Standardeintrag nicht, deshalb bekommt sein Textfeld

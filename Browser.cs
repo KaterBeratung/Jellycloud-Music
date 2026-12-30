@@ -76,14 +76,16 @@ public sealed partial class MainWindow
         Grid.SetColumn(Menu,compact ? 0 : 2); Grid.SetRow(Menu,compact ? 1 : 0);
         SettingsButton.HorizontalAlignment=Menu.HorizontalAlignment=compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         AdaptPlayer(width);
-        // Schmal rücken die Reiter des großen Players zusammen, damit keiner in eine zweite Zeile rutscht.
+        // Schmal rücken die Reiter des großen Players zusammen, damit keiner in eine zweite Zeile rutscht. Er hat
+        // keine Seitenleiste; breit steht die Liste neben dem Cover, rechts davon noch der Knopf zum Verkleinern.
+        var tight=(width<860 ? width-96 : (width-70)*11/20-48)<420;
         foreach(var tab in PlayerTabs.Children.OfType<Button>())
         {
-            tab.Padding=new Thickness(bodyWidth<520 ? 7 : 12,0,bodyWidth<520 ? 7 : 12,0);
-            tab.FontSize=bodyWidth<520 ? 13 : 14;
+            tab.Padding=new Thickness(tight ? 7 : 12,0,tight ? 7 : 12,0);
+            tab.FontSize=tight ? 13 : 14;
         }
-        ShowSimilar.Content=bodyWidth<520 ? "Ähnlich" : "Ähnliche Songs";
-        PlayerTabs.Spacing=bodyWidth<520 ? 4 : 8; PlayerTabs.InvalidateMeasure();
+        ShowSimilar.Content=tight ? "Ähnlich" : "Ähnliche Songs";
+        PlayerTabs.Spacing=tight ? 4 : 8; PlayerTabs.InvalidateMeasure();
         SortLabel.Visibility=V(bodyWidth>760);
         Find.Width=bodyWidth<620 ? 150 : bodyWidth<900 ? 190 : 260;
         ShowVideo();
@@ -111,15 +113,12 @@ public sealed partial class MainWindow
         CurrentMore.Visibility = V(width >= 900);
         Shuffle.Visibility = Repeat.Visibility = V(width >= 600);
         if (roomyBar != width >= 600) { roomyBar = width >= 600; UpdateHeart(); }
+        ShowDeviceLabel();
+        ArrangeBig();
         // Breit steht die Meldung mittig über dem Play-Knopf, ohne in die Seitenleiste zu ragen.
         Grid.SetColumn(Alert, narrow ? 1 : 0);
         Grid.SetColumnSpan(Alert, narrow ? 1 : 2);
         Alert.MaxWidth = narrow ? 640 : Math.Min(640, width - 2 * (NavShell.Width + 8) - 24);
-    }
-
-    private void SizeArt()
-    {
-        BigFrame.Width = BigFrame.Height = Math.Clamp(Math.Min(Stage.ActualWidth*.45-60,Stage.ActualHeight-138),60,560);
     }
 
     private void ResetBrowser()
@@ -185,7 +184,7 @@ public sealed partial class MainWindow
         switching=true;
         page=next; detail=item; current=view; detailSort=new(); headerKey="";
         // Video läuft nur, solange man im großen Player gewählt hat.
-        if (next != "Player") { videoMode=false; SetFullScreen(false); }
+        if (next != "Player") { videoMode=false; bigPanel=false; SetFullScreen(false); }
         // Ein geöffneter Mix kann Titel aus dem Netz enthalten.
         if (next == "Detail" && item?.Mix != null) WishAhead(item.Tracks.Take(Prefetch.PerList).Select(t => t.Stream).OfType<CatalogEntry>());
         Search.Text=query;
@@ -286,6 +285,7 @@ public sealed partial class MainWindow
     private void Render()
     {
         BackBar.Visibility=V(trail.Count>0 && page is not ("Home" or "Player"));
+        Dock(page=="Player");
         Adapt(Root.ActualWidth);
         AccountName.Text=SourceName.Text;
         foreach (var b in Tabs.Children.OfType<Button>().Where(b => b.Tag is string))

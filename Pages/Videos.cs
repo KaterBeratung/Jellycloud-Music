@@ -78,21 +78,12 @@ public sealed partial class MainWindow
         VideoBox.Visibility = V(shown);
         BigFrame.Visibility = V(!shown);
         var current = queue.Current;
-        var available = current != null && current.Video == null && VideoOf(current) != null;
+        var available = mirror == null && current != null && current.Video == null && VideoOf(current) != null;
         VideoButton.Visibility = V(available);
         VideoLabel.Text = clip != null || preparing != null ? "Cover zeigen" : "Video ansehen";
-        FullButton.Visibility = V(clip != null);
+        FullButton.Visibility = V(mirror == null && clip != null);
         UpdateVideoWait();
-        // Ein Video braucht Breite: Es bekommt den größeren Teil, schmal steht es allein.
-        var narrow = Root.ActualWidth - NavShell.ActualWidth < 720;
-        Expanded.ColumnDefinitions[0].Width = new GridLength(shown ? 15 : 9, GridUnitType.Star);
-        Expanded.ColumnDefinitions[1].Width = new GridLength(shown ? 9 : 11, GridUnitType.Star);
-        ThereStage.Visibility = V(mirror != null);
-        LargeArt.Visibility = V(mirror == null && (!narrow || shown));
-        DetailPanel.Visibility = V(mirror == null && !(narrow && shown));
-        Grid.SetColumnSpan(LargeArt, narrow && shown ? 2 : 1);
-        Grid.SetColumn(DetailPanel, narrow ? 0 : 1);
-        Grid.SetColumnSpan(DetailPanel, narrow ? 2 : 1);
+        ArrangeBig();
     }
 
     // Bis das Bild wirklich läuft, steht in der schwarzen Fläche, worauf man wartet.
@@ -104,12 +95,6 @@ public sealed partial class MainWindow
         if (pending) VideoWaitText.Text = preparing is { } since
             ? $"Dein Server lädt die Vorschau herunter … {since.Elapsed.TotalSeconds:0} s"
             : "Video wird geladen …";
-    }
-
-    private void SizeVideo(object sender, SizeChangedEventArgs e)
-    {
-        var height = Math.Round(Math.Min(e.NewSize.Width * 9 / 16, Math.Max(120, Expanded.ActualHeight - 190)));
-        if (VideoBox.Height != height) VideoBox.Height = height;
     }
 
     private void FullScreen(object sender, RoutedEventArgs e) => SetFullScreen(FullVideo.Visibility != Visibility.Visible);

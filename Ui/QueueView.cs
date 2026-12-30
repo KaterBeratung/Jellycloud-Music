@@ -9,7 +9,7 @@ using Microsoft.UI.Xaml.Media;
 
 namespace JellycloudMusic;
 
-public enum QueueKind { HistoryTitle, History, Now, Heading, Own, RepeatNote, AutoTitle, Auto, Empty, Room }
+public enum QueueKind { HistoryTitle, History, Now, Heading, Own, RepeatNote, AutoTitle, Auto, There, Empty, Room }
 
 // Eine Zeile der Wiedergabeliste: ein Titel oder etwas dazwischen.
 public sealed class QueueRow(QueueKind kind, Track? track = null)
@@ -47,7 +47,10 @@ public sealed partial class MainWindow
     private readonly ObservableCollection<QueueRow> queueRows = new();
     private readonly QueueRow historyTitle = new(QueueKind.HistoryTitle), heading = new(QueueKind.Heading),
         repeatNote = new(QueueKind.RepeatNote), autoTitle = new(QueueKind.AutoTitle), nothing = new(QueueKind.Empty),
-        room = new(QueueKind.Room);
+        room = new(QueueKind.Room), thereHeading = new(QueueKind.There);
+    // Die Liste des anderen Geräts als Titel von hier, neu nur, wenn sich dort etwas ändert.
+    private string thereKey = "";
+    private Track[] thereTracks = [];
     // Die Überschrift in der Liste und ihre stehende Zwillingsschwester darüber.
     private QueueHeading? inlineHeading, pinnedHeading;
     // Die Liste wird gerade neu gesetzt oder von Hand gezogen.
@@ -113,6 +116,7 @@ public sealed partial class MainWindow
         // Während jemand zieht, bleibt die Liste, wie sie ist.
         if (dragging) { queueDirty = true; return; }
         queueDirty = false;
+        if (mirror is { } clock) { RenderThereQueue(clock.Session); return; }
         if (queue.Current is not { } current) { ClearQueueView(); return; }
         var past = History.Tracks(index);
         // Der laufende Titel steht schon darunter.
@@ -141,12 +145,58 @@ public sealed partial class MainWindow
         roomHeight = Math.Max(0, QueueList.ActualHeight - NowHeight - head - (own.Length + auto.Length) * SongHeight
             - (repeats ? 44 : 0) - (own.Length > 0 && auto.Length > 0 ? 56 : 0) - (empty ? 60 : 0) - 8);
 
+        ShowRows(next);
+        ShowHeadings();
+        ShowRunning(current);
+    }
+
+    // Auf einem anderen Gerät: dessen laufender Titel und was dort folgt. Ein Klick lässt das Gerät dorthin springen.
+    private void RenderThereQueue(PlayerSession there)
+    {
+        var (songs, at) = Device.QueueOf(there);
+        if (QueueKey(there) is var key && key != thereKey)
+        {
+            thereKey = key;
+            thereTracks = songs.Select(s => FromRemote(s) ?? s.Display()).ToArray();
+        }
+        var next = new List<QueueRow> { new(QueueKind.Now, thereTracks[at]), thereHeading };
+        next.AddRange(thereTracks.Skip(at + 1).Select(t => new QueueRow(QueueKind.History, t)));
+        var after = thereTracks.Length - at - 1;
+        if (after == 0) next.Add(nothing);
+        next.Add(room);
+        roomHeight = Math.Max(0, QueueList.ActualHeight - NowHeight - 52 - after * SongHeight - (after == 0 ? 60 : 0) - 8);
+        QueuePin.Visibility = Visibility.Collapsed;
+        ShowRows(next);
+        ShowRunning(thereTracks[at]);
+    }
+
+    private static string QueueKey(PlayerSession there)
+    {
+        var (songs, at) = Device.QueueOf(there);
+        return there.Id + "|" + at + "|" + string.Join('|', songs.Select(s => s.Id));
+    }
+
+    private void PickThere(Track picked)
+    {
+        var at = Array.FindIndex(thereTracks, t => ReferenceEquals(t, picked));
+        if (at < 0 || mirror is not { } clock) return;
+        var target = clock.Session;
+        var songs = Device.QueueOf(target).Songs;
+        if (at >= songs.Length) return;
+        Adopt(target, songs, at, 0);
+        Run(() => SendRemote((api, id) => api.Load(id, songs, at, 0, lifetime.Token)));
+    }
+
+    private void ShowRows(List<QueueRow> next)
+    {
         SyncRows(next);
         foreach (var row in queueRows)
             if (QueueList.ContainerFromItem(row) is ListViewItem { ContentTemplateRoot: Border host }) FillPart(host, row);
-        ShowHeadings();
+    }
 
-        // Beim Öffnen und bei jedem neuen Titel steht der laufende oben, der Verlauf darüber.
+    // Beim Öffnen und bei jedem neuen Titel steht der laufende oben, der Verlauf darüber.
+    private void ShowRunning(Track current)
+    {
         var scroll = queueScroll || !ReferenceEquals(queueTop, current);
         queueScroll = false;
         queueTop = current;
@@ -254,10 +304,17 @@ public sealed partial class MainWindow
                 title.Padding = new Thickness(8, 8, 8, 6);
                 host.Child = title;
                 break;
+            case QueueKind.There:
+                var up = SectionTitle("Wiedergabe fortsetzen", null);
+                up.Padding = new Thickness(8, 14, 8, 8);
+                up.Height = 52;
+                host.Child = up;
+                break;
             case QueueKind.Empty:
                 var note = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Height = 60 };
-                if (Searching) note.Children.Add(new ProgressRing { IsActive = true, Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center });
-                note.Children.Add(new TextBlock { Text = Searching ? "Ähnliche Titel werden gesucht …" : "Danach kommt nichts mehr", VerticalAlignment = VerticalAlignment.Center, Foreground = MutedBrush() });
+                var looking = Searching && mirror == null;
+                if (looking) note.Children.Add(new ProgressRing { IsActive = true, Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center });
+                note.Children.Add(new TextBlock { Text = looking ?"Ähnliche Titel werden gesucht …" : "Danach kommt nichts mehr", VerticalAlignment = VerticalAlignment.Center, Foreground = MutedBrush() });
                 host.Child = note;
                 break;
             case QueueKind.Room:
@@ -318,7 +375,8 @@ public sealed partial class MainWindow
     private void PickQueue(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is not QueueRow { Track: { } track } row) return;
-        if (row.Kind == QueueKind.History) Replay(track);
+        if (mirror != null) { if (row.Kind == QueueKind.History) PickThere(track); }
+        else if (row.Kind == QueueKind.History) Replay(track);
         else if (row.Movable && queue.IndexOf(track) is var i and >= 0) PlayChosen(queue.Pick(i));
     }
 

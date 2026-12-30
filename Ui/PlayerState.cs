@@ -73,7 +73,6 @@ public sealed partial class MainWindow
         Repeat.ActiveGlyph = repeatMode == 2 ? "\uE8ED" : "\uE8EE";
         Repeat.IsActive = repeatMode != 0;
         Label(Repeat, repeatMode switch { 1 => "Warteschlange wird wiederholt", 2 => "Titel wird wiederholt", _ => "Wiederholung aus" });
-        QueueButton.IsActive = page == "Player";
     }
 
     private void SetShuffle(bool on)
@@ -95,7 +94,7 @@ public sealed partial class MainWindow
         CurrentHeart.IsEnabled = false;
         if (Shown is not { } track) CurrentHeart.IsActive = false;
         else Heart(CurrentHeart, track);
-        if (Shown?.Stream is { } entry && server is { LibraryOnly: false }) Cloud(CurrentServer, entry, roomyBar);
+        if (Shown?.Stream is { } entry && server is { LibraryOnly: false }) Cloud(CurrentServer, entry, roomyBar || docked);
         else CurrentServer.Visibility = Visibility.Collapsed;
         ShowTaskbar();
     }
