@@ -1697,5 +1697,11 @@ public static partial class Lang
         ["„{0}“ nicht mehr vorschlagen"] = "Don't suggest “{0}” anymore",
         ["„{0}“ wieder vorschlagen"] = "Suggest “{0}” again",
         ["∞  Endlos weiterspielen"] = "∞  Keep playing endlessly",
+        ["Folgen suchen"] = "Search episodes",
+        ["Keine Treffer."] = "No matches.",
+        ["Neueste Folge"] = "Latest episode",
+        ["Neueste Folge laden"] = "Download latest episode",
+        ["Noch {0} Min."] = "{0} min left",
+        ["Weitere Folgen anzeigen"] = "Show more episodes",
     };
 }

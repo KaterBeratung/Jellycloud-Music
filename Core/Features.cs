@@ -19,8 +19,10 @@ public sealed record Playlist(string Name, string[] TrackIds, bool Manual, bool 
         : !string.IsNullOrWhiteSpace(Name) ? Name : Lang.T("Ohne Namen");
     public override string ToString() => Title;
 }
-public sealed record Show(int Id, string Name, string Author, int EpisodeCount);
-public sealed record Episode(int Id, string Title, string? Filename, double? DurationSeconds, double? PositionSeconds, bool Played);
+public sealed record Show(int Id, string Name, string Author, int EpisodeCount, string? ArtworkUrl = null, string? FeedUrl = null);
+// ArtworkUrl: das eigene Bild der Folge. Der Server nennt keins, es kommt aus dem Feed.
+public sealed record Episode(int Id, string Title, string? Filename, double? DurationSeconds, double? PositionSeconds, bool Played,
+    string? Guid = null, string? EnclosureUrl = null, string? ArtworkUrl = null);
 public sealed record Lyrics(string? Plain, string? Synced);
 public sealed record Job(JsonElement Song, string Status, double? Progress, string? Message)
 {

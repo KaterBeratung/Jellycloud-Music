@@ -134,7 +134,7 @@ public sealed partial class MainWindow
             var picture = new Image { Stretch = Stretch.UniformToFill };
             if (video.Poster != null) ShowPoster(picture, video.Title, kit.Api, video.Poster, kit.Ct);
             else picture.Source = Fallback(video.Title);
-            wall.Children.Add(VideoCard(picture, video.Title, video.Artist, () => PlayVideos(shown, at), null));
+            wall.Children.Add(VideoCard(picture, video.Title, video.Artist, video.Duration, () => PlayVideos(shown, at), null));
         }
         kit.Add(wall);
     });
@@ -170,8 +170,7 @@ public sealed partial class MainWindow
                 load.Click += (_, _) => { if (load.Content is PathIcon) Run(() => SaveVideo(hit, load), load); };
                 corner = load;
             }
-            var seconds = hit.Duration > 0 ? " · " + Track.Clock(hit.Duration) : "";
-            wall.Children.Add(VideoCard(picture, hit.Title, hit.Artist + seconds, () => Watch(hit), corner));
+            wall.Children.Add(VideoCard(picture, hit.Title, hit.Artist, hit.Duration, () => Watch(hit), corner));
         }
         kit.Add(wall);
     });
@@ -244,7 +243,7 @@ public sealed partial class MainWindow
     }
 
     // Wie die Albumkacheln, nur im Format des Videos.
-    private FrameworkElement VideoCard(Image picture, string title, string subtitle, Action play, FrameworkElement? corner)
+    private FrameworkElement VideoCard(Image picture, string title, string subtitle, double seconds, Action play, FrameworkElement? corner)
     {
         var cover = new Border { Width = VideoWidth, Height = VideoHeight, CornerRadius = new CornerRadius(CardRadius), Background = Ink(30, 30, 38), Child = picture };
         var button = new Button
@@ -252,7 +251,8 @@ public sealed partial class MainWindow
             Padding = new Thickness(0), CornerRadius = cover.CornerRadius, Content = cover,
             Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0)
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title + ", " + subtitle);
+        var length = seconds > 0 ? Track.Clock(seconds) : "";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, string.Join(", ", new[] { title, subtitle, length }.Where(x => x.Length > 0)));
         button.Click += (_, _) => play();
         var card = new StackPanel
         {
@@ -272,6 +272,14 @@ public sealed partial class MainWindow
         start.Click += (_, _) => play();
         var art = new Grid();
         art.Children.Add(button);
+        // Die Länge als Schild unten rechts auf dem Bild; beim Zeigen liegt der Play-Knopf darüber.
+        if (length.Length > 0)
+            art.Children.Add(new Border
+            {
+                Background = Ink(10, 10, 14, 200), CornerRadius = new CornerRadius(6), Padding = new Thickness(6, 1, 6, 2), Margin = new Thickness(0, 0, 8, 8),
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false,
+                Child = new TextBlock { Text = length, FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Ink(245, 245, 247) }
+            });
         art.Children.Add(start);
         if (corner != null)
         {

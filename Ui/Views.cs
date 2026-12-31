@@ -14,6 +14,17 @@ public sealed partial class MainWindow
 
     private void Open(View view) => Go("View", remember: true, view: view);
 
+    // Das Bild, dessen Farben hinter einer Seite aus dem Baukasten liegen; sonst bleibt es beim ruhigen Grund.
+    private Track? viewArt;
+
+    private void ShowViewArt(Track? art)
+    {
+        viewArt = art;
+        if (page != "View" || art == null) return;
+        ShowCover(Backdrop, art);
+        Backdrop.Opacity = .36;
+    }
+
     // Jede Aktion eines Knopfs läuft hier durch.
     private async void Run(Func<Task> action, Control? source = null)
     {

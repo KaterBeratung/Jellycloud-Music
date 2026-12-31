@@ -14,7 +14,7 @@ public sealed partial class MainWindow
     private string? heartId;
 
     private static Shelf[] ShowShelves(Show[] data) =>
-        data.Select(s=>new Shelf(s.Name,s.EpisodeCount==1 ? Lang.T("1 Folge") : s.EpisodeCount+Lang.T(" Folgen"),[],Podcast:s)).ToArray();
+        data.Select(s=>new Shelf(s.Name,s.Author.Length>0 ? s.Author : s.EpisodeCount==1 ? Lang.T("1 Folge") : s.EpisodeCount+Lang.T(" Folgen"),[],Podcast:s)).ToArray();
 
     private static bool SameLists(Playlist[] a, Playlist[] b) => a.Length==b.Length
         && a.Zip(b).All(p=>p.First.TrackIds.SequenceEqual(p.Second.TrackIds) && p.First with {TrackIds=[]} == p.Second with {TrackIds=[]});
@@ -333,7 +333,7 @@ public sealed partial class MainWindow
     }
     private async void DownloadEpisode(Track t,bool play)
     {
-        if(t.Podcast is not { } ep || server is not { } api || detail?.Podcast is not { } show)return;
+        if(t.Podcast is not { } ep || server is not { } api || shows.FirstOrDefault(s=>s.Name==t.Artist)?.Podcast is not { } show)return;
         if(!await Confirm(Lang.T("Folge auf dem Server speichern?"),t.Title,Lang.T("Laden")) || server!=api)return;
         var ct=view.Token;
         try
@@ -341,10 +341,10 @@ public sealed partial class MainWindow
             Message(Notice,Lang.T("Folge wird geladen …"));
             var downloaded=await api.FetchEpisode(ep.Id,ct);
             if(ct.IsCancellationRequested || server!=api)return;
-            var updated=Music.EpisodeTrack(show,downloaded);
-            detail=detail with {Tracks=detail.Tracks.Select(x=>x.Id==t.Id?updated:x).ToArray()};
-            Filter(); Message(Notice);
-            if(play && downloaded.Filename!=null)PlayFrom(updated);
+            // Die Antwort kennt das Bild aus dem Feed nicht.
+            var updated=Music.EpisodeTrack(show,downloaded with { ArtworkUrl=ep.ArtworkUrl });
+            Message(Notice);
+            if(play && downloaded.Filename!=null) { queue.Set([updated],updated); PlayChosen(updated); }
         }
         catch(Exception ex){if(!ct.IsCancellationRequested)HandleError(ex);}
     }

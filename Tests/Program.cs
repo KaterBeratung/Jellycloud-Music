@@ -2266,6 +2266,41 @@ static async Task TasteMixChecks()
     Check(coverNone is { Bytes.Length: 0, Elsewhere: null } && coverPlain is { Bytes.Length: 0, Elsewhere: null }, "Beobachtung: ohne Bild oder ohne HTTPS bleibt es leer");
 }
 
+// Podcast-Bilder: die Sendung vom Server, die Folgen aus dem Feed.
+{
+    const string feed = "https://cast.example.test/shows/feed.xml";
+    Check(PodcastArt.Address("https://b.example.test/a.jpg?x=1", feed) == "https://b.example.test/a.jpg?x=1"
+        && PodcastArt.Address(" http://b.example.test/a.jpg ", null) == "http://b.example.test/a.jpg"
+        && PodcastArt.Address("//b.example.test/a.jpg", null) == "https://b.example.test/a.jpg"
+        && PodcastArt.Address("/img/a.jpg", feed) == "https://cast.example.test/img/a.jpg"
+        && PodcastArt.Address("a.jpg", feed) == "https://cast.example.test/shows/a.jpg"
+        && PodcastArt.Address("a.jpg", null) == null && PodcastArt.Address("file:///c:/a.jpg", feed) == null
+        && PodcastArt.Address("", feed) == null && PodcastArt.Address(null, feed) == null,
+        "Podcast-Bild: http, ohne Schema und neben dem Feed, aber nichts außerhalb des Netzes");
+    const string xml = """
+        <?xml version="1.0"?>
+        <rss xmlns:itunes="http://www.itunes.com/DTDs/PodCast-1.0.dtd"><channel><itunes:image href="https://b.example.test/sendung.jpg"/>
+        <item><guid> eins </guid><enclosure url="https://t.example.test/1.mp3" type="audio/mpeg"/><itunes:image href="eins.jpg"/></item><item><guid>zwei</guid><enclosure url="https://t.example.test/2.mp3"/><itunes:image href="https://b.example.test/zwei.jpg"/></item>
+        <item><guid>drei</guid><enclosure url="https://t.example.test/3.mp3"/></item>
+        <item><guid>kaputt &</guid></item></channel></rss>
+        """;
+    var images = PodcastArt.Read(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)), feed);
+    Episode Ep(int id, string guid, string? file = null) => new(id, "Folge " + id, null, 60, 0, false, guid, file);
+    var dressed = PodcastArt.Dress([Ep(1, "eins"), Ep(2, "anders", "https://t.example.test/2.mp3"), Ep(3, "drei"), Ep(4, "vier")], images);
+    Check(dressed[0].ArtworkUrl == "https://cast.example.test/shows/eins.jpg" && dressed[1].ArtworkUrl == "https://b.example.test/zwei.jpg"
+        && dressed[2].ArtworkUrl == null && dressed[3].ArtworkUrl == null,
+        "Podcast-Feed: je Folge ihr Bild über GUID oder Tondatei, auch wenn der Feed weiter unten beschädigt ist");
+    var cast = new Show(7, "Sendung", "Haus", 4, "https://b.example.test/sendung.jpg", feed);
+    Check(Music.EpisodeTrack(cast, dressed[0]).CoverUrl == dressed[0].ArtworkUrl && Music.EpisodeTrack(cast, dressed[2]).CoverUrl == cast.ArtworkUrl
+        && Music.EpisodeTrack(cast with { ArtworkUrl = "" }, dressed[2]).CoverUrl == null
+        && new Shelf("Sendung", "", [Music.EpisodeTrack(cast, dressed[0])], Podcast: cast).Art?.CoverUrl == cast.ArtworkUrl
+        && new Shelf("Sendung", "", [], Podcast: cast with { ArtworkUrl = null }).Art == null,
+        "Podcast-Cover: die Folge ihr eigenes, sonst das der Sendung; die Sendung immer ihres");
+    var stored = JsonSerializer.Deserialize<Episode>("""{"id":1,"title":"a","guid":"eins","enclosure_url":"https://t.example.test/1.mp3","published_at":""}""",
+        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower })!;
+    Check(stored is { Guid: "eins", EnclosureUrl: "https://t.example.test/1.mp3", ArtworkUrl: null }, "Folge vom Server mit GUID und Tondatei lesen");
+}
+
 // Löschen: nur Dateien der eigenen Mediathek, in Paketen zu 200, mit Papierkorb oder endgültig.
 {
     Track Doomed(int i, string? name = null) => new("r" + i, "Titel " + i, "A", "B", 1) { File = (name ?? "f" + i) + ".mp3" };

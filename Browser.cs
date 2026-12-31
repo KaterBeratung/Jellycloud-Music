@@ -207,6 +207,7 @@ public sealed partial class MainWindow
         // Beim Öffnen steht in der Wiedergabeliste der laufende Titel oben.
         if (next=="Player" && page!="Player") queueScroll=true;
         switching=true;
+        viewArt=null;
         page=next; detail=item; current=view; detailSort=new(); headerKey="";
         // Video läuft nur, solange man im großen Player gewählt hat.
         if (next != "Player") { videoMode=false; bigPanel=false; SetFullScreen(false); }
@@ -370,7 +371,7 @@ public sealed partial class MainWindow
             return;
         }
         if(page=="Settings") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; ShowSettings(); Pin(Lang.T("Einstellungen"),SettingsTitle); return; }
-        if(page=="View") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; return; }
+        if(page=="View") { ShowCover(Backdrop,viewArt ?? library.FirstOrDefault()); Backdrop.Opacity=viewArt==null ? .16 : .36; return; }
         ShowCover(Backdrop,detail?.Art ?? library.FirstOrDefault());
         // Ohne eigenes Bild liegt die Kachel einer Playlist auf ruhigem, dunklem Grund.
         var plain=page=="Detail" && detail?.List is {} shown && !OwnPicture(detail) && MixCovers.OfPlaylist(shown.Name,shown.Cover)==null;
@@ -593,20 +594,10 @@ public sealed partial class MainWindow
     }
 
     private void OpenShelf(object sender,ItemClickEventArgs e)=>Enter((Shelf)e.ClickedItem);
-    private async void Enter(Shelf item)
+    private void Enter(Shelf item)
     {
-        if(item.Podcast is { } show && server is { } api)
-        {
-            var ct=view.Token;
-            try
-            {
-                Message(Notice,Lang.T("Folgen werden geladen …"));
-                var episodes=await api.Episodes(show.Id,ct);
-                if(ct.IsCancellationRequested)return;
-                item=item with {Tracks=episodes.Select(e=>Music.EpisodeTrack(show,e)).ToArray()};
-            }
-            catch(Exception ex){if(!ct.IsCancellationRequested) HandleError(ex);return;}
-        }
+        // Eine Sendung hat ihre eigene Seite.
+        if(item.Podcast is { } show && server != null) { Open(PodcastView(show.Id)); return; }
         Go("Detail",item,true);
     }
     private static readonly BitmapImage?[] sleeves=new BitmapImage?[8];

@@ -48,6 +48,10 @@ public sealed partial class MainWindow
         public StackPanel Hero(string kicker, string title, string subtitle, string? image, bool round, params UIElement[] actions) =>
             Hero(kicker, title, subtitle, Cover(image, title, 156, round), actions);
 
+        // Kopf mit so großem Bild wie auf den Album-Seiten.
+        public StackPanel LargeHero(string kicker, string title, string subtitle, string? image, params UIElement[] actions) =>
+            Hero(kicker, title, subtitle, Cover(image, title, Math.Clamp(window.Stage.ActualWidth * .24, 110, 220)), actions);
+
         // Kopf von Top 100 und Genre-Mix mit dem selbst gezeichneten Cover, so groß wie auf den Playlist-Seiten.
         public StackPanel Hero(string kicker, string title, string subtitle, MixStyle style)
         {
@@ -190,11 +194,25 @@ public sealed partial class MainWindow
         {
             var image = new Image { Stretch = Stretch.UniformToFill, Width = size, Height = size };
             var source = url;
-            if (source != null && source.StartsWith("//", StringComparison.Ordinal)) source = "https:" + source;
-            if (source != null && source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-                window.ShowWebCover(image, source, (int)(size * 2));
+            // Podcast-Feeds nennen ihre Bilder auch ohne https.
+            if (PodcastArt.Address(source, null) is { } address)
+                window.ShowWebCover(image, address, (int)(size * 2));
             else image.Source = Fallback(seed);
             return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(round ? size / 2 : size > 100 ? 18 : 10), Child = image, VerticalAlignment = VerticalAlignment.Center };
+        }
+
+        // Für lange Listen: Das Bild wird erst geholt, wenn die Zeile in die Nähe des Sichtbaren kommt.
+        public UIElement LaterCover(string? url, string seed, double size = 46)
+        {
+            var image = new Image { Stretch = Stretch.UniformToFill, Width = size, Height = size, Source = Fallback(seed) };
+            var asked = url == null;
+            image.EffectiveViewportChanged += (_, e) =>
+            {
+                if (asked || e.BringIntoViewDistanceY > 600) return;
+                asked = true;
+                window.ShowWebCover(image, url!, (int)(size * 2));
+            };
+            return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(10), Child = image, VerticalAlignment = VerticalAlignment.Center };
         }
 
         // Rundes Bild eines Künstlers: sein Foto vom Server, ersatzweise ein eigenes Cover.

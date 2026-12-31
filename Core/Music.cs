@@ -6,7 +6,8 @@ namespace JellycloudMusic.Core;
 // Mix: Name eines Mixes aus „Für dich gemixt“, sonst leer.
 public sealed record Shelf(string Name, string Subtitle, Track[] Tracks, Playlist? List = null, Show? Podcast = null, bool Portrait = false, string? Mix = null)
 {
-    public Track? Art => Tracks.FirstOrDefault(x => x.HasCover) ?? Tracks.FirstOrDefault();
+    // Ein Podcast zeigt das Bild der Sendung, nicht das irgendeiner Folge.
+    public Track? Art => Podcast != null ? Music.ShowArt(Podcast) : Tracks.FirstOrDefault(x => x.HasCover) ?? Tracks.FirstOrDefault();
     public override string ToString() => Name + ", " + Subtitle;
 }
 
@@ -62,7 +63,12 @@ public static class Music
 
     public static Track EpisodeTrack(Show show, Episode e) =>
         new($"episode-{e.Id}",e.Title,show.Name,"Podcast",e.DurationSeconds ?? 0,
-            Codec:e.Filename is null ? Lang.T("Laden") : "Podcast") {Podcast=e};
+            Codec:e.Filename is null ? Lang.T("Laden") : "Podcast")
+        { Podcast = e, CoverUrl = PodcastArt.Address(e.ArtworkUrl, show.FeedUrl) ?? PodcastArt.Address(show.ArtworkUrl, show.FeedUrl) };
+
+    // Das Bild einer Sendung in der Form, in der Kacheln und Kopf ihre Cover nehmen; ohne Bild nichts.
+    public static Track? ShowArt(Show show) => PodcastArt.Address(show.ArtworkUrl, show.FeedUrl) is { } url
+        ? new Track("show-" + show.Id, show.Name, show.Name, "Podcast", 0) { CoverUrl = url } : null;
 }
 
 public sealed record Line(double Seconds, string Words)

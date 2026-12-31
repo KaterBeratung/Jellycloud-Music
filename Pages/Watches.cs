@@ -57,6 +57,11 @@ public sealed partial class MainWindow
         await AddWatch(url, "artist", match.Str("name"));
     }
 
+    // Das Bild einer beobachteten Sendung steht bei den Abos.
+    private string? ShowPicture(JsonElement watch) => shows.Select(s => s.Podcast!).FirstOrDefault(s =>
+        s.FeedUrl == watch.Str("spotify_id") || s.FeedUrl == watch.Str("url") || s.Name == watch.Str("name")) is { } show
+            ? Music.ShowArt(show)?.CoverUrl : null;
+
     private View WatchesView() => new("Watches", async kit =>
     {
         var watches = (await kit.Api.Get("api/monitor/playlists", kit.Ct)).Items();
@@ -132,7 +137,7 @@ public sealed partial class MainWindow
             if (kind == "artist")
                 more.Insert(0, (Lang.T("Veröffentlichungen"), async () => { if (await EnsureWeb()) Open(ReleasesView(id, name)); }));
             kit.Row(card, name, string.Join("  ·  ", parts),
-                kind switch { "artist" => kit.Face(name), "playlist" => kit.WatchCover(id, watch.Str("url"), name), _ => kit.Cover((string?)null, name, 44) }, null,
+                kind switch { "artist" => kit.Face(name), "playlist" => kit.WatchCover(id, watch.Str("url"), name), _ => kit.Cover(ShowPicture(watch), name, 44) }, null,
                 kit.Button(Lang.T("Jetzt prüfen"), () => Change(async () =>
                 {
                     await kit.Api.Post("api/monitor/playlists/" + id + "/check", null, kit.Ct);
