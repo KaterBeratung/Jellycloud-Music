@@ -163,6 +163,12 @@ public sealed partial class MainWindow
                 next.Media = MediaSource.CreateFromStorageFile(saved);
                 next.Cached = saved.Path;
             }
+            else if (Economize(track) && server is { } thrifty && await Economical(thrifty, track, ct) is { } small)
+            {
+                (next.Relay, next.Keeping, next.Cached, next.Buffer) = (small.Relay, small.Keeping, small.Cached, small.Buffer);
+                next.Media = small.Media;
+                ct.ThrowIfCancellationRequested();
+            }
             else if (track.Stream == null && server is { CanSign: true } signing)
             {
                 var url = await signing.StreamAsync(track, ct);

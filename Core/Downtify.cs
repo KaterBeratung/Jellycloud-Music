@@ -372,12 +372,32 @@ public sealed partial class Downtify : IDisposable
             await VerifyAsync(ct);
             return sonic.StreamAddress(track);
         }
-        var path = "/" + AudioPath(track);
-        var result = await Send<Signed>("api/v1/sign", ct,
-            new { items = new[] { new { path } }, ttl = 14400 });
+        return await Sign(new { path = "/" + AudioPath(track) }, "/" + AudioPath(track), ct);
+    }
+
+    private async Task<Uri> Sign(object item, string path, CancellationToken ct)
+    {
+        var result = await Send<Signed>("api/v1/sign", ct, new { items = new[] { item }, ttl = 14400 });
         var url = result.Urls?.FirstOrDefault();
         if (url == null || !url.StartsWith(path + "?", StringComparison.Ordinal)) throw new JsonException();
         return new Uri(http.BaseAddress!, url[1..]);
+    }
+
+    // Sparsam: derselbe Titel als AAC mit 256 kbit/s, wie der Server ihn auch für andere Geräte umwandelt.
+    private const string Compact = "?format=aac&bitrate=256";
+
+    // null: Dieser Server wandelt nicht um. Gefragt wird nach dem ersten Byte; dabei legt er die Fassung schon an.
+    public async Task<Uri?> CompactAsync(Track track, CancellationToken ct)
+    {
+        if (sonic != null)
+        {
+            await VerifyAsync(ct);
+            return sonic.CompactAddress(track);
+        }
+        var path = "/" + AudioPath(track);
+        var url = await Sign(new { path, @params = new { format = "aac", bitrate = "256" } }, path, ct);
+        using var probe = await OpenStream(url, "bytes=0-0", ct);
+        return probe.IsSuccessStatusCode ? url : null;
     }
 
     // Dieselbe Adresse, die der Player selbst holen würde, samt Ausschnitt; die Antwort geht unverändert zurück.
@@ -410,9 +430,9 @@ public sealed partial class Downtify : IDisposable
     public Task<byte[]> CoverAsync(Track t, CancellationToken ct, int size = 300) =>
         sonic != null ? sonic.Cover(t.CoverId ?? t.Id, size, ct) : http.GetByteArrayAsync(Route(t, "cover") + "?size=" + size, ct);
 
-    public async Task<(byte[] Bytes, string Type)> AudioAsync(Track t, CancellationToken ct)
+    public async Task<(byte[] Bytes, string Type)> AudioAsync(Track t, CancellationToken ct, bool compact = false)
     {
-        using var response = await http.GetAsync(AudioPath(t), HttpCompletionOption.ResponseHeadersRead, ct);
+        using var response = await http.GetAsync(AudioPath(t) + (compact ? Compact : ""), HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
         const int limit = 96 * 1024 * 1024;
         if (response.Content.Headers.ContentLength is not (>= 1 and <= limit))

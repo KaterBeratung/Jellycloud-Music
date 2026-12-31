@@ -1296,6 +1296,124 @@ Check(MixCovers.OfPlaylist("Top 100 Global", "cover.jpg")?.Motif == MixMotif.Glo
     && MixCovers.OfPlaylist("Hip-Hop-Mix · 01.03", null)?.Label == "Hip-Hop" && MixCovers.OfPlaylist("Pop-Mix · 28.12.", "cover.jpg") == null
     && MixCovers.OfPlaylist("Pop-Mix", "") == null && MixCovers.OfPlaylist("Meine Top 100", "") == null, "Mix-Cover: geladene Playlists, eigene Bilder bleiben");
 
+// Offline-Playlists aktuell halten, „Zuletzt gehört“, Suchverlauf und Daten sparen.
+{
+    var folder = Path.Combine(Path.GetTempPath(), "jc-merken-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var account = new Session("https://music.example.test/", "srv", "anna", "token");
+        var copies = new Offline(account, folder);
+        var a = new Track("a", "Eins", "Band", "Album", 100, false) { Codec = "MP3", File = "Band/Eins.mp3" };
+        var b = a with { Id = "b", Title = "Zwei" };
+        var c = a with { Id = "c", Title = "Drei" };
+        var fromWeb = a with { Id = "netz", Video = new MusicVideo("Eins", "Band", 100, "v") };
+        (string, IEnumerable<Track>)[] lists = [("Fahrt", [a, b, fromWeb]), ("Abend", [b, c])];
+        Check(copies.Missing(lists, new HashSet<string>()).Length == 0 && copies.Marked().Lists.Count == 0, "Offline: ohne Haken wird nichts nachgeladen");
+        copies.Change(m => m.Lists.Add("Fahrt"));
+        Check(copies.Missing(lists, new HashSet<string>()).Select(t => t.Id).SequenceEqual(["a", "b"]),
+            "Offline: es fehlt, was in der gemerkten Playlist steht und in der Mediathek liegt");
+        copies.Change(m => m.Lists.Add("Abend"));
+        copies.Change(m => m.Removed.Add("a"));
+        Check(copies.Missing(lists, new HashSet<string> { "c" }).Select(t => t.Id).SequenceEqual(["b"]),
+            "Offline: selbst Entferntes und Fehlgeschlagenes bleibt weg, Doppeltes zählt einmal");
+        var again = new Offline(account, folder).Marked();
+        Check(again.Lists.SetEquals(["Fahrt", "Abend"]) && again.Removed.SetEquals(["a"]) && copies.Size() == 0 && !copies.Any
+            && new Offline(account with { User = "ben" }, folder).Marked().Lists.Count == 0, "Offline: Haken bleiben je Konto und zählen nicht als Speicher");
+        var markFile = Directory.GetFiles(copies.Folder).Single();
+        Check(!System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(markFile)).Contains("Fahrt"), "Offline: Merkliste liegt versiegelt");
+        copies.Change(m => { m.Lists.Clear(); m.Removed.Clear(); });
+        Check(!File.Exists(markFile), "Offline: leere Merkliste verschwindet");
+
+        var file = Memory.File(folder, "Recent", "srv", "anna");
+        Check(file != Memory.File(folder, "Recent", "srv", "ben") && file != Memory.File(folder, "Recent", "anders", "anna")
+            && file != Memory.File(folder, "Searches", "srv", "anna") && !Path.GetFileName(file).Contains("anna"), "Gemerktes je Server und Benutzer");
+        var recent = new List<RecentSong>();
+        Listened.Add(recent, a);
+        Listened.Add(recent, b);
+        Listened.Add(recent, a);
+        Check(recent.Select(x => x.Id).SequenceEqual(["a", "b"]), "Zuletzt gehört: nochmal Gehörtes rückt nach vorn");
+        Memory.Save(file, recent);
+        Check(Memory.Load<RecentSong>(file).SequenceEqual(recent), "Zuletzt gehört übersteht einen Neustart");
+        var found = Listened.Find(recent, [a, b, c], out var renamed);
+        Check(found.Select(t => t.Id).SequenceEqual(["a", "b"]) && !renamed, "Zuletzt gehört: bekannte Kennungen");
+        // Der Server hat neue Kennungen vergeben, und „a“ meint jetzt ein anderes Lied.
+        Track[] rescanned = [a with { Id = "a2" }, b with { Id = "b2" }, c with { Id = "a", Title = "Fremd", Artist = "Sonstwer" }];
+        found = Listened.Find(recent, rescanned, out renamed);
+        Check(found.Select(t => t.Id).SequenceEqual(["a2", "b2"]) && renamed && recent.Select(x => x.Id).SequenceEqual(["a2", "b2"]),
+            "Zuletzt gehört: nach neuen Kennungen über Titel, Künstler und Album wiedergefunden");
+        found = Listened.Find(recent, [a with { Id = "a2", Title = "Eins (2024)" }], out renamed);
+        Check(found.Single().Title == "Eins (2024)" && renamed && recent[0].Title == "Eins (2024)" && recent.Count == 2,
+            "Zuletzt gehört: umbenannter Titel bleibt, Fehlendes wird nur nicht gezeigt");
+        var passing = new Dictionary<string, Track> { ["netz"] = fromWeb };
+        Listened.Add(recent, fromWeb);
+        Check(Listened.Find(recent, [], out _, passing).Single().Id == "netz", "Zuletzt gehört: Titel aus dem Netz in derselben Sitzung");
+        for (var i = 0; i < Listened.Limit + 5; i++) Listened.Add(recent, a with { Id = "n" + i, Title = "Nr. " + i });
+        Check(recent.Count == Listened.Limit, "Zuletzt gehört ist begrenzt");
+        Memory.Save(file, new List<RecentSong>());
+        Check(!File.Exists(file) && Memory.Load<RecentSong>(file).Count == 0, "Leeres Gedächtnis löscht die Datei");
+
+        var searches = new List<string>();
+        Check(!Searches.Add(searches, "  ") && !Searches.Add(searches, null) && Searches.Add(searches, " Muse ") && !Searches.Add(searches, "Muse"),
+            "Suchverlauf: Leeres und Gleiches ändert nichts");
+        for (var i = 1; i <= 9; i++) Searches.Add(searches, "Begriff " + i);
+        Searches.Add(searches, "begriff 3");
+        Check(searches.Count == 8 && searches[0] == "begriff 3" && searches.Count(x => x.EndsWith('3')) == 1 && !searches.Contains("Muse"),
+            "Suchverlauf: die letzten acht, ohne Doppelte");
+
+        Check(Thrift.Large(a with { Codec = "FLAC" }) && Thrift.Large(a with { Codec = null, File = "x/y.AIFF" }) && Thrift.Large(a with { Bitrate = 320_000 })
+            && !Thrift.Large(a with { Bitrate = 256_000 }) && !Thrift.Large(a with { Bitrate = 281_000 }) && !Thrift.Large(a),
+            "Daten sparen: nur verlustfrei oder über 281 kbit/s");
+    }
+    finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+}
+
+// Gesperrte Künstler, Künstlerfoto, Versatz und die kleine Fassung.
+{
+    Check(Downtify.ArtistKey("  AC/DC. ") == "acdc" && Downtify.ArtistKey("Die   Ärzte") == "die ärzte" && Downtify.ArtistKey("GROẞ") == "gross",
+        "Gesperrte Künstler: Namen wie beim Server verglichen");
+    var server = new Recording();
+    using var client = new Downtify("https://demo.invalid/", server);
+    server.Body = """[{"name":"AC/DC","blocked_at":"2026-01-01"},{"name":""},null]""";
+    Check((await client.Blocked(default)).Single() is { Name: "AC/DC", Key: "acdc" }, "Gesperrte Künstler lesen");
+    server.Body = "{}";
+    await client.Block("Ärger & Co", default);
+    await client.Unblock("Ärger & Co", default);
+    Check(server.Asked is [_, "POST /api/discover/blocked {\"name\":\"\\u00C4rger \\u0026 Co\"}", "DELETE /api/discover/blocked?name=%C3%84rger%20%26%20Co "],
+        "Künstler sperren und freigeben");
+    server.Asked.Clear();
+    server.Body = """{"Band":{"photo_url":"/downloads/.art/x.jpg","photo_version":7},"Ohne":{"photo_url":null,"photo_version":0}}""";
+    var photos = await client.ArtistPhotos(Enumerable.Range(0, 301).Select(i => "K" + i).ToArray(), default);
+    Check(server.Asked.Count == 2 && photos.Single() is { Key: "Band", Value: { Url: "/downloads/.art/x.jpg", Version: 7 } },
+        "Künstlerfotos gebündelt, nur gespeicherte");
+    server.Asked.Clear();
+    server.Body = """[{"source":"deezer","name":"Band","image_url":"https://example.test/a.jpg"},{"source":"x","name":"y","image_url":"http://example.test/b.jpg"}]""";
+    var choice = (await client.ArtistPhotoChoices("Band", default)).Single();
+    server.Body = "{}";
+    await client.SetArtistPhoto("Band", choice, default);
+    await client.UploadArtistPhoto("Band", [1, 2, 3], "image/png", default);
+    await client.ResetArtistPhoto("Band", default);
+    await client.ShiftLyrics("Band/Eins.mp3", -1500, default);
+    Check(server.Asked[1].StartsWith("POST /api/artists/art/from_url ") && server.Asked[1].Contains("\"kind\":\"photo\"") && server.Asked[1].Contains("\"source\":\"deezer\"")
+        && server.Asked[2].StartsWith("POST /api/artists/art/upload?name=Band&kind=photo ") && server.Asked[3].StartsWith("DELETE /api/artists/art?name=Band&kind=photo ")
+        && server.Asked[4] == "POST /api/library/lyrics/offset {\"file\":\"Band/Eins.mp3\",\"offset_ms\":-1500}",
+        "Künstlerfoto setzen, hochladen, zurücksetzen und Versatz speichern");
+
+    server.Asked.Clear();
+    var flac = new Track("t1", "Eins", "Band", "Album", 100, false) { Codec = "FLAC" };
+    server.Body = """{"urls":["/api/v1/tracks/t1/stream?format=aac&bitrate=256&sig=1"]}""";
+    var small = await client.CompactAsync(flac, default);
+    Check(small?.PathAndQuery.Contains("format=aac&bitrate=256") == true && server.Asked[0].StartsWith("POST /api/v1/sign ")
+        && server.Asked[0].Contains("\"format\":\"aac\"") && server.Asked[1].StartsWith("GET /api/v1/tracks/t1/stream?format=aac"),
+        "Daten sparen: signierte AAC-Fassung");
+    server.Status = url => url.Contains("/stream") ? HttpStatusCode.NotImplemented : HttpStatusCode.OK;
+    Check(await client.CompactAsync(flac, default) == null, "Daten sparen: ohne Umwandlung bleibt das Original");
+    server.Status = null;
+    server.Asked.Clear();
+    server.Body = "abc";
+    await client.AudioAsync(flac, default, compact: true);
+    Check(server.Asked.Single().StartsWith("GET /api/v1/tracks/t1/stream?format=aac&bitrate=256 "), "Daten sparen auch ohne signierte Adressen");
+}
+
 if (args.Contains("--fixture"))
 {
     using var client = new Downtify("http://127.0.0.1:45819");
@@ -1961,6 +2079,9 @@ static async Task TasteMixChecks()
     Check(play.Query.Contains("format=mp3") && play.Query.Contains("maxBitRate=192") && raw.Query.Contains("format=raw")
         && raw.AbsolutePath == "/rest/stream", "Subsonic: umwandeln nur, was nötig ist");
     Check(Offline.Ext(opener) == ".mp3" && Offline.Ext(songs[1]) == ".flac", "Offline: umgewandelte Titel heißen wie ihr Format");
+    var thin = await mine.CompactAsync(songs[1], default);
+    Check(thin!.AbsolutePath == "/rest/stream" && thin.Query.Contains("format=mp3") && thin.Query.Contains("maxBitRate=256"),
+        "Subsonic: Daten sparen als MP3 mit 256 kbit/s");
     await mine.CoverAsync(opener, default, 300);
     Check(sonic.Asked[^1] is { Method: "getCoverArt" } art && art.Query["id"] == "al-0", "Subsonic: Cover über die Cover-Kennung");
 
@@ -2315,6 +2436,20 @@ sealed class Answers(HttpStatusCode code, Func<string, string> body) : HttpMessa
     {
         Asked.Add(req.Method + " " + req.RequestUri!.AbsolutePath[req.RequestUri.AbsolutePath.IndexOf("/api/", StringComparison.Ordinal)..]);
         return Task.FromResult(new HttpResponseMessage(code) { Content = new StringContent(body(req.RequestUri.AbsolutePath)) });
+    }
+}
+// Merkt sich jede Anfrage samt Inhalt und antwortet, was der Test vorgibt.
+sealed class Recording : HttpMessageHandler
+{
+    public List<string> Asked = [];
+    public string Body = "{}";
+    public Func<string, HttpStatusCode>? Status;
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+    {
+        var sent = req.Content == null ? "" : req.Content.Headers.ContentType?.MediaType == "application/json" ? await req.Content.ReadAsStringAsync(ct) : "…";
+        Asked.Add(req.Method + " " + req.RequestUri!.PathAndQuery + " " + sent);
+        return new(Status?.Invoke(req.RequestUri.AbsolutePath) ?? HttpStatusCode.OK)
+        { Content = new StringContent(Body, System.Text.Encoding.UTF8, "application/json"), RequestMessage = req };
     }
 }
 // Server mit Weiterleitungen: je Adresse Status und Ziel; „downtify“ antwortet als Downtify.

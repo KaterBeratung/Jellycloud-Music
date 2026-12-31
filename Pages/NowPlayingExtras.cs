@@ -35,7 +35,7 @@ public sealed partial class MainWindow
         {
             var artist = track.Artist.Split(',', ';')[0].Trim();
             var data = await Optional(api.Get($"api/similar/tracks?artist={Downtify.Q(artist)}&track={Downtify.Q(track.Title)}&limit=25", lifetime.Token), lifetime.Token);
-            tracks = (await FindOnServer(Entries(data.Items("tracks")), lifetime.Token)).Select(StreamTrack).Where(t => t.Id != track.Id).ToArray();
+            tracks = (await FindOnServer(Allowed(Entries(data.Items("tracks"))), lifetime.Token)).Select(StreamTrack).Where(t => t.Id != track.Id).ToArray();
         }
         if (tracks.Length == 0)
         {
@@ -192,7 +192,8 @@ public sealed partial class MainWindow
         // Die verwandten Künstler zugleich, danach eine einzige Frage, was davon schon auf dem Server liegt.
         var others = await Task.WhenAll(data.Items("related").Take(3).Select(other => Optional(
             api.Get($"api/finder/artist?artist_id={Downtify.Q(other.Str("artist_id"))}&lang=de", lifetime.Token), lifetime.Token)));
-        var rows = Entries(data.Items("top_songs").Concat(others.SelectMany(more => more.Items("top_songs").Take(4))));
+        // Die Titel des gefragten Künstlers bleiben, auch wenn er gesperrt ist: Das Radio hat der Nutzer selbst verlangt.
+        CatalogEntry[] rows = [.. Entries(data.Items("top_songs")), .. Allowed(Entries(others.SelectMany(more => more.Items("top_songs").Take(4))))];
         return (await FindOnServer(rows, lifetime.Token)).Select(StreamTrack).ToArray();
     }
 

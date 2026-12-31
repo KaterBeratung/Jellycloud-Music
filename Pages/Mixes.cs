@@ -234,7 +234,7 @@ public sealed partial class MainWindow
     private Shelf? MixShelf(Mix mix)
     {
         var tracks = mix.Songs.Select(s => s.Id != null ? index.GetValueOrDefault(s.Id)
-                : s.Row is { } row && server is { LibraryOnly: false } ? StreamTrack(new CatalogEntry(row)) : null)
+                : s.Row is { } row && server is { LibraryOnly: false } && new CatalogEntry(row) is var entry && !Blocked(entry) ? StreamTrack(entry) : null)
             .OfType<Track>().Select(t => t with { }).ToArray();
         return tracks.Length == 0 ? null : new Shelf(mix.Name, mix.Subtitle, tracks, Mix: mix.Id);
     }

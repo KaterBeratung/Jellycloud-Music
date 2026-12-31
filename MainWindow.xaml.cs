@@ -90,6 +90,7 @@ public sealed partial class MainWindow : Window
             StopDiscord();
             taskbar?.Dispose();
             lifetime.Cancel();
+            StopStoring();
             server?.Dispose();
             ShutdownPlayer();
             // Wer vor dem Wartebildschirm nach zwei Abstürzen schließt, soll ihn beim nächsten Mal wieder sehen.
@@ -456,6 +457,8 @@ public sealed partial class MainWindow : Window
     private void CloseLibrary()
     {
         User.Text = "";
+        // Laufende Downloads enden mit der Anmeldung; was schon da ist, bleibt für dasselbe Konto liegen.
+        StopStoring();
         server?.Dispose();
         server = null;
         behind = false;
@@ -570,6 +573,7 @@ public sealed partial class MainWindow : Window
         Refresh.Visibility = V(!offlineMode);
         Disconnect.Text = server == null ? "Schließen" : "Abmelden";
         ShowCapabilities();
+        LoadRecent();
         Reindex();
         Go("Home");
         RestoreQueue();

@@ -65,6 +65,7 @@ public sealed partial class MainWindow
                 ("Künstler-Radio", () => ArtistRadio(title)),
                 ("Alles auf den Server laden", () => DownloadReleases(title, releases.Select(a => a.Str("url")).Where(u => u.Length > 0).ToArray()))
             };
+            if (BlockEntry(title) is { } block) extra.Add(block);
             var actionRow = kit.Add(ActionRow(play, shuffle, watch, kit.Menu(extra.ToArray())));
             if (FindArtist(title) is { Tracks.Length: > 0 } local) kit.Add(OnServerRow(kit, local));
             Pin(title, actionRow, top.Length > 0 ? () => Play(queue.Shuffle ? -1 : 0) : null);
@@ -92,7 +93,7 @@ public sealed partial class MainWindow
             }
 
             if (releases.Length > 0) Discography(kit, title, releases, filter, chosen => filter = chosen);
-            kit.Rail("Was anderen Fans gefällt", data.Items("related").Select(ArtistTile));
+            kit.Rail("Was anderen Fans gefällt", data.Items("related").Where(a => !Blocked(a.Str("name"))).Select(ArtistTile));
 
             var bio = data.Str("bio").Trim();
             if (bio.Length > 0)
@@ -146,10 +147,14 @@ public sealed partial class MainWindow
         var line = (item.Tracks.Length == 1 ? "1 Titel" : item.Tracks.Length + " Titel")
             + (records == 0 ? "" : records == 1 ? "  ·  1 Album" : $"  ·  {records} Alben") + " in deiner Mediathek";
 
-        // Mit Verbindung zum Netz steht hier das Künstlerfoto, sonst eines der eigenen Cover.
+        // Ein auf dem Server gespeichertes Foto geht vor. Sonst steht mit Verbindung zum Netz hier das Künstlerfoto,
+        // ohne sie eines der eigenen Cover.
+        var saved = artistPhotos.ContainsKey(item.Name);
         var known = portraits.TryGetValue(item.Name, out var address) && address.Length > 0;
-        var picture = known ? Remote(address!, item.Name) : Picture(item.Art, item.Name);
-        if (!known) picture.Loaded += (_, _) => FindPortrait(item.Name, picture);
+        var picture = saved ? new Image { Stretch = Stretch.UniformToFill }
+            : known ? Remote(address!, item.Name) : Picture(item.Art, item.Name);
+        if (saved) picture.Loaded += (_, _) => ShowArtistPhoto(picture, item.Name, () => ShowCover(picture, item.Art));
+        else if (!known) picture.Loaded += (_, _) => FindPortrait(item.Name, picture);
         panel.Children.Add(Banner(item.Name, line, picture));
 
         var play = headPlay = RoundPlay();

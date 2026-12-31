@@ -175,9 +175,7 @@ public sealed partial class MainWindow
         if (playing && !wasPlaying && t.Id!="radio:live") { skipped=0; NoteHistory(t); }
         if (playing && !wasPlaying && t.Podcast==null)
         {
-            recent.RemoveAll(x=>x.Id==t.Id);
-            recent.Insert(0,t);
-            if(recent.Count>60)recent.RemoveAt(60);
+            RememberRecent(t);
             RememberHeard(t);
             NoteStarted(t);
         }

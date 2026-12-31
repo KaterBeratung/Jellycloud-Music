@@ -25,6 +25,7 @@ public sealed partial class MainWindow
         if (server is not { } api || syncing) return;
         syncing=true;
         var (oldLikes, oldLists, oldShows, oldVideos) = (likes.ToArray(), playlists, shows, videos);
+        var (oldBlocked, oldPhotos) = (blockedKeys.ToHashSet(), artistPhotos.Select(p => (p.Key, p.Value.Version)).ToHashSet());
         var errors=new List<string>();
         async Task Read(string name, Func<Task> load)
         {
@@ -43,13 +44,16 @@ public sealed partial class MainWindow
                     var data=api.HasPodcasts ? await api.Podcasts(ct) : [];
                     if(server==api)shows=ShowShelves(data);
                 }),
-                Read("Musikvideos",async()=>{if(!api.LibraryOnly)await LoadVideos(api,ct); else if(server==api)videos=[];}));
+                Read("Musikvideos",async()=>{if(!api.LibraryOnly)await LoadVideos(api,ct); else if(server==api)videos=[];}),
+                Read("Gesperrte Künstler",()=>LoadBlocked(api,ct)),
+                Read("Künstlerfotos",()=>LoadArtistPhotos(api,ct)));
             if(server!=api || closed)return;
-            if(redraw || !likes.SequenceEqual(oldLikes) || !SameLists(playlists,oldLists) || !videos.SequenceEqual(oldVideos)
+            if(redraw || !blockedKeys.SetEquals(oldBlocked) || !oldPhotos.SetEquals(artistPhotos.Select(p=>(p.Key,p.Value.Version))) ||!likes.SequenceEqual(oldLikes) || !SameLists(playlists,oldLists) || !videos.SequenceEqual(oldVideos)
                 || !shows.Select(s=>s.Podcast).SequenceEqual(oldShows.Select(s=>s.Podcast)))
             { Reindex(); RefreshView(); }
             ShowLoads();
             RememberState();
+            KeepUp();
             _ = FollowWishes();
             mixReady=true;
             RefreshMixes();
@@ -156,6 +160,7 @@ public sealed partial class MainWindow
             fly.Items.Add(ServerItem(entry,true));
             if(current && t.Album.Length>0) Under("Zum Album",t.Album,"\uE93C",()=>OpenAlbum(t));
             Under("Zum Künstler",t.Artist,"\uE77B",()=>OpenArtist(t,anchor));
+            if(BlockEntry(Names(t).FirstOrDefault()) is { } block) fly.Items.Add(MenuItem(block.Label,block.Run,"\uE8F8"));
         }
         if(own && server is {LibraryOnly:false})
         {
@@ -185,7 +190,7 @@ public sealed partial class MainWindow
                 {
                 var kept=offline.Find(t)!=null;
                 var busy=!kept && saving.Contains(t.Id);
-                var item=Entry(kept?"Lokale Kopie entfernen":busy?"Wird auf diesem PC gespeichert …":Icons.PcText,kept?"\uE74D":Icons.ToPc,()=>Store(t));
+                var item=Entry(kept?"Lokale Kopie entfernen":busy?Waiting?"Wartet auf eine nicht getaktete Verbindung":"Wird auf diesem PC gespeichert …":Icons.PcText,kept?"\uE74D":Icons.ToPc,()=>Store(t));
                 item.IsEnabled=!busy;
                 fly.Items.Add(item);
             }
@@ -260,20 +265,27 @@ public sealed partial class MainWindow
             if(cache.Find(t)!=null)
             {
                 if(!await ConfirmOnce("copy","Lokale Kopie entfernen?",t.Title+" bleibt auf dem Server verfügbar.","Entfernen",danger:false) || api!=server)return;
+                // Selbst entfernt: Keine gemerkte Playlist holt den Titel wieder.
+                cache.Change(m=>m.Removed.Add(t.Id));
                 cache.Remove(t);
                 if(page=="Offline")Filter();
                 Message(Notice,"Lokale Kopie entfernt · "+t.Title);
             }
             else
             {
-                Message(Notice,"Wird auf diesem PC gespeichert · "+t.Title);
+                cache.Change(m=>m.Removed.Remove(t.Id));
+                var ct=storing.Token;
                 ShowLoads();
-                await cache.Save(api,t,lifetime.Token);
+                await FreeNetwork(ct);
+                if(api!=server)return;
+                Message(Notice,"Wird auf diesem PC gespeichert · "+t.Title);
+                await cache.Save(api,t,ct);
                 // Ohne Netz soll der gespeicherte Titel genauso laut sein.
                 _ = Measure(t);
                 if(api==server) Message(Notice,"Auf diesem PC gespeichert · "+t.Title);
             }
         }
+        catch(OperationCanceledException){}
         catch(Exception ex){if(api==server)HandleError(ex);}
         finally {saving.Remove(t.Id); ShowLoads(); ShowSideGroups();}
     }
@@ -313,7 +325,9 @@ public sealed partial class MainWindow
 
     private void SearchKey(object sender,KeyRoutedEventArgs e)
     {
-        if(e.Key!=VirtualKey.Enter || !CatalogAllowed) return;
+        if(e.Key!=VirtualKey.Enter) return;
+        if(page=="Search") NoteSearch();
+        if(!CatalogAllowed) return;
         e.Handled=true;
         SearchNow();
     }

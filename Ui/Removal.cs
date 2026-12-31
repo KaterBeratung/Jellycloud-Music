@@ -273,7 +273,7 @@ public sealed partial class MainWindow
             try { offline?.Remove(track); }
             // Läuft die Kopie gerade, bleibt sie liegen; unter „Offline“ erscheint sie ohne den Titel nicht mehr.
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        recent.RemoveAll(t => ids.Contains(t.Id));
+        DropRecent(ids);
         likes.RemoveAll(ids.Contains);
         // Der laufende Titel lässt sich nicht herausnehmen.
         for (var i = queue.Items.Count - 1; i >= 0; i--)

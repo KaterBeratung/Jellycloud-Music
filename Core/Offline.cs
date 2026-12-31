@@ -80,8 +80,55 @@ public sealed class Offline
     }
     public bool Any => Directory.Exists(folder) && Directory.EnumerateFiles(folder,"*.json").Any();
     public string Folder => folder;
+    // Die Merkliste zählt nicht als belegter Platz.
     public long Size() => !Directory.Exists(folder) ? 0
-        : new DirectoryInfo(folder).EnumerateFiles().Sum(f => f.Length);
+        : new DirectoryInfo(folder).EnumerateFiles().Where(f => f.Name != MarkName).Sum(f => f.Length);
+
+    // Welche Playlists aktuell bleiben sollen und welche Kopien der Nutzer selbst entfernt hat. Liegt bei den
+    // Kopien, also je Server und Benutzer, und geht mit „alle Kopien löschen“.
+    public sealed record Marks(HashSet<string> Lists, HashSet<string> Removed);
+    private const string MarkName = "behalten.dat";
+    private string MarkFile => Path.Combine(folder, MarkName);
+
+    public Marks Marked()
+    {
+        try
+        {
+            if (File.Exists(MarkFile) && JsonSerializer.Deserialize<Marks>(SealedFile.Read(MarkFile)) is { Lists: not null, Removed: not null } marks)
+                return marks;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        return new([], []);
+    }
+
+    // Jedes Mal frisch gelesen: Ein zweites Fenster behält so seine Einträge.
+    public void Change(Action<Marks> change)
+    {
+        var marks = Marked();
+        var (lists, removed) = (marks.Lists.Count, marks.Removed.Count);
+        var before = marks.Lists.Order().Concat(marks.Removed.Order()).ToArray();
+        change(marks);
+        if (lists == marks.Lists.Count && removed == marks.Removed.Count
+            && before.SequenceEqual(marks.Lists.Order().Concat(marks.Removed.Order()))) return;
+        try
+        {
+            if (marks.Lists.Count == 0 && marks.Removed.Count == 0) { File.Delete(MarkFile); return; }
+            Directory.CreateDirectory(folder);
+            SealedFile.Write(MarkFile, JsonSerializer.SerializeToUtf8Bytes(marks));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    // Was in den gemerkten Playlists steht und noch fehlt. failed: erst beim nächsten Start wieder.
+    public Track[] Missing(IEnumerable<(string Name, IEnumerable<Track> Tracks)> lists, IReadOnlySet<string> failed)
+    {
+        var marks = Marked();
+        if (marks.Lists.Count == 0) return [];
+        var wanted = lists.Where(l => marks.Lists.Contains(l.Name)).SelectMany(l => l.Tracks)
+            .Where(t => t.InLibrary && !marks.Removed.Contains(t.Id) && !failed.Contains(t.Id)).DistinctBy(t => t.Id).ToArray();
+        var kept = Kept(wanted).Select(t => t.Id).ToHashSet();
+        return wanted.Where(t => !kept.Contains(t.Id)).ToArray();
+    }
     public void Clear()
     {
         if (!Directory.Exists(folder)) return;

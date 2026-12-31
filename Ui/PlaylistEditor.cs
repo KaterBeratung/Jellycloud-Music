@@ -153,6 +153,8 @@ public sealed partial class MainWindow
         }
         settings.RenamePlaylistSort(list.Name, key);
         SaveSettings();
+        // „Offline aktuell halten“ zieht beim Umbenennen mit.
+        if (key != list.Name) offline?.Change(m => { if (m.Lists.Remove(list.Name)) m.Lists.Add(key); });
         // Die offene Seite folgt dem neuen Namen.
         if (key != list.Name && detail?.List?.Name == list.Name)
             detail = detail with { Name = title, List = detail.List with { Name = key, DisplayName = null } };

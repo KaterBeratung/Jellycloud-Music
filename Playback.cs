@@ -205,6 +205,7 @@ public sealed partial class MainWindow
     private void PlayFrom(Track track)
     {
         if(track.Podcast is {Filename:null}) {DownloadEpisode(track,true);return;}
+        if(page=="Search") NoteSearch();
         queue.Set(Playable(Collection()), track);
         SourceFromPage();
         PlayChosen(queue.Current ?? track);
@@ -335,6 +336,12 @@ public sealed partial class MainWindow
                 audioBuffer = new MemoryStream(audio.Bytes).AsRandomAccessStream();
                 media = MediaSource.CreateFromStream(audioBuffer, audio.Type);
                 Message(Notice);
+            }
+            else if (Economize(track) && server is { } thrifty && await Economical(thrifty, track, ct) is { } small)
+            {
+                (relayed, keeping, playingCached, audioBuffer) = (small.Relay, small.Keeping, small.Cached, small.Buffer);
+                media = small.Media;
+                ct.ThrowIfCancellationRequested();
             }
             else if (server?.CanSign == true)
             {

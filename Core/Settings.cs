@@ -25,6 +25,9 @@ public sealed class Settings
     // Titel im Discord-Status zeigen. Nur, wer es selbst einschaltet.
     public bool ShowOnDiscord { get; set; }
     public bool AutoUpdate { get; set; } = true;
+    // Datenvolumen sparen. Beides nur, wer es selbst einschaltet.
+    public bool SaveData { get; set; }
+    public bool DownloadOnlyFree { get; set; }
     // Alle Titel etwa gleich laut. Nur, wer es selbst einschaltet.
     public bool NormalizeVolume { get; set; }
     // Wann der Server zuletzt nach der Messung gefragt wurde.

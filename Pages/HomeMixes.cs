@@ -56,7 +56,7 @@ public sealed partial class MainWindow
         var seeds = TopArtists(tracks).Take(6).Select(g => (Artist: g.Key, g.ElementAt(random.Next(g.Count())).Title)).ToArray();
         var found = await Task.WhenAll(seeds.Select(s => Optional(
             api.Get($"api/similar/tracks?artist={Downtify.Q(s.Artist)}&track={Downtify.Q(s.Title)}&limit=15", lifetime.Token), lifetime.Token)));
-        var lanes = found.Select(d => Entries(d.Items("tracks"))).ToArray();
+        var lanes = found.Select(d => Allowed(Entries(d.Items("tracks")))).ToArray();
 
         static string Same(string title, string artist) => (title + "|" + artist.Split(',', ';')[0].Trim()).ToLowerInvariant();
         var seen = tracks.Select(t => Same(t.Title, t.Artist)).ToHashSet();

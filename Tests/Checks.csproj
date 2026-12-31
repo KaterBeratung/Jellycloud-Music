@@ -49,6 +49,9 @@
     <Compile Include="../Core/DownloadList.cs" />
     <Compile Include="../Core/Fade.cs" />
     <Compile Include="../Core/Subsonic.cs" />
+    <Compile Include="../Core/Thrift.cs" />
+    <Compile Include="../Core/Memory.cs" />
+    <Compile Include="../Core/Artists.cs" />
  </ItemGroup>
  <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />

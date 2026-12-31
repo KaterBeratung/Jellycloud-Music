@@ -71,6 +71,9 @@ public sealed partial class MainWindow
             else items.Add(MenuItem("Fehlende Titel online finden", () => FindAlbumOnline(item), "\uE774"));
         }
         if (list == null && Zippable(item)) items.Add(MenuItem("Als ZIP herunterladen", () => SaveArchive(item), "\uE896"));
+        OfflineEntries(item, items);
+        if (item.Portrait && server is { IsSubsonic: false, Admin: true })
+            items.Add(MenuItem("Künstlerfoto ändern …", () => ChangeArtistPhoto(item.Name), "\uE91B"));
         // Künstler, Album und Playlist: die Angaben ihrer Titel auf einmal ändern. Beim Album ist alles angehakt.
         var whole = AlbumOf(item) != null;
         if (item.Podcast == null && (list != null || item.Portrait || whole) && Editable(item.Tracks).Length > 0)

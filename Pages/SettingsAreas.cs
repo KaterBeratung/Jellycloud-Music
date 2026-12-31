@@ -24,6 +24,7 @@ public sealed partial class MainWindow
         Link(mine, "\uE77B", "Konto und Anzeige", "Name, Passwort, Vorlieben, Speicherplatz", AccountView);
         Link(mine, "\uE8EA", "Geräte und Apps", "Gekoppelte Geräte, Kopplungscode, Subsonic-Zugang", DevicesView);
         Link(mine, "\uE93E", "ListenBrainz", "Gehörtes übertragen und Empfehlungen beziehen", ListenBrainzView);
+        if (CanBlock) Link(mine, "\uE8F8", "Nicht mehr vorgeschlagen", "Künstler, die in Vorschlägen aus dem Netz fehlen", BlockedView);
 
         // Ohne Passwort-Anmeldung steht die Rolle noch nicht fest, dann fragt die Seite selbst.
         if (api.SignedIn && !api.Admin) return;

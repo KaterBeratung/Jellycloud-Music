@@ -62,6 +62,7 @@ public sealed partial class MainWindow
         }
         // Eine neue Playlist mit diesem Namen beginnt wieder in ihrer eigenen Reihenfolge.
         settings.SortPlaylist(list.Name, new());
+        offline?.Change(m => m.Lists.Remove(list.Name));
         SaveSettings();
         if (page == "Detail" && detail?.List?.Name == list.Name) Go("Lists");
         await PlaylistsChanged("Playlist gelöscht · " + list.Title);
@@ -208,19 +209,30 @@ public sealed partial class MainWindow
     {
         if (offline is not { } cache || server is not { } api) return;
         var missing = item.Tracks.Where(t => t.InLibrary && cache.Find(t) == null).DistinctBy(t => t.Id).ToArray();
+        if (missing.Length > 0 && (!await Confirm($"{missing.Length} Titel auf diesem PC speichern?", item.Name, "Speichern") || api != server)) return;
+        // Eine so gespeicherte Playlist hält die App aktuell, und früher Entferntes ist wieder gewünscht.
+        cache.Change(m =>
+        {
+            if (item.List is { } list) m.Lists.Add(list.Name);
+            m.Removed.ExceptWith(item.Tracks.Select(t => t.Id));
+        });
+        keepFailed.ExceptWith(missing.Select(t => t.Id));
         if (missing.Length == 0) { Message(Notice, "Alles ist schon auf diesem PC gespeichert."); return; }
-        if (!await Confirm($"{missing.Length} Titel auf diesem PC speichern?", item.Name, "Speichern")) return;
+        var ct = storing.Token;
         for (var i = 0; i < missing.Length; i++)
         {
-            if (api != server) return;
+            await FreeNetwork(ct);
+            // Wer die Playlist inzwischen wieder abgewählt hat, will den Rest nicht mehr.
+            if (api != server || item.List is { } list && !cache.Marked().Lists.Contains(list.Name)) return;
             if (!saving.Add(missing[i].Id)) continue;
             try
             {
                 Message(Notice, $"Wird auf diesem PC gespeichert · {i + 1} von {missing.Length}");
                 ShowLoads();
-                await cache.Save(api, missing[i], lifetime.Token);
+                await cache.Save(api, missing[i], ct);
                 _ = Measure(missing[i]);
             }
+            catch (Exception ex) when (Refused(ex)) { keepFailed.Add(missing[i].Id); throw; }
             finally { saving.Remove(missing[i].Id); ShowLoads(); }
         }
         ShowSideGroups();

@@ -62,6 +62,8 @@ public sealed partial class MainWindow
         CrossfadeText.Text = Core.Fade.Label(settings.Crossfade);
         DiscordRow.Visibility = V(Core.DiscordPresence.ApplicationId.Length > 0);
         AutoUpdateSwitch.IsOn = settings.AutoUpdate;
+        SaveDataSwitch.IsOn = settings.SaveData;
+        FreeOnlySwitch.IsOn = settings.DownloadOnlyFree;
         CacheBox.SelectedIndex = Array.FindIndex(CacheSizes, s => s.Megabytes == settings.CacheMegabytes) is var size and >= 0 ? size : 2;
         filling = false;
     }
@@ -72,7 +74,7 @@ public sealed partial class MainWindow
         AccountTitle.Text = session?.User ?? (offlineMode ? "Offline" : "Lokale Musik");
         AccountDetail.Text = session?.Address ?? (offlineMode ? "Gespeicherte Titel ohne Serververbindung" : "Dateien von diesem Computer");
         AccountButton.Content = session != null ? "Abmelden" : "Schließen";
-        ReportRow.Visibility = V(server != null);
+        ReportRow.Visibility = DataSection.Visibility = V(server != null);
         var subsonic = server is { IsSubsonic: true };
         ServerHeading.Text = subsonic ? "Server" : "Downtify";
         LiveRow.Visibility = V(!subsonic);
@@ -116,6 +118,8 @@ public sealed partial class MainWindow
         settings.LiveActivity = LiveSwitch.IsOn;
         settings.ShowOnDiscord = DiscordSwitch.IsOn;
         settings.AutoUpdate = AutoUpdateSwitch.IsOn;
+        settings.SaveData = SaveDataSwitch.IsOn;
+        settings.DownloadOnlyFree = FreeOnlySwitch.IsOn;
         if (settings.NormalizeVolume != NormalizeSwitch.IsOn)
         {
             settings.NormalizeVolume = NormalizeSwitch.IsOn;
@@ -168,6 +172,8 @@ public sealed partial class MainWindow
     {
         if (offline is not { } cache) return;
         if (!await ConfirmOnce("offline", "Alle Offline-Titel entfernen?", "Die lokalen Kopien werden gelöscht. Auf dem Server bleibt alles erhalten.", "Entfernen", danger: false)) return;
+        // Was gerade lädt oder wartet, soll nicht gleich wieder etwas ablegen.
+        StopStoring();
         try { cache.Clear(); Message(Notice, "Offline-Speicher geleert"); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { Message(Notice, "Nicht alle Dateien konnten entfernt werden. Läuft gerade eine davon?"); }

@@ -20,6 +20,7 @@ public sealed partial class MainWindow
     private void PlayEntries(CatalogEntry[] rows, int start, string source, Action? reopen)
     {
         if (rows.Length == 0) return;
+        if (page == "Search") NoteSearch();
         var tracks = rows.Select(StreamTrack).ToArray();
         queue.Set(tracks, tracks[start < 0 ? Random.Shared.Next(tracks.Length) : Math.Min(start, tracks.Length - 1)]);
         SetSource("online:" + source, source, reopen);
@@ -113,7 +114,8 @@ public sealed partial class MainWindow
         ("Link zum Teilen kopieren", () => ShareTrack(entry.ToTrack())),
         ("Zum Künstler", () => { Open(ArtistView(null, entry.By.Split(',')[0].Trim())); return Task.CompletedTask; }),
         ("Ähnliche Titel", () => { Open(SimilarPage(entry.By.Split(',')[0].Trim(), entry.Name)); return Task.CompletedTask; }),
-        ("Kaufen", () => BuyLinks(entry.By, entry.Name, entry.Album))
+        ("Kaufen", () => BuyLinks(entry.By, entry.Name, entry.Album)),
+        .. BlockEntry(Names(entry).FirstOrDefault()) is { } block ? [block] : Array.Empty<(string, Func<Task>)>()
     ];
 
     // Die Reihe fasst höchstens 40 Cover; was nicht auf den ersten Blick passt, steht zusätzlich auf einer eigenen Seite.
@@ -161,7 +163,8 @@ public sealed partial class MainWindow
         return new Tile(name, because.Length > 0 ? "Weil du " + because[0] + " hörst" : fans > 0 ? $"{fans:N0} Fans" : "Künstler",
             artist.Str("cover_url", artist.Str("picture_url")),
             () => { Open(ArtistView(id.Length > 0 && id.All(char.IsDigit) ? id : null, name)); return Task.CompletedTask; }, Round: true,
-            OnServer: FindArtist(name) != null);
+            OnServer: FindArtist(name) != null,
+            Context: BlockEntry(name) is { } block ? [(block.Label, "\uE8F8", block.Run)] : null);
     }
 
     private Tile PlaylistTile(JsonElement list)
@@ -309,7 +312,7 @@ public sealed partial class MainWindow
     {
         kit.Title("Ähnlich wie " + title).Children.Add(ByLine([artist], size: 14));
         var data = await kit.Api.Get($"api/similar/tracks?artist={Downtify.Q(artist)}&track={Downtify.Q(title)}&limit=30", kit.Ct);
-        var rows = await FindOnServer(Entries(data.Items("tracks")), kit.Ct);
+        var rows = await FindOnServer(Allowed(Entries(data.Items("tracks"))), kit.Ct);
         if (rows.Length == 0) { kit.Note("Keine ähnlichen Titel gefunden."); return; }
         kit.Actions(
             kit.Play(() => PlayEntries(rows, 0, "Ähnlich wie " + title, () => Open(SimilarPage(artist, title)))),

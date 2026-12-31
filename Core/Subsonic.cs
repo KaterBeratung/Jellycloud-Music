@@ -345,6 +345,9 @@ public sealed partial class Subsonic : IDisposable
         ? [("id", track.Id), ("format", "mp3"), ("maxBitRate", $"{Math.Clamp((track.Bitrate ?? 320000) / 1000, 192, 320):0}")]
         : [("id", track.Id), ("format", "raw")]);
 
+    // Sparsam: höchstens 256 kbit/s, als MP3 wie jede andere Umwandlung hier.
+    public Uri CompactAddress(Track track) => Address("stream", ("id", track.Id), ("format", "mp3"), ("maxBitRate", "256"));
+
     // original: die unveränderte Datei, sonst eine, die überall abspielbar ist.
     public async Task Copy(Track track, Stream destination, bool original, CancellationToken ct)
     {

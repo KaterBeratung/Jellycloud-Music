@@ -116,6 +116,7 @@ public sealed partial class MainWindow
     private void ShowSearch(string query)
     {
         Go("Search", remember: true, query: query);
+        NoteSearch(query);
         LoadCatalog(query);
     }
 

@@ -142,8 +142,10 @@ public sealed partial class MainWindow
         view.Cancel();
         EndSelection();
         offlineMode=false;
-        trail.Clear(); recent.Clear(); PlaylistLinks.Children.Clear();
+        trail.Clear(); ForgetRecent(); ForgetSearches(); PlaylistLinks.Children.Clear();
         ResetMixes();
+        ForgetBlocked();
+        artistPhotos.Clear();
         page="Home"; detail=null; headerKey="";
         albums=artists=shows=lists=[];
         playlists=[]; likes.Clear(); index.Clear();
@@ -166,6 +168,7 @@ public sealed partial class MainWindow
         index = library.DistinctBy(t=>t.Id).ToDictionary(t=>t.Id);
         albums = Music.Albums(library);
         artists = Music.Artists(library);
+        ShowRecent();
         lists = playlists.Where(p=>!p.Liked).OrderByDescending(p=>p.Favorite).ThenByDescending(p=>p.Mine)
             .Select(p=>new Shelf(p.Title, (p.Mine ? "" : (p.Owner ?? "Geteilt")+" · ")+p.TrackIds.Length+" Titel",
                 Music.Resolve(p.TrackIds,index),p)).ToArray();
@@ -177,6 +180,7 @@ public sealed partial class MainWindow
             detail=(open.Portrait ? FindArtist(open.Name) : albums.FirstOrDefault(a=>a.Name==open.Name && a.Subtitle==open.Subtitle)) ?? open;
         headerKey="";
         if (page=="Detail" && detail==null) page="Lists";
+        DispatcherQueue.TryEnqueue(KeepUp);
     }
 
     private ScrollViewer? CurrentScroller() =>
@@ -193,6 +197,8 @@ public sealed partial class MainWindow
 
     private void Go(string next, Shelf? item=null, bool remember=false, string query="", View? view=null, double? back=null)
     {
+        // Aus der Suche heraus etwas geöffnet: Den Begriff merken.
+        if (remember && page=="Search" && next is not ("Search" or "Settings" or "Player")) NoteSearch();
         if (remember && (page!=next || detail!=item || current!=view)) trail.Push((page,detail,Search.Text,CurrentScroller()?.VerticalOffset ?? 0,current));
         else if (next=="Home") trail.Clear();
         this.view.Cancel(); this.view.Dispose(); this.view=new CancellationTokenSource();
@@ -493,6 +499,8 @@ public sealed partial class MainWindow
     private void QueryChanged(object sender,TextChangedEventArgs e)
     {
         if(!switching && page=="Search") {Message(Notice); Filter();}
+        // Ein angetippter Verlaufseintrag: Erst jetzt stehen die Treffer da und der Knopf ist weg.
+        if(leaveSearch) { leaveSearch=false; DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,LeaveSearchBox); }
     }
 
     private void Filter()
@@ -523,7 +531,7 @@ public sealed partial class MainWindow
         if(page=="Search") PlayRow.Visibility=Order.Visibility=V(!none);
         var nothing=none && !CatalogAllowed && LibraryShelves(query) is { People.Length:0, Records.Length:0 };
         Empty.Text=visible.Length!=0 || page=="Detail" || searching && !nothing ? "" : query.Length>0 ? "Keine Treffer für „"+query+"“." : page switch {
-            "Recent"=>"Noch keine Wiedergabe in dieser Sitzung.",
+            "Recent"=>"Noch nichts gehört.",
             "Likes"=>"Über das Herz neben einem Titel zu Favoriten hinzufügen.",
             "Offline"=>"Über „Auf diesem PC speichern“ in den Titeloptionen.",
             _=>"Keine Titel vorhanden."};
@@ -545,6 +553,8 @@ public sealed partial class MainWindow
         if(key==headerKey && Songs.Header!=null) { MarkColumns(); return; }
         headerKey=key;
         var panel=new StackPanel{Spacing=18,Margin=new Thickness(0,0,0,4)};
+        // Bei leerem Feld steht zuerst, was zuletzt gesucht wurde.
+        if(page=="Search" && query.Length==0 && SearchHistory() is { } history) panel.Children.Add(Inset(history));
         // „Gemerkt“ steht in der Suche ganz oben.
         if(page=="Search" && CatalogAllowed) panel.Children.Add(Inset(Live(part=>SavedRail(part,query))));
         if(page=="Search" && query.Length>0)
@@ -609,6 +619,8 @@ public sealed partial class MainWindow
     private void CoverShelf(Image image,Shelf s)
     {
         if(s.List is {Cover.Length:>0} list && server!=null) { ShowListCover(image,s.Name,list.Cover!); return; }
+        // Künstler mit gespeichertem Foto zeigen es; sonst bleibt es beim Cover.
+        if(s.Portrait && ShowArtistPhoto(image,s.Name,()=>ShowCover(image,s.Art))) return;
         ShowCover(image,s.Art);
         if(s.Art==null)image.Source=Fallback(s.Name);
     }

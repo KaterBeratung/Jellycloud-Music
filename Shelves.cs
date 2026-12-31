@@ -236,6 +236,7 @@ public sealed partial class MainWindow
     {
         var tracks = Playable(Arranged(item));
         if (tracks.Length == 0) { Enter(item); return; }
+        if (page == "Search") NoteSearch();
         if (shuffle) SetShuffle(true);
         queue.Set(tracks, tracks[queue.Shuffle ? Random.Shared.Next(tracks.Length) : 0]);
         SetSource(SourceKey(item), item.Name, () => Enter(item));

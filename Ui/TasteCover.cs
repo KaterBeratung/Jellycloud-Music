@@ -256,7 +256,8 @@ public sealed partial class MainWindow
         {
             try
             {
-                var (bytes, _) = await ServerPicture(api, "photo\n" + artist,
+                // Ein neu gespeichertes Foto hat einen neuen Stand und wird damit neu geholt.
+                var (bytes, _) = await ServerPicture(api, "photo\n" + artist + (artistPhotos.TryGetValue(artist, out var saved) ? "\n" + saved.Version : ""),
                     token => api.Bytes("api/artists/photo-proxy?name=" + Downtify.Q(artist), token), lifetime.Token);
                 // Für Unbekannte liefert Deezer eine graue Silhouette von wenigen Kilobyte.
                 return bytes.Length > 5000 ? bytes : null;

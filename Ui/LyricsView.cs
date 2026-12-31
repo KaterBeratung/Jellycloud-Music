@@ -60,7 +60,33 @@ public sealed partial class MainWindow
     {
         LyricsTools.Visibility = V(Synced && playerTab == 1);
         LyricsSync.Visibility = V(!lyricFollow);
-        LyricsOffsetLabel.Text = lyricOffset == 0 ? "0,0 s" : lyricOffset.ToString("+0.0;−0.0", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) + " s";
+        LyricsOffsetLabel.Text = lyricOffset == 0 ? "0,0 s" : lyricOffset.ToString("+0.0;−0.0", German) + " s";
+        LyricsStore.Visibility = V(lyricOffset != 0 && Synced && StorableLyrics() != null);
+    }
+
+    private static readonly System.Globalization.CultureInfo German = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+
+    // Nur Titel der Mediathek, und nur mit einer Anmeldung, die der Server dafür gelten lässt.
+    private Track? StorableLyrics() => server is { IsSubsonic: false, SignedIn: true }
+        && index.GetValueOrDefault(lyricTrack) is { InLibrary: true, LocalPath: null, File.Length: > 0 } track ? track : null;
+
+    private void StoreLyricsOffset(object sender, RoutedEventArgs e) => Run(StoreOffset, LyricsStore);
+
+    private async Task StoreOffset()
+    {
+        if (server is not { } api || StorableLyrics() is not { } track || lyricOffset == 0) return;
+        var (id, offset) = (lyricTrack, lyricOffset);
+        var milliseconds = (int)Math.Round(offset * 1000);
+        if (Math.Abs(milliseconds) > Downtify.MaxLyricsShift) { Message(Notice, "Auf einmal lassen sich höchstens 60 Sekunden verschieben."); return; }
+        var by = Math.Abs(offset).ToString("0.0", German) + " Sekunden " + (offset > 0 ? "später" : "früher");
+        if (!await Confirm("Auf dem Server speichern?", "Der Liedtext in der Datei von „" + track.Title + "“ erscheint dann für alle "
+                + by + ".", "Speichern") || api != server) return;
+        await api.ShiftLyrics(track.File!, milliseconds, lifetime.Token);
+        // Die Datei trägt die Verschiebung jetzt selbst.
+        settings.LyricOffsets.Remove(id);
+        SaveSettings();
+        Message(Notice, "Liedtext auf dem Server verschoben");
+        if (id == lyricTrack && page == "Player" && playerTab == 1) DisplayPlayer();
     }
 
     private void Follow(bool on)
