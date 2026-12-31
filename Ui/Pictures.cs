@@ -1,5 +1,7 @@
 using JellycloudMusic.Core;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage.Streams;
 
@@ -26,12 +28,64 @@ public sealed partial class MainWindow
         pictures.Get(api.Current?.ServerId + "\n" + api.Current?.User + "\n" + key,
             token => InTurn(coverSlots, () => fetch(token), token), ct, lifetime.Token);
 
-    // Mit Größe und Bitrate im Schlüssel: Eine neu geladene Datei bringt ihr Cover neu mit.
-    private Task<(byte[] Bytes, Task<byte[]?>? Renewed)> CoverPicture(Downtify api, Track track, int size, CancellationToken ct)
+    // Welcher Stand der Datei das ist, laut Mediathek. Steht in beiden Zwischenspeichern im Schlüssel, damit eine
+    // neu geladene oder geänderte Datei ihr Cover überall neu mitbringt.
+    private string Stamp(Track track)
     {
         var current = index.GetValueOrDefault(track.Id) ?? track;
-        return ServerPicture(api, FormattableString.Invariant($"cover\n{size}\n{track.Id}\n{current.Size}|{current.Bitrate}"),
-            token => api.CoverAsync(track, token, size), ct);
+        return FormattableString.Invariant($"{current.Size}|{current.Bitrate}");
+    }
+
+    private Task<(byte[] Bytes, Task<byte[]?>? Renewed)> CoverPicture(Downtify api, Track track, int size, CancellationToken ct) =>
+        ServerPicture(api, $"cover\n{size}\n{track.Id}\n{Stamp(track)}", token => api.CoverAsync(track, token, size), ct);
+
+    // Woher ein Bild im Speicher stammt und von welchem Stand der Datei es ist.
+    private readonly Dictionary<string, (Track Track, int Size, string Stamp)> coverOrigins = new();
+
+    // Ein geändertes Cover ersetzt das alte überall, auch dort, wo nicht neu gezeichnet wird, etwa in der Leiste
+    // oder der Warteschlange. all: auch wenn die Mediathek nichts von einer Änderung weiß.
+    private void RenewCovers(bool all)
+    {
+        // Bilder aus dem Netz liest das nächste Zeigen neu.
+        if (all)
+            foreach (var key in covers.Keys.Where(k => !coverOrigins.ContainsKey(k)).ToArray()) covers.Remove(key);
+        if (server is not { } api) return;
+        foreach (var (key, (track, size, stamp)) in coverOrigins.ToArray())
+        {
+            if (!covers.ContainsKey(key)) { coverOrigins.Remove(key); continue; }
+            var current = Stamp(track);
+            if (!all && current == stamp) continue;
+            coverOrigins[key] = (track, size, current);
+            Refetch(api, key, track, size, changed: current != stamp);
+        }
+    }
+
+    private async void Refetch(Downtify api, string key, Track track, int size, bool changed)
+    {
+        try
+        {
+            var (bytes, renewed) = await CoverPicture(api, track, size, lifetime.Token);
+            if (renewed != null)
+            {
+                var newer = await renewed;
+                if (newer == null && !changed) return;
+                bytes = newer ?? bytes;
+            }
+            if (api != server || closed || !covers.TryGetValue(key, out var shown)) return;
+            // Ein neues Bild statt Nachladen ins alte: Ein gerade verstecktes zeigte sonst weiter das bisherige.
+            var fresh = new BitmapImage { DecodePixelWidth = shown.DecodePixelWidth };
+            await SetPicture(fresh, bytes);
+            if (api != server || closed || !covers.TryGetValue(key, out shown)) return;
+            covers[key] = fresh;
+            Exchange(Root, shown, fresh);
+        }
+        catch { /* Dann bleibt das bisherige. */ }
+    }
+
+    private static void Exchange(DependencyObject at, BitmapImage old, BitmapImage fresh)
+    {
+        if (at is Image image && image.Source == old) image.Source = fresh;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++) Exchange(VisualTreeHelper.GetChild(at, i), old, fresh);
     }
 
     private Task<byte[]> Download(string address, CancellationToken ct) =>

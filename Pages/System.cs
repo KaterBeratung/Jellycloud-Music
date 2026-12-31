@@ -153,7 +153,7 @@ public sealed partial class MainWindow
                     var panel = new StackPanel();
                     var boxes = data.Strings(list).Select(id => new CheckBox { Content = Phase(id), Tag = id, IsChecked = current.Contains(id) }).ToArray();
                     foreach (var item in boxes) panel.Children.Add(item);
-                    if (!await ShowDialog(label + " · " + title, new ScrollViewer { Content = panel, MaxHeight = 420 }, "Speichern")) return;
+                    if (!await ShowDialog(label + " · " + title, Scrolling(panel, 420), "Speichern")) return;
                     channel[list] = new JsonArray(boxes.Where(b => b.IsChecked == true).Select(b => (JsonNode?)JsonValue.Create((string)b.Tag)).ToArray());
                     await Save();
                     await kit.Reload();

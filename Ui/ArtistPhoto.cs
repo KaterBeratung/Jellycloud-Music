@@ -74,14 +74,14 @@ public sealed partial class MainWindow
             dialog!.Hide();
         }
 
-        var panel = new StackPanel { Spacing = 14, Width = 440 };
+        var panel = new StackPanel { Spacing = 14, Width = FormWidth };
         // Die Vorschläge kommen aus dem Netz; „Nur Mediathek“ sperrt sie.
         if (!api.LibraryOnly)
         {
             var status = new TextBlock { Text = "Vorschläge werden gesucht …", Foreground = Muted, TextWrapping = TextWrapping.Wrap };
             var gallery = new WrapPanel { Spacing = 10 };
             panel.Children.Add(status);
-            panel.Children.Add(new ScrollViewer { Content = gallery, MaxHeight = 320 });
+            panel.Children.Add(Scrolling(gallery, 320));
             _ = Suggest(status, gallery);
         }
         var own = new Button { Content = "Eigenes Bild …", CornerRadius = new CornerRadius(16) };

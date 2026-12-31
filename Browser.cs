@@ -166,6 +166,7 @@ public sealed partial class MainWindow
     private void Reindex()
     {
         index = library.DistinctBy(t=>t.Id).ToDictionary(t=>t.Id);
+        RenewCovers(all: false);
         albums = Music.Albums(library);
         artists = Music.Artists(library);
         ShowRecent();

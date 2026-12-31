@@ -57,7 +57,7 @@ public sealed partial class MainWindow
         foreach (var (name, address) in Links(data.Obj("links")))
             panel.Children.Add(new HyperlinkButton { Content = name, NavigateUri = address });
         if (panel.Children.Count == 0) panel.Children.Add(new TextBlock { Text = "Keine Angebote gefunden." });
-        await ShowDialog("Kaufen · " + title, new ScrollViewer { Content = panel, MaxHeight = 420 }, null, "Schließen");
+        await ShowDialog("Kaufen · " + title, Scrolling(panel, 420), null, "Schließen");
     }
 
     // Verweise kommen als Liste oder als Zuordnung Name → Adresse.

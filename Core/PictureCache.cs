@@ -13,11 +13,13 @@ public sealed class PictureCache(string folder, long limit = PictureCache.Defaul
 
     private readonly Func<DateTime> now = now ?? (() => DateTime.UtcNow);
     private readonly object gate = new();
-    private readonly HashSet<string> renewing = [];
+    private readonly Dictionary<string, Task<byte[]?>> renewing = [];
     // Das Nachholen läuft nebenher und lässt neuen Bildern den Vortritt.
     private readonly SemaphoreSlim renewals = new(2);
     private long? size;
     private int generation;
+    // Was davor geschrieben wurde, gilt als alt, auch wenn es noch keinen Tag liegt.
+    private DateTime expired;
 
     // Bilder beginnen mit einer festen Kennung; eine Fehlerseite oder eine leere Antwort nicht.
     public static bool IsPicture(ReadOnlySpan<byte> bytes) =>
@@ -25,8 +27,11 @@ public sealed class PictureCache(string folder, long limit = PictureCache.Defaul
         || bytes.StartsWith("GIF8"u8) || bytes.StartsWith("BM"u8)
         || bytes.Length > 12 && bytes.StartsWith("RIFF"u8) && bytes[8..].StartsWith("WEBP"u8);
 
-    // Das Bild zum Schlüssel, von der Platte oder mit fetch geholt. Liegt es schon länger als einen Tag dort, kommt
-    // es sofort, und Renewed holt es dahinter neu; dessen Ergebnis ist null, wenn sich nichts geändert hat.
+    // Wer selbst aktualisiert, bekommt alles Liegende beim nächsten Zeigen nachgeholt.
+    public void Expire() => expired = now();
+
+    // Das Bild zum Schlüssel, von der Platte oder mit fetch geholt. Ist es alt, kommt es sofort, und Renewed holt
+    // es dahinter neu; dessen Ergebnis ist null, wenn sich nichts geändert hat.
     public async Task<(byte[] Bytes, Task<byte[]?>? Renewed)> Get(string key, Func<CancellationToken, Task<byte[]>> fetch,
         CancellationToken ct, CancellationToken lifetime = default)
     {
@@ -35,7 +40,11 @@ public sealed class PictureCache(string folder, long limit = PictureCache.Defaul
         try
         {
             if (File.Exists(path) && await File.ReadAllBytesAsync(path, ct) is var stored && IsPicture(stored))
-                return (stored, now() - File.GetLastWriteTimeUtc(path) > Fresh ? Renew(path, stored, fetch, at, lifetime) : null);
+            {
+                var written = File.GetLastWriteTimeUtc(path);
+                var old = now() - written > Fresh || written < expired;
+                return (stored, old ? Renew(path, stored, fetch, at, lifetime) : null);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         var bytes = await fetch(ct);
@@ -43,10 +52,17 @@ public sealed class PictureCache(string folder, long limit = PictureCache.Defaul
         return (bytes, null);
     }
 
-    private async Task<byte[]?> Renew(string path, byte[] old, Func<CancellationToken, Task<byte[]>> fetch, int at, CancellationToken ct)
+    // Zeigen mehrere Stellen zugleich dasselbe alte Bild, warten alle auf dasselbe neue.
+    private Task<byte[]?> Renew(string path, byte[] old, Func<CancellationToken, Task<byte[]>> fetch, int at, CancellationToken ct)
     {
         lock (gate)
-            if (!renewing.Add(path)) return null;
+            return renewing.TryGetValue(path, out var running) ? running : renewing[path] = Fetch(path, old, fetch, at, ct);
+    }
+
+    private async Task<byte[]?> Fetch(string path, byte[] old, Func<CancellationToken, Task<byte[]>> fetch, int at, CancellationToken ct)
+    {
+        // Erst wenn der Eintrag oben steht, darf das Ende ihn wieder austragen.
+        await Task.Yield();
         try
         {
             await renewals.WaitAsync(ct);

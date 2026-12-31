@@ -57,7 +57,8 @@ public sealed partial class MainWindow
         tools.Children.Add(count);
         Grid.SetColumn(all, 1);
         tools.Children.Add(all);
-        var choose = new StackPanel { Spacing = 10, Width = 440 };
+        var width = FormWidth;
+        var choose = new StackPanel { Spacing = 10, Width = width };
         choose.Children.Add(filter);
         choose.Children.Add(tools);
         choose.Children.Add(list);
@@ -72,16 +73,16 @@ public sealed partial class MainWindow
             (Field("Genre"), "Genre", t => t.Genre)
         };
         var again = new Button { Content = "Auswahl ändern", CornerRadius = new CornerRadius(16) };
-        var form = new StackPanel { Spacing = 10 };
+        var form = new StackPanel { Spacing = 10, Width = width };
         foreach (var field in fields) form.Children.Add(field.Box);
         form.Children.Add(new TextBlock { Text = "Leere Felder bleiben, wie sie sind.", Foreground = muted, FontSize = 12 });
         form.Children.Add(again);
-        var formView = new ScrollViewer { Content = form, MaxHeight = 460, Width = 440 };
+        var formView = Scrolling(form, 460);
         Dictionary<string, string> Changes() =>
             Downtify.TagChanges(fields[0].Box.Text, fields[1].Box.Text, fields[2].Box.Text, fields[3].Box.Text, fields[4].Box.Text);
 
         // ---------- Schreiben ----------
-        var bar = new ProgressBar { Width = 440 };
+        var bar = new ProgressBar { Width = width };
         var progress = new TextBlock { Foreground = muted };
         // Ohne Knöpfe rutschte der Fokus sonst hinter den Dialog.
         var writing = new StackPanel { Spacing = 10, IsTabStop = true };

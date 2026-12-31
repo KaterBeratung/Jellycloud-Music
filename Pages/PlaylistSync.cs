@@ -88,7 +88,7 @@ public sealed partial class MainWindow
                 rows.Children.Add(row);
             }
             if (missing.Length > 100) rows.Children.Add(new TextBlock { Text = $"und {missing.Length - 100} weitere", Foreground = muted });
-            panel.Children.Add(new ScrollViewer { Content = rows, MaxHeight = 300 });
+            panel.Children.Add(Scrolling(rows, 300));
         }
         if (!await ShowDialog("Neue Titel · " + list.Title, panel, lacking > 0 ? Icons.ServerText : "Hinzufügen", "Schließen")) return;
         if (api != server || !await EnsureWeb()) return;

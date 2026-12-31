@@ -93,13 +93,13 @@ public sealed partial class MainWindow
             people.Children.Add(line);
             rows.Add((name, see, edit));
         }
-        var panel = new StackPanel { Spacing = 14, MinWidth = 380 };
+        var panel = new StackPanel { Spacing = 14, Width = FormWidth };
         panel.Children.Add(box);
         panel.Children.Add(people);
         void Show() => people.Visibility = V(options[box.SelectedIndex].Item1 != "private");
         box.SelectionChanged += (_, _) => Show();
         Show();
-        if (!await ShowDialog("Teilen · " + list.Title, new ScrollViewer { Content = panel, MaxHeight = 440 }, "Speichern")) return;
+        if (!await ShowDialog("Teilen · " + list.Title, Scrolling(panel, 440), "Speichern")) return;
         await api.Put("api/library/playlists/visibility", new Dictionary<string, object>
         {
             ["name"] = list.Name, ["visibility"] = options[box.SelectedIndex].Item1,
@@ -148,14 +148,14 @@ public sealed partial class MainWindow
         var data = await api.Get("api/library/playlists/external", lifetime.Token);
         var found = data.Items("playlists");
         if (found.Length == 0) { await Info("Playlists übernehmen", "Auf dem Server wurden keine weiteren Playlist-Dateien gefunden."); return; }
-        var panel = new StackPanel { Spacing = 2, MinWidth = 380 };
+        var panel = new StackPanel { Spacing = 2, Width = FormWidth };
         var boxes = found.Select(p => new CheckBox
         {
             Content = p.Str("name") + "  ·  " + p.Int("count") + " Titel" + (p.Str("imported_name").Length > 0 ? "  (schon übernommen)" : ""),
             Tag = p, IsEnabled = p.Str("imported_name").Length == 0
         }).ToArray();
         foreach (var box in boxes) panel.Children.Add(box);
-        if (!await ShowDialog("Playlists übernehmen", new ScrollViewer { Content = panel, MaxHeight = 440 }, "Übernehmen")) return;
+        if (!await ShowDialog("Playlists übernehmen", Scrolling(panel, 440), "Übernehmen")) return;
         var chosen = boxes.Where(b => b.IsChecked == true).Select(b => (System.Text.Json.JsonElement)b.Tag)
             .Select(p => new Dictionary<string, object> { ["source_id"] = p.Str("source_id"), ["revision"] = p.Str("revision") }).Take(50).ToArray();
         if (chosen.Length == 0) return;

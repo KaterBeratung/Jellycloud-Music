@@ -60,6 +60,13 @@ public sealed partial class MainWindow
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++) Shape(VisualTreeHelper.GetChild(at, i), focus);
     }
 
+    // Formulare sind überall gleich breit; in schmalen Fenstern so breit, wie hineinpasst.
+    private double FormWidth => Math.Min(460, Root.ActualWidth - 72);
+
+    // Der Rollbalken liegt im rechten Rand des Dialogs statt quer über Feldern und Zeilen.
+    private static ScrollViewer Scrolling(UIElement content, double maxHeight) =>
+        new() { Content = content, MaxHeight = maxHeight, Padding = new(0, 0, 16, 0), Margin = new(0, 0, -16, 0) };
+
     // Die Rückfragen, die sich mit „Nicht mehr anzeigen“ abstellen lassen: nur solche, bei denen nichts
     // endgültig verloren geht. Der Name steht in den Einstellungen.
     private static readonly Dictionary<string, string> Skippable = new()
@@ -108,7 +115,7 @@ public sealed partial class MainWindow
 
     private async Task<string[]?> Ask(string title, string action, params Input[] inputs)
     {
-        var panel = new StackPanel { Spacing = 12, MinWidth = 340 };
+        var panel = new StackPanel { Spacing = 12, Width = FormWidth };
         var readers = new List<Func<string>>();
         foreach (var input in inputs)
         {
@@ -133,8 +140,7 @@ public sealed partial class MainWindow
                 readers.Add(() => box.Text.Trim());
             }
         }
-        var content = new ScrollViewer { Content = panel, MaxHeight = 480 };
-        return await ShowDialog(title, content, action) ? readers.Select(r => r()).ToArray() : null;
+        return await ShowDialog(title, Scrolling(panel, 480), action) ? readers.Select(r => r()).ToArray() : null;
     }
 
     private async Task<string?> Prompt(string title, string label, string value = "", string action = "Speichern", string placeholder = "")
@@ -144,8 +150,6 @@ public sealed partial class MainWindow
     }
 
     private Task Info(string title, string text) =>
-        ShowDialog(title, new ScrollViewer
-        {
-            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, MaxHeight = 440
-        }, null, "Schließen");
+        ShowDialog(title, Scrolling(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, 440),
+            null, "Schließen");
 }

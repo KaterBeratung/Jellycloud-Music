@@ -83,7 +83,7 @@ public sealed partial class MainWindow
             fields.Children.Add(buttons);
         }
 
-        var panel = new StackPanel { Spacing = 16, Width = 460 };
+        var panel = new StackPanel { Spacing = 16, Width = FormWidth };
         panel.Children.Add(head);
 
         var seen = new Dictionary<string, int>();
@@ -114,7 +114,7 @@ public sealed partial class MainWindow
                 Foreground = muted, TextWrapping = TextWrapping.Wrap
             });
 
-        var content = new ScrollViewer { Content = panel, MaxHeight = Math.Max(260, Root.ActualHeight - 280) };
+        var content = Scrolling(panel, Math.Max(260, Root.ActualHeight - 280));
         var save = await ShowDialog("Playlist bearbeiten", content, "Speichern");
         editRows = null;
         if (!save || api != server) return;

@@ -520,7 +520,7 @@ public sealed partial class MainWindow : Window
         {
             var tracks = await source.LibraryAsync(true, lifetime.Token);
             // Wer selbst aktualisiert, will auch neue Cover: Die Reihe der neuen Alben bliebe sonst stehen.
-            if (source == server && !closed) { covers.Clear(); drawnParts.Remove(HomeAdded); library = tracks; Reindex(); RefreshView(); await SyncExtras(); }
+            if (source == server && !closed) { pictures.Expire(); drawnParts.Remove(HomeAdded); library = tracks; Reindex(); RenewCovers(all: true); RefreshView(); await SyncExtras(); }
         }
         catch (Exception ex) { if (!closed && server == source) HandleError(ex); }
         finally { if (!closed) SetBusy(false); }
@@ -667,7 +667,13 @@ public sealed partial class MainWindow : Window
             }
             if (!request.IsCancellationRequested && source == server)
             {
-                Keep(key, bmp);
+                // Fragen zwei Stellen zugleich, bekommen beide dasselbe Bild: Nur so erreicht ein neues Cover jede.
+                if (covers.TryGetValue(key, out var first)) bmp = first;
+                else
+                {
+                    Keep(key, bmp);
+                    if (track.LocalPath == null) coverOrigins[key] = (track, size, Stamp(track));
+                }
                 Put(image, bmp);
                 Renew(bmp, renewed);
             }

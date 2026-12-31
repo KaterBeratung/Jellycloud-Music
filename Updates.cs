@@ -84,11 +84,8 @@ public sealed partial class MainWindow
         var notes = update.TargetFullRelease.NotesMarkdown?.Trim();
         var text = "Die App lädt das Update und startet danach neu. Eine laufende Wiedergabe wird beendet.";
         if (!string.IsNullOrEmpty(notes)) text = notes + "\n\n" + text;
-        var dialog = NewDialog($"Version {update.TargetFullRelease.Version} installieren", new ScrollViewer
-        {
-            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
-            MaxHeight = 320
-        });
+        var dialog = NewDialog($"Version {update.TargetFullRelease.Version} installieren",
+            Scrolling(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, 320));
         dialog.PrimaryButtonText = "Installieren";
         dialog.CloseButtonText = "Später";
         dialog.DefaultButton = ContentDialogButton.Primary;

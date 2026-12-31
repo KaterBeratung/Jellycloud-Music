@@ -493,7 +493,7 @@ public sealed partial class MainWindow
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, "Über " + name);
         card.Click += (_, _) => Run(() => ShowDialog("Über " + name,
-            new ScrollViewer { Content = new TextBlock { Text = bio, TextWrapping = TextWrapping.Wrap }, MaxHeight = 440 }, null, "Schließen"));
+            Scrolling(new TextBlock { Text = bio, TextWrapping = TextWrapping.Wrap }, 440), null, "Schließen"));
         card.Press(1.008f, .995f);
         var column = new Grid();
         column.ColumnDefinitions.Add(new ColumnDefinition { MaxWidth = 780 });

@@ -82,7 +82,6 @@ public sealed partial class MainWindow
         if (server is not { } api) return;
         var tracks = await api.LibraryAsync(false, lifetime.Token);
         if (api != server) return;
-        covers.Clear();
         library = tracks;
         Reindex();
         RefreshView();

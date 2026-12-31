@@ -1824,6 +1824,19 @@ static async Task CoverStore()
         Check(lost == null && junk == null && (await store.Get("Geheimer Titel", Answer(Jpeg(2)), default)).Bytes[3] == 2,
             "Cover: kommt beim Nachholen nichts Brauchbares, bleibt das bisherige");
 
+        await store.Get("aktuell", Answer(Jpeg(2)), default);
+        time = time.AddMinutes(1);
+        store.Expire();
+        time = time.AddMinutes(1);
+        var coming = new TaskCompletionSource<byte[]>();
+        var one = await store.Get("aktuell", _ => coming.Task, default);
+        var two = await store.Get("aktuell", Answer(Jpeg(7)), default);
+        coming.SetResult(Jpeg(6));
+        Check(one.Bytes[3] == 2 && two.Bytes[3] == 2 && (await one.Renewed!)?[3] == 6 && (await two.Renewed!)?[3] == 6,
+            "Cover: nach dem Aktualisieren wird Liegendes nachgeholt, an jeder Stelle dasselbe");
+        var fresh = await store.Get("aktuell", Answer(Jpeg(8)), default);
+        Check(fresh.Bytes[3] == 6 && fresh.Renewed == null, "Cover: Nachgeholtes gilt wieder");
+
         store.Clear();
         Check(Stored() == 0, "Cover: Abmelden leert alles");
         var late = new TaskCompletionSource<byte[]>();
