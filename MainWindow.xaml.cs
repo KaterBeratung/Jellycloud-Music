@@ -272,6 +272,7 @@ public sealed partial class MainWindow : Window
         StartText.Text = problem ?? "Verbinde mit deinem Server …";
         StartRetry.Visibility = V(problem != null);
         StartOffline.Visibility = OpenOffline.Visibility;
+        StartChange.Content = "Anmeldung ändern";
     }
 
     private void ShowForm()
@@ -362,6 +363,12 @@ public sealed partial class MainWindow : Window
         SetBusy(true);
         Message(LoginError);
         connecting = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        // Auch nach „Anmelden“ steht der Wartebildschirm, statt dass die Maske sekundenlang stehen bleibt.
+        if (saved == null)
+        {
+            ShowStart();
+            StartChange.Content = "Abbrechen";
+        }
         Downtify? candidate = null;
         try
         {
@@ -371,9 +378,10 @@ public sealed partial class MainWindow : Window
             var session = await candidate.ConnectAsync(User.Text.Trim(), Password.Password,
                 pairing ? Code.Text.Trim() : null, saved, connecting.Token);
             CrashLog.Hide(session.Address, session.User);
-            Password.Password = Code.Text = "";
             var tracks = await candidate.LibraryAsync(false, connecting.Token);
             connecting.Token.ThrowIfCancellationRequested();
+            // Erst jetzt leeren: Scheitert es vorher, stehen die Eingaben wieder in der Maske.
+            Password.Password = Code.Text = "";
             if (Remember.IsChecked == true) SessionStore.Save(session);
             else SessionStore.Clear();
             remembered = Remember.IsChecked == true ? session : null;
@@ -391,7 +399,10 @@ public sealed partial class MainWindow : Window
             }
             await SyncExtras();
         }
-        catch (OperationCanceledException) when (connecting.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (connecting.IsCancellationRequested)
+        {
+            if (saved == null && server == null && !closed) ShowForm();
+        }
         catch (Exception ex)
         {
             if (saved != null && ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized })
@@ -419,6 +430,8 @@ public sealed partial class MainWindow : Window
             connecting = null;
             candidate?.Dispose();
             if (!closed) SetBusy(false);
+            // Zurück in der Maske gehört der Fokus wieder auf „Anmelden“, nicht auf das erstbeste Feld.
+            if (saved == null && !closed && Welcome.Visibility == Visibility.Visible) ConnectButton.Focus(FocusState.Programmatic);
         }
     }
 
