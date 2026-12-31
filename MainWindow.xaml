@@ -211,7 +211,7 @@
       <TextBox x:Name="Search" PlaceholderText="Titel, Künstler oder Album" AutomationProperties.Name="Suchen" Padding="16,10" TextChanged="QueryChanged" KeyDown="SearchKey"/>
      </Grid>
      <Grid Grid.Row="2">
-      <GridView x:Name="Tiles" Margin="18,0" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OpenShelf">
+      <GridView x:Name="Tiles" Margin="18,0" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OpenShelf" SelectionChanged="TilesSelectionChanged">
        <GridView.Resources>
         <CornerRadius x:Key="GridViewItemCornerRadius">28</CornerRadius>
         <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="#16FFFFFF"/>

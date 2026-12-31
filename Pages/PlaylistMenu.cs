@@ -79,7 +79,14 @@ public sealed partial class MainWindow
         if (OwnServer && AlbumOf(item) is { } album && Downtify.Deletable(album.Tracks).Length > 0)
         {
             items.Add(new MenuFlyoutSeparator());
-            items.Add(DangerItem("Album löschen", () => DeleteFromServer(album.Tracks, album.Name)));
+            if (!selecting && SelectsAlbums && ShownAlbums.Contains(item))
+                items.Add(Entry("Auswählen", "\uE762", () => StartSelection(album: album)));
+            items.Add(DangerItem("Album löschen", () => DeleteFromServer(album.Tracks, AlbumLabel(album))));
+        }
+        if (OwnServer && item is { Portrait: true, List: null, Podcast: null } && Downtify.Deletable(Music.Own(library, item.Name)).Length > 0)
+        {
+            items.Add(new MenuFlyoutSeparator());
+            items.Add(DangerItem("Künstler löschen", () => DeleteArtist(item.Name)));
         }
     }
 

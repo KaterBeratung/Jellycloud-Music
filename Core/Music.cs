@@ -39,6 +39,11 @@ public static class Music
             .OrderBy(a => a.Name).ToArray();
     }
 
+    // Die eigenen Titel eines Künstlers: die, deren Albumkünstler (ersatzweise Künstler) genau dieser ist.
+    // Gastauftritte auf Titeln anderer und Sampler gehören nicht dazu.
+    public static Track[] Own(Track[] tracks, string artist) =>
+        tracks.Where(t => t.Credit.Equals(artist, StringComparison.OrdinalIgnoreCase)).ToArray();
+
     // Die Treffer dieses Namens, die exakte Schreibweise zuerst: „UMBRELLA“ ist oft ein anderer als „Umbrella“.
     public static T[] Namesakes<T>(IEnumerable<T> found, string name, Func<T, string> nameOf) => found
         .Where(x => nameOf(x).Equals(name, StringComparison.OrdinalIgnoreCase))

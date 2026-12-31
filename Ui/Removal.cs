@@ -4,33 +4,49 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace JellycloudMusic;
 
-// Vom Server löschen: ein Titel, ein Album oder die ausgewählten Titel, immer mit Rückfrage.
+// Vom Server löschen: ein Titel, ein Album, ein Künstler oder die ausgewählten Titel und Alben, immer mit Rückfrage.
 public sealed partial class MainWindow
 {
-    // ---------- Mehrfachauswahl in der Titelliste ----------
+    // ---------- Mehrfachauswahl in der Titelliste und bei den Alben ----------
 
     private bool selecting, repainting, removing;
     // Die Auswahl merkt sich die Titel selbst: Sie bleibt, wenn der Filter Zeilen ausblendet oder die Liste neu kommt.
     private readonly HashSet<string> chosen = [];
+    // Bei den Alben ebenso, mit dem Schlüssel des Albums.
+    private readonly HashSet<string> chosenAlbums = new(StringComparer.OrdinalIgnoreCase);
 
     // Löschen lässt sich nur auf Downtify.
     private bool OwnServer => server is { IsSubsonic: false } && !offlineMode;
 
-    // In „Titel“ (auch nur eines Künstlers), bei den Favoriten und auf der Albumseite.
-    private bool CanSelect => OwnServer
-        && (page is "Tracks" or "ArtistTracks" or "Likes" || page == "Detail" && detail is { List: null, Podcast: null, Mix: null, Portrait: false });
+    // In „Alben“ werden ganze Alben gewählt, auch in denen eines Künstlers.
+    private bool SelectsAlbums => page is "Albums" or "ArtistAlbums";
 
-    private void StartSelection(Track? first = null)
+    // Außerdem in „Titel“ (auch nur eines Künstlers), bei den Favoriten und auf der Albumseite.
+    private bool CanSelect => OwnServer
+        && (SelectsAlbums || page is "Tracks" or "ArtistTracks" or "Likes"
+            || page == "Detail" && detail is { List: null, Podcast: null, Mix: null, Portrait: false });
+
+    private void StartSelection(Track? first = null, Shelf? album = null)
     {
         if (!CanSelect) return;
         selecting = true;
         chosen.Clear();
+        chosenAlbums.Clear();
         if (first != null) chosen.Add(first.Id);
+        if (album != null) chosenAlbums.Add(album.Tracks[0].Key);
         repainting = true;
-        Songs.SelectedItem = null;
-        Songs.SelectionMode = ListViewSelectionMode.Multiple;
-        // Ein Klick auf die Zeile wählt sie, statt zu spielen.
-        Songs.IsItemClickEnabled = false;
+        // Ein Klick auf Zeile oder Kachel wählt sie, statt zu spielen oder zu öffnen.
+        if (SelectsAlbums)
+        {
+            Tiles.SelectionMode = ListViewSelectionMode.Multiple;
+            Tiles.IsItemClickEnabled = false;
+        }
+        else
+        {
+            Songs.SelectedItem = null;
+            Songs.SelectionMode = ListViewSelectionMode.Multiple;
+            Songs.IsItemClickEnabled = false;
+        }
         repainting = false;
         RestoreSelection();
         SelectBar.Visibility = Visibility.Visible;
@@ -45,10 +61,13 @@ public sealed partial class MainWindow
         if (!selecting) return;
         selecting = false;
         chosen.Clear();
+        chosenAlbums.Clear();
         SelectBar.Visibility = Visibility.Collapsed;
         Alert.Margin = new Thickness(20, 0, 20, 14);
         Songs.SelectionMode = ListViewSelectionMode.Single;
         Songs.IsItemClickEnabled = true;
+        Tiles.SelectionMode = ListViewSelectionMode.None;
+        Tiles.IsItemClickEnabled = true;
         SelectRunning();
     }
 
@@ -56,10 +75,16 @@ public sealed partial class MainWindow
 
     private void RestoreSelection()
     {
-        if (Songs.SelectionMode != ListViewSelectionMode.Multiple) return;
+        if (!selecting) return;
         repainting = true;
-        foreach (var track in Songs.Items.OfType<Track>())
-            if (chosen.Contains(track.Id) && !Songs.SelectedItems.Contains(track)) Songs.SelectedItems.Add(track);
+        if (SelectsAlbums)
+        {
+            foreach (var album in ShownAlbums)
+                if (chosenAlbums.Contains(album.Tracks[0].Key) && !Tiles.SelectedItems.Contains(album)) Tiles.SelectedItems.Add(album);
+        }
+        else
+            foreach (var track in Songs.Items.OfType<Track>())
+                if (chosen.Contains(track.Id) && !Songs.SelectedItems.Contains(track)) Songs.SelectedItems.Add(track);
         repainting = false;
         ShowSelection();
     }
@@ -72,26 +97,46 @@ public sealed partial class MainWindow
         ShowSelection();
     }
 
+    private void TilesSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!selecting || repainting) return;
+        foreach (var album in e.RemovedItems.OfType<Shelf>()) chosenAlbums.Remove(album.Tracks[0].Key);
+        foreach (var album in e.AddedItems.OfType<Shelf>()) chosenAlbums.Add(album.Tracks[0].Key);
+        ShowSelection();
+    }
+
     private void ShowSelection()
     {
-        SelectCount.Text = chosen.Count + " ausgewählt";
+        SelectCount.Text = (SelectsAlbums ? Albums(chosenAlbums.Count) : chosen.Count.ToString()) + " ausgewählt";
         SelectDelete.IsEnabled = Downtify.Deletable(Picked()).Length > 0;
         SelectAllButton.Content = AllChosen ? "Keine" : "Alle";
     }
 
-    private bool AllChosen => visible.Length > 0 && visible.All(t => chosen.Contains(t.Id));
+    private Shelf[] ShownAlbums => Tiles.ItemsSource as Shelf[] ?? [];
 
-    // In der Reihenfolge der Liste, danach, was der Filter gerade ausblendet.
-    private Track[] Picked() => visible.Concat(library).Where(t => chosen.Contains(t.Id)).DistinctBy(t => t.Id).ToArray();
+    private bool AllChosen => SelectsAlbums
+        ? ShownAlbums.Length > 0 && ShownAlbums.All(a => chosenAlbums.Contains(a.Tracks[0].Key))
+        : visible.Length > 0 && visible.All(t => chosen.Contains(t.Id));
+
+    // In der Reihenfolge der Ansicht, danach, was der Filter gerade ausblendet.
+    private Shelf[] PickedAlbums() => ShownAlbums.Concat(albums).Where(a => chosenAlbums.Contains(a.Tracks[0].Key))
+        .DistinctBy(a => a.Tracks[0].Key, StringComparer.OrdinalIgnoreCase).ToArray();
+
+    private Track[] Picked() => (SelectsAlbums ? PickedAlbums().SelectMany(a => a.Tracks)
+        : visible.Concat(library).Where(t => chosen.Contains(t.Id))).DistinctBy(t => t.Id).ToArray();
 
     private void SelectAllClick(object sender, RoutedEventArgs e) => SelectAllRows(!AllChosen);
 
     private void SelectAllRows(bool all)
     {
-        foreach (var track in visible)
-            if (all) chosen.Add(track.Id); else chosen.Remove(track.Id);
+        if (SelectsAlbums)
+            foreach (var album in ShownAlbums)
+                if (all) chosenAlbums.Add(album.Tracks[0].Key); else chosenAlbums.Remove(album.Tracks[0].Key);
+        else
+            foreach (var track in visible)
+                if (all) chosen.Add(track.Id); else chosen.Remove(track.Id);
         repainting = true;
-        Songs.SelectedItems.Clear();
+        if (SelectsAlbums) Tiles.SelectedItems.Clear(); else Songs.SelectedItems.Clear();
         repainting = false;
         RestoreSelection();
     }
@@ -100,10 +145,29 @@ public sealed partial class MainWindow
 
     private void DeleteSelection()
     {
+        if (SelectsAlbums)
+        {
+            // Die Rückfrage zählt nur Alben, von denen wirklich etwas gelöscht wird.
+            var picked = PickedAlbums().Where(a => Downtify.Deletable(a.Tracks).Length > 0).ToArray();
+            if (picked.Length == 0) return;
+            var label = picked.Length == 1 ? AlbumLabel(picked[0]) : Albums(picked.Length);
+            Run(() => DeleteFromServer(picked.SelectMany(a => a.Tracks).ToArray(), label));
+            return;
+        }
         // Ist das ganze Album ausgewählt, nennt die Rückfrage das Album.
         var album = page == "Detail" && detail is { } open && AlbumOf(open) is { } whole
-            && Downtify.Deletable(whole.Tracks).All(t => chosen.Contains(t.Id)) ? whole.Name : null;
+            && Downtify.Deletable(whole.Tracks).All(t => chosen.Contains(t.Id)) ? AlbumLabel(whole) : null;
         Run(() => DeleteFromServer(Picked(), album));
+    }
+
+    // Nur die eigenen Titel: Gastauftritte auf Titeln anderer und Sampler bleiben, und die Rückfrage sagt es.
+    private Task DeleteArtist(string name)
+    {
+        var own = Music.Own(library, name);
+        var ids = own.Select(t => t.Id).ToHashSet();
+        var guest = FindArtist(name)?.Tracks.Any(t => !ids.Contains(t.Id)) == true;
+        return DeleteFromServer(own, "Künstler „" + name + "“",
+            guest ? "\n\nGastauftritte auf Titeln anderer und Sampler bleiben." : "", name);
     }
 
     // ---------- Löschen ----------
@@ -114,6 +178,10 @@ public sealed partial class MainWindow
 
     private static string Tracks(int count) => count == 1 ? "1 Titel" : count + " Titel";
 
+    private static string Albums(int count) => count == 1 ? "1 Album" : count + " Alben";
+
+    private static string AlbumLabel(Shelf album) => "Album „" + album.Name + "“";
+
     private static string Listed(IEnumerable<string> lines)
     {
         var all = lines.ToArray();
@@ -122,7 +190,9 @@ public sealed partial class MainWindow
     }
 
     // Mit eingerichtetem Papierkorb lässt sich das Löschen rückgängig machen, sonst nicht.
-    private async Task DeleteFromServer(Track[] picked, string? album = null)
+    // label: wie die Rückfrage das Ganze nennt (Album, mehrere Alben, Künstler), note: was dazu noch zu sagen ist,
+    // artist: der Künstler, der als Ganzes gelöscht wird.
+    private async Task DeleteFromServer(Track[] picked, string? label = null, string note = "", string? artist = null)
     {
         var tracks = Downtify.Deletable(picked);
         if (removing || tracks.Length == 0 || server is not { } api || !OwnServer) return;
@@ -137,9 +207,9 @@ public sealed partial class MainWindow
                 await Info("Löschen nicht möglich", "Auf diesem Server wird über den Papierkorb gelöscht. Das darf nur ein Administrator.");
                 return;
             }
-            var what = album != null ? "Album „" + album + "“ · " + Tracks(tracks.Length)
+            var what = (label != null ? label + " · " + Tracks(tracks.Length)
                 : tracks.Length == 1 ? tracks[0].ToString()
-                : Tracks(tracks.Length) + "\n" + Listed(tracks.Select(t => t.ToString()));
+                : Tracks(tracks.Length) + "\n" + Listed(tracks.Select(t => t.ToString()))) + note;
             var sure = trash.Enabled
                 ? await ConfirmDelete("In den Papierkorb?", what + "\n\nUnter Verwaltung › Papierkorb lässt sich das rückgängig machen.", "Verschieben")
                 : await ConfirmDelete("Endgültig vom Server löschen?", what + "\n\nDas lässt sich nicht rückgängig machen."
@@ -148,7 +218,7 @@ public sealed partial class MainWindow
             if (tracks.Length > 1) Message(Notice, "Wird gelöscht …");
             var result = trash.Enabled ? await api.TrashTracks(tracks, lifetime.Token) : await api.DeleteTracks(tracks, lifetime.Token);
             if (api != server || closed) return;
-            var name = album != null ? "Album „" + album + "“" : result.Gone.Length == 1 ? result.Gone[0].Title : Tracks(result.Gone.Length);
+            var name = label != null && result.Failed.Length == 0 ? label : result.Gone.Length == 1 ? result.Gone[0].Title : Tracks(result.Gone.Length);
             var done = result.Gone.Length == 0 ? ""
                 : trash.Enabled ? "In den Papierkorb verschoben · " + name
                 : result.Released == result.Gone.Length ? "Aus deiner Mediathek entfernt · " + name
@@ -157,7 +227,7 @@ public sealed partial class MainWindow
             Message(Notice, done);
             if (result.Gone.Length > 0)
             {
-                Forget(result.Gone);
+                Forget(result.Gone, artist);
                 await Task.Delay(800, lifetime.Token);
                 await RefreshLibrary();
                 await SyncExtras();
@@ -175,7 +245,7 @@ public sealed partial class MainWindow
     }
 
     // Was weg ist, verschwindet gleich überall: auch die Kopien auf diesem PC, der Verlauf und die Warteschlange.
-    private void Forget(Track[] gone)
+    private void Forget(Track[] gone, string? artist = null)
     {
         var ids = gone.Select(t => t.Id).ToHashSet();
         foreach (var track in gone)
@@ -192,14 +262,20 @@ public sealed partial class MainWindow
             && shelf.Tracks.All(t => ids.Contains(t.Id));
         var open = page is "Detail" or "ArtistAlbums" or "ArtistTracks" ? detail : null;
         var wasAlbum = open != null && AlbumOf(open) != null;
-        var kept = trail.Where(e => !Emptied(e.Shelf)).Reverse().ToArray();
+        var left = library.Where(t => !ids.Contains(t.Id)).ToArray();
+        // Ein gelöschter Künstler hat keine Seite mehr, auch wenn er noch als Gast auf fremden Titeln steht.
+        var goneArtist = artist != null && Music.Own(left, artist).Length == 0 ? artist : null;
+        bool Vanished(Shelf? shelf) => Emptied(shelf)
+            || shelf is { Portrait: true } && shelf.Name.Equals(goneArtist, StringComparison.OrdinalIgnoreCase);
+        var kept = trail.Where(e => !Vanished(e.Shelf)).Reverse().ToArray();
         trail.Clear();
         foreach (var entry in kept) trail.Push(entry);
 
-        library = library.Where(t => !ids.Contains(t.Id)).ToArray();
+        library = left;
         Reindex();
         chosen.ExceptWith(ids);
-        if (chosen.Count == 0) EndSelection();
+        chosenAlbums.IntersectWith(albums.Select(a => a.Tracks[0].Key));
+        if (chosen.Count == 0 && chosenAlbums.Count == 0) EndSelection();
         ShowLoads();
         ShowSideGroups();
         KeepAutoplay();
@@ -207,10 +283,16 @@ public sealed partial class MainWindow
         RememberState();
         if (open is { List: null, Podcast: null, Mix: null })
         {
-            if (Emptied(open)) { Back(this, new RoutedEventArgs()); return; }
-            var left = open.Tracks.Where(t => !ids.Contains(t.Id)).ToArray();
-            detail = (wasAlbum ? albums.FirstOrDefault(a => a.Tracks.Any(left.Contains)) : null)
-                ?? (open.Portrait ? FindArtist(open.Name) : null) ?? open with { Tracks = left };
+            if (Vanished(open))
+            {
+                // Zurück zur Liste; ohne Weg zurück ist das die der Künstler.
+                if (trail.Count == 0 && goneArtist != null) Go("Artists");
+                else Back(this, new RoutedEventArgs());
+                return;
+            }
+            var rest = open.Tracks.Where(t => !ids.Contains(t.Id)).ToArray();
+            detail = (wasAlbum ? albums.FirstOrDefault(a => a.Tracks.Any(rest.Contains)) : null)
+                ?? (open.Portrait ? FindArtist(open.Name) : null) ?? open with { Tracks = rest };
         }
         RefreshView();
     }

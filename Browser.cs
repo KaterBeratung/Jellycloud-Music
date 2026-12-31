@@ -99,7 +99,7 @@ public sealed partial class MainWindow
     {
         var below=!IsTilePage || bodyWidth<620;
         Grid.SetColumnSpan(HeadText,below ? 5 : 1);
-        foreach(var part in new FrameworkElement[]{Find,Order,NewList,DetailMenu})
+        foreach(var part in new FrameworkElement[]{Find,Order,SelectStart,NewList,DetailMenu})
         {
             Grid.SetRow(part,below ? 1 : 0);
             part.Margin=new Thickness(0,below ? 14 : 0,0,0);
@@ -267,7 +267,7 @@ public sealed partial class MainWindow
         else if (e.Key==VirtualKey.Delete && selecting && !typing) DeleteSelection();
         else if (e.Key==VirtualKey.A && control && selecting && !typing) SelectAllRows(true);
         // Die Leertaste hakt beim Auswählen die Zeile ab, statt die Wiedergabe anzuhalten.
-        else if (e.Key==VirtualKey.Space && selecting && focused is ListViewItem) return;
+        else if (e.Key==VirtualKey.Space && selecting && focused is Microsoft.UI.Xaml.Controls.Primitives.SelectorItem) return;
         else if (e.Key==VirtualKey.Escape && headFilter is {Text.Length:>0} && ReferenceEquals(focused,headFilter)) headFilter.Text="";
         else if (e.Key==VirtualKey.Escape && page!="Home") Back(sender,e);
         else if (e.Key==VirtualKey.Left && Held(VirtualKey.Menu)) Back(sender,e);
@@ -340,7 +340,8 @@ public sealed partial class MainWindow
         DetailMenu.Visibility=V(page=="Podcasts" && server!=null || page=="Lists" && server is {IsSubsonic:false});
         PlayRow.Visibility=V(!tile);
         if(selecting && !CanSelect) EndSelection();
-        SelectStart.Visibility=V(page is "Tracks" or "ArtistTracks" or "Likes" && OwnServer);
+        SelectStart.Visibility=V(page is "Albums" or "ArtistAlbums" or "Tracks" or "ArtistTracks" or "Likes" && OwnServer);
+        Label(SelectStart,SelectsAlbums ? "Alben auswählen" : "Titel auswählen");
         Find.Visibility=V(page is not ("Search" or "Detail"));
         if(Find.Visibility==Visibility.Visible && Find.Text!=Search.Text) Find.Text=Search.Text;
         Headline.Text=page switch {
@@ -379,7 +380,9 @@ public sealed partial class MainWindow
         bool Has(string text)=>text.Contains(word,StringComparison.CurrentCultureIgnoreCase);
         if(word.Length>0) source=source.Where(s=>Has(s.Name) || page is "Albums" or "ArtistAlbums" or "Added" && Has(s.Subtitle)).ToArray();
         var shelves=Sorting.Shelves(source,CurrentSort);
+        repainting=true;
         Tiles.ItemsSource=shelves;
+        repainting=false;
         Tiles.Footer=page=="Lists" && word.Length==0 ? ListsFooter() : null;
         if(page=="Lists") RefreshMixes();
         Summary.Text=shelves.Length==1 ? "1 Eintrag" : shelves.Length+" Einträge";
@@ -387,6 +390,7 @@ public sealed partial class MainWindow
             "Lists"=>NewList.Visibility==Visibility.Visible?"Über + eine Playlist erstellen.":"Keine Playlists vorhanden.",
             "Podcasts"=>"Keine abonnierten Podcasts. Über „…“ oben rechts abonnieren.","Albums" or "ArtistAlbums" or "Added"=>"Keine Albumangaben vorhanden.",_=>"Keine Einträge."};
         visible=library;
+        RestoreSelection();
     }
 
     // ---------- Sortieren ----------

@@ -484,6 +484,11 @@ Check(Music.LikedAlbums(Music.Albums(favored),["f4","weg","f2","f3","f1"],favore
 var shared=Music.Artists([tracks[0] with {Id="s1",Artist="A"},tracks[0] with {Id="s2",Artist="B"},tracks[0] with {Id="s3",Artist="A, B"}]);
 Check(shared.Single(a=>a.Name=="A").Tracks.Length==2 && shared.Single(a=>a.Name=="B").Tracks.Length==2 && shared.Single(a=>a.Name=="A, B").Tracks.Length==1,
     "Gemeinsame Titel stehen bei jedem Künstler");
+Track[] billed=[tracks[0] with {Id="o1",Artist="A",AlbumArtist=""},tracks[0] with {Id="o2",Artist="A feat. C",AlbumArtist="A"},
+    tracks[0] with {Id="o3",Artist="A",AlbumArtist="Various Artists"},tracks[0] with {Id="o4",Artist="A, B",AlbumArtist=""},
+    tracks[0] with {Id="o5",Artist="B",AlbumArtist="B"},tracks[0] with {Id="o6",Artist="a",AlbumArtist="  "}];
+Check(Music.Own(billed,"A").Select(t=>t.Id).SequenceEqual(["o1","o2","o6"]) && Music.Own(billed,"C").Length==0,
+    "Künstler löschen trifft nur die eigenen Titel, keine Gastauftritte und keine Sampler");
 string[] spelled=["Umbrella","Umbrellas","UMBRELLA"];
 Check(Music.Namesakes(spelled,"UMBRELLA",x=>x) is ["UMBRELLA","Umbrella"] && Music.Namesakes(spelled,"umbrella",x=>x) is ["Umbrella","UMBRELLA"]
     && Music.Namesakes(spelled,"Regen",x=>x).Length==0,"Gleichnamige Künstler: die exakte Schreibweise zuerst");

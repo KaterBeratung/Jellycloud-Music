@@ -275,17 +275,27 @@ public sealed partial class MainWindow
 
     private void TileEnter(object sender, PointerRoutedEventArgs e) => ShowTilePlay(sender, true);
     private void TileLeave(object sender, PointerRoutedEventArgs e) => ShowTilePlay(sender, false);
-    private static void ShowTilePlay(object sender, bool over)
+    private void ShowTilePlay(object sender, bool over)
     {
         if (sender is not FrameworkElement tile) return;
         if (tile.FindName("TileCover") is Border cover) Motion.Scale(cover, over ? 1.02f : 1, 240);
-        if (tile.FindName("TilePlayButton") is Button play) Motion.Reveal(play, over);
+        // Beim Auswählen gibt es nichts abzuspielen.
+        if (tile.FindName("TilePlayButton") is Button play) Motion.Reveal(play, over && !selecting);
     }
-    private void TilePlayFocus(object sender, RoutedEventArgs e) => ((UIElement)sender).Opacity = 1;
+    private void TilePlayFocus(object sender, RoutedEventArgs e) => ((UIElement)sender).Opacity = selecting ? 0 : 1;
     private void TilePlayBlur(object sender, RoutedEventArgs e) => ((UIElement)sender).Opacity = 0;
+
+    // Beim Auswählen hakt jeder Klick auf die Kachel sie ab, auch der auf Play-Knopf oder Künstlername.
+    private bool Ticked(object shelf)
+    {
+        if (!selecting) return false;
+        if (!Tiles.SelectedItems.Remove(shelf)) Tiles.SelectedItems.Add(shelf);
+        return true;
+    }
+
     private void TilePlay(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is Shelf shelf) PlayShelf(shelf, false);
+        if (((FrameworkElement)sender).DataContext is Shelf shelf && !Ticked(shelf)) PlayShelf(shelf, false);
     }
     private void TileContext(UIElement sender, ContextRequestedEventArgs e)
     {
@@ -293,6 +303,7 @@ public sealed partial class MainWindow
     }
     private void TileArtist(object sender, RoutedEventArgs e)
     {
+        if (((FrameworkElement)sender).DataContext is Shelf ticked && Ticked(ticked)) return;
         if (((FrameworkElement)sender).DataContext is Shelf { Art: { } art } shelf)
         {
             if (!shelf.Portrait && shelf.List == null && shelf.Podcast == null) OpenArtist(art with { Artist = art.Credit });
