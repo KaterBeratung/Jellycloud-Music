@@ -1,5 +1,5 @@
 Gilt für die App „Jellycloud Music“ auf Windows  
-Stand: 30. Dezember 2026
+Stand: 31. Dezember 2026
 
 Es gibt keine Analyse, keine Werbung und kein Tracking. Die App verbindet sich mit dem Server, den du selbst einträgst: Downtify oder ein Subsonic-Server wie Navidrome. Der Entwickler betreibt für die App keinen Server und speichert keine Daten über dich. Daneben sucht die App bei GitHub nach Updates, holt Bilder und manche Suchtreffer bei anderen Anbietern und fragt für einzelne Mixe Deezer. Nur wenn du es einschaltest, zeigt sie in Discord, was du hörst. Was das im Einzelnen heißt, steht unten.
 
@@ -68,7 +68,7 @@ Pause, Stopp, Abmelden und Beenden entfernen den Status. Rechtsgrundlage ist dei
 
 ## Andere Anbieter
 
-- Bilder: Für Suche, Entdecken, Mixe, „Endlos weiterspielen“, Künstlerseiten, Podcasts und Musikvideos nennt dein Server (beim Release Radar Deezer) Adressen von Bildern, die bei Musik-, Video- und Podcast-Anbietern liegen, etwa bei Spotify, YouTube oder Deezer. Die App lädt sie direkt dort. Der Anbieter sieht dabei deine IP-Adresse. Dasselbe gilt für Cover-Adressen, die deine anderen Geräte zu gestreamten Titeln melden.
+- Bilder: Für Suche, Entdecken, Mixe, „Endlos weiterspielen“, Künstlerseiten, „Beobachten“, Podcasts und Musikvideos nennt dein Server (beim Release Radar Deezer) Adressen von Bildern, die bei Musik-, Video- und Podcast-Anbietern liegen, etwa bei Spotify, YouTube oder Deezer. Die App lädt sie direkt dort. Der Anbieter sieht dabei deine IP-Adresse. Dasselbe gilt für Cover-Adressen, die deine anderen Geräte zu gestreamten Titeln melden.
 - Deezer: Die App fragt Deezer (api.deezer.com) auch selbst: wenn du in der Suche etwas eingibst (schon beim Tippen, nach einer kurzen Pause, ab zwei Zeichen), wenn du einen Titel teilst oder eine Playlist als Textliste mit Links kopierst, für ein fehlendes Cover im Discord-Status, wenn du einen Genre-Mix öffnest oder abspielst und einmal pro Woche von selbst für den Release Radar. Dorthin gehen nur der Suchbegriff, das Genre, Künstler und Titel oder, für den Release Radar, die Namen von bis zu 18 deiner meistgehörten Künstler, ohne Konto und ohne Angaben zu deinem Server. Erlaubt dein Server nur die eigene Mediathek, bleibt die Suche auf diesem Gerät, und es gibt weder Release Radar noch Genre-Mixe.
 - song.link: Geteilte Links führen zu song.link. Die App selbst ruft diesen Dienst nicht auf.
 - Links: Klickst du auf einen Link, etwa zu einem Kaufangebot oder zu dieser Erklärung im Netz, öffnet ihn dein Browser. Dann gilt die Erklärung der jeweiligen Seite.
