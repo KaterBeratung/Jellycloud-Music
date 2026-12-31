@@ -13,6 +13,8 @@ public sealed partial class MainWindow
     // Der gezeigte Titel, soweit diese App ihn kennt; null etwa beim Radio.
     private Track? mirrorTrack;
     private string mirrorKey = "";
+    // Das Gerät, dessen Lautstärke der Regler schon zeigt.
+    private string? levelOf;
     private bool othersStale, pollingOthers, pausedThere, mirrorUpdating;
     // Die Pause ist verlangt, der Player meldet sie erst gleich.
     private bool pausing;
@@ -125,6 +127,7 @@ public sealed partial class MainWindow
         mirror = null;
         mirrorTrack = null;
         mirrorKey = "";
+        levelOf = null;
         pausedThere = false;
         remoteSeek.Stop();
         remoteLevel.Stop();
@@ -185,7 +188,12 @@ public sealed partial class MainWindow
             Position.Value = position;
             Elapsed.Text = Track.Clock(position);
         }
-        if (clock.Volume is { } level && !remoteLevel.IsEnabled) RemoteVolume.Value = level * 100;
+        if (clock.Volume is { } level && !remoteLevel.IsEnabled)
+        {
+            RemoteVolume.Value = level * 100;
+            // Beim ersten Stand eines Geräts steht der Regler sofort richtig, er gleitet nicht vom alten heran.
+            if (levelOf != session.Id) { levelOf = session.Id; remoteGlide.Snap(); }
+        }
         mirrorUpdating = updating = false;
         Total.Text = Track.Clock(song.Duration);
         var glyph = PlayIcon.Glyph;

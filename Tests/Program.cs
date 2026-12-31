@@ -2266,6 +2266,40 @@ static async Task TasteMixChecks()
     Check(coverNone is { Bytes.Length: 0, Elsewhere: null } && coverPlain is { Bytes.Length: 0, Elsewhere: null }, "Beobachtung: ohne Bild oder ohne HTTPS bleibt es leer");
 }
 
+// Lautstärkeregler: die Feder, mit der er gleitet, gegen die gemessenen Werte von iOS.
+{
+    double After(double milliseconds, int frames)
+    {
+        var spring = new Spring();
+        spring.Aim(1);
+        for (var i = 0; i < frames; i++) spring.Step(milliseconds / 1000 / frames);
+        return spring.Value;
+    }
+    bool Near(double value, double wanted) => Math.Abs(value - wanted) <= .03;
+    Check(Near(After(50, 3), .30) && Near(After(100, 6), .63) && Near(After(150, 9), .83) && Near(After(200, 12), .93)
+        && Math.Abs(After(100, 1) - After(100, 24)) < 1e-9,
+        "Regler: Feder nach 50, 100, 150 und 200 ms wie gemessen, bei jeder Bildrate gleich");
+    var moving = new Spring();
+    moving.Aim(.5);
+    var highest = 0.0;
+    var steps = 0;
+    while (!moving.Resting && steps++ < 100) { moving.Step(1.0 / 60); highest = Math.Max(highest, moving.Value); }
+    Check(moving.Value == .5 && highest <= .5 && steps is > 12 and < 36, "Regler: kommt ohne Überschwingen an und ruht dann");
+    moving.Jump(0);
+    moving.Aim(.4);
+    for (var i = 0; i < 4; i++) moving.Step(1.0 / 60);
+    var before = moving.Value;
+    moving.Aim(.8);
+    var carried = moving.Value == before;
+    moving.Step(1.0 / 60);
+    var onward = moving.Value - before;
+    var rest = new Spring();
+    rest.Jump(before);
+    rest.Aim(.8);
+    rest.Step(1.0 / 60);
+    Check(carried && onward > rest.Value - before, "Regler: die nächste Stufe geht vom Stand mit Schwung weiter");
+}
+
 // Podcast-Bilder: die Sendung vom Server, die Folgen aus dem Feed.
 {
     const string feed = "https://cast.example.test/shows/feed.xml";
