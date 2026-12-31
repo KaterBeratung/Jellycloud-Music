@@ -51,7 +51,7 @@ public sealed partial class MainWindow
         RestoreSelection();
         SelectBar.Visibility = Visibility.Visible;
         // Meldungen rücken über die Leiste, damit sie keinen Knopf verdecken.
-        Alert.Margin = new Thickness(20, 0, 20, 78);
+        PlaceNotice();
     }
 
     private void SelectStartClick(object sender, RoutedEventArgs e) => StartSelection();
@@ -63,7 +63,7 @@ public sealed partial class MainWindow
         chosen.Clear();
         chosenAlbums.Clear();
         SelectBar.Visibility = Visibility.Collapsed;
-        Alert.Margin = new Thickness(20, 0, 20, 14);
+        PlaceNotice();
         Songs.SelectionMode = ListViewSelectionMode.Single;
         Songs.IsItemClickEnabled = true;
         Tiles.SelectionMode = ListViewSelectionMode.None;

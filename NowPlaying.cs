@@ -135,6 +135,7 @@ public sealed partial class MainWindow
         else if(playerTab==2)ShowSimilarPane(t);
         else if(playerTab==3)ShowCreditsPane(t);
         else ExtraPane.Content=null;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, PlaceNotice);
     }
 
     // Aus, Zufall, smart, aus.

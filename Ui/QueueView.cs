@@ -72,6 +72,7 @@ public sealed partial class MainWindow
         };
         QueueList.ItemsSource = queueRows;
         QueuePin.Child = pinnedHeading = new QueueHeading(this);
+        QueuePin.SizeChanged += (_, _) => ShowQueuePin();
         inlineHeading = new QueueHeading(this);
         QueueList.ContainerContentChanging += QueueContainer;
         QueueList.KeyDown += QueueKey;
@@ -111,7 +112,7 @@ public sealed partial class MainWindow
         queueRows.Clear();
         rowsSyncing = false;
         queueTop = null;
-        QueuePin.Visibility = Visibility.Collapsed;
+        ShowQueuePin();
     }
 
     private void RenderQueue()
@@ -168,7 +169,6 @@ public sealed partial class MainWindow
         if (after == 0) next.Add(nothing);
         next.Add(room);
         roomHeight = Math.Max(0, QueueList.ActualHeight - NowHeight - 52 - after * SongHeight - (after == 0 ? 60 : 0) - 8);
-        QueuePin.Visibility = Visibility.Collapsed;
         ShowRows(next);
         ShowRunning(thereTracks[at]);
     }
@@ -368,6 +368,22 @@ public sealed partial class MainWindow
         var pin = queueRows.Contains(heading) && Above(heading, 0);
         QueuePin.Visibility = V(pin);
         if (pin) ShowHeadings(queueRows.Contains(autoTitle) && Above(autoTitle, QueuePin.ActualHeight));
+        CutBelow(pin ? QueuePin.ActualHeight : 0);
+    }
+
+    // Statt einer Fläche unter der stehenden Überschrift endet die Liste an ihrer Unterkante, und die Zeilen
+    // blenden auf dem Weg dorthin aus. So bleibt der Hintergrund durchgehend.
+    private void CutBelow(double line)
+    {
+        QueueList.Clip = line > 0
+            ? new RectangleGeometry { Rect = new(0, line, QueueList.ActualWidth, Math.Max(0, QueueList.ActualHeight - line)) }
+            : null;
+        if (QueueList.ItemsPanelRoot is not { } panel) return;
+        foreach (var box in panel.Children.OfType<ListViewItem>())
+        {
+            var top = line > 0 ? box.TransformToVisual(QueueList).TransformPoint(new(0, 0)).Y : 0;
+            box.Opacity = line > 0 && box.ActualHeight > 0 ? Math.Clamp((top + box.ActualHeight - line) / box.ActualHeight, 0, 1) : 1;
+        }
     }
 
     private bool Above(QueueRow row, double line)

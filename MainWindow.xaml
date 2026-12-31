@@ -378,17 +378,16 @@
          </Style>
         </ListView.ItemContainerStyle>
        </ListView>
-       <!-- Die stehende Überschrift, sobald die in der Liste oben hinausgescrollt ist. -->
-       <Border x:Name="QueuePin" VerticalAlignment="Top" Visibility="Collapsed" CornerRadius="0,0,18,18">
-        <Border.Background><AcrylicBrush TintColor="#121216" TintOpacity="0.92" FallbackColor="#F5121216"/></Border.Background>
-       </Border>
+       <!-- Die stehende Überschrift, sobald die in der Liste oben hinausgescrollt ist. Ohne eigene Fläche; die
+            Liste endet darunter (Ui/QueueView.cs). -->
+       <Border x:Name="QueuePin" VerticalAlignment="Top" Visibility="Collapsed"/>
       </Grid>
       <ListView x:Name="LyricsList" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True" ItemClick="JumpLine" ContainerContentChanging="LyricRow" Padding="0,0,0,40">
        <ListView.ItemTemplate><DataTemplate x:DataType="core:Line"><TextBlock Text="{x:Bind Words}" TextWrapping="Wrap" Margin="0,9" FontSize="28" FontWeight="Bold" Foreground="White"/></DataTemplate></ListView.ItemTemplate>
       </ListView>
       <ScrollViewer x:Name="ExtraPane" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"/>
       <TextBlock x:Name="TextStatus" Grid.Row="1" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
-      <StackPanel x:Name="LyricsTools" Grid.Row="2" Spacing="10" HorizontalAlignment="Center" Visibility="Collapsed">
+      <StackPanel x:Name="LyricsTools" Grid.Row="2" Spacing="10" HorizontalAlignment="Center" Visibility="Collapsed" SizeChanged="SizeBig">
       <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
        <local:PillButton x:Name="LyricsSync" Style="{StaticResource Pill}" Background="{StaticResource Accent}" Foreground="#151127" Height="42" MinHeight="42" Padding="18,0" Click="SyncLyrics" AutomationProperties.Name="Synchronisieren">
         <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE895;" FontSize="14"/><TextBlock Text="Synchronisieren"/></StackPanel>

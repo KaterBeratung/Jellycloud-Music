@@ -54,11 +54,7 @@ public sealed partial class MainWindow
         PlayIcon.FontSize = big ? 24 : 20;
         SoundPanel.HorizontalAlignment = big ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
         SoundPanel.Margin = new Thickness(big ? 32 : 0, 0, big ? 32 : 0, 0);
-        // Unten stehen hier die Knöpfe, Meldungen kommen deshalb von oben.
-        Alert.VerticalAlignment = big ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-        Alert.Margin = big ? new Thickness(20, 8, 20, 0) : new Thickness(20, 0, 20, 14);
-        Alert.HorizontalAlignment = HorizontalAlignment.Center;
-        Alert.MaxWidth = 640;
+        PlaceNotice();
         UpdateHeart();
     }
 
@@ -89,13 +85,39 @@ public sealed partial class MainWindow
         Transport.Spacing = Root.ActualWidth < 560 ? 6 : 16;
         // Schmal reicht das Videobild bis an den Rand, der Knopf zum Verkleinern bleibt darüber frei.
         VideoBox.Margin = new Thickness(0, narrow ? 44 : 0, 0, 0);
-        // Breit stehen rechts oben die Reiter: Meldungen bleiben dann links, über dem Cover.
-        Alert.HorizontalAlignment = narrow ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-        Alert.MaxWidth = narrow ? 640 : Math.Round(Root.ActualWidth * 9 / 20 - 40);
         SizeArt();
+        // Wo die Teile nun stehen, ist erst nach dem Umbau bekannt.
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, PlaceNotice);
     }
 
-    private void SizeBig(object sender, SizeChangedEventArgs e) => SizeArt();
+    private void SizeBig(object sender, SizeChangedEventArgs e) { SizeArt(); PlaceNotice(); }
+
+    // Die Meldung steht unten mittig: über der Leiste, im großen Player unter der Liste, so dass sie weder Regler
+    // noch Knöpfe verdeckt.
+    private void PlaceNotice()
+    {
+        var width = Root.ActualWidth;
+        Alert.MaxWidth = docked || width < 760 ? 640 : Math.Min(640, width - 2 * (NavShell.Width + 8) - 24);
+        // Sonst rückt sie über die Leiste der Auswahl.
+        var margin = new Thickness(20, 0, 20, selecting ? 78 : 14);
+        if (docked && Alert.Visibility == Visibility.Visible)
+        {
+            double Left(FrameworkElement part) => part.TransformToVisual(Root).TransformPoint(new(0, 0)).X;
+            double FromBottom(FrameworkElement part) =>
+                Math.Max(14, Expanded.ActualHeight - part.TransformToVisual(Expanded).TransformPoint(new(0, 0)).Y + 8);
+            // Die Knöpfe unter dem Liedtext, schmal außerdem Titel und Regler, bleiben darunter frei.
+            var below = DetailPanel.Visibility == Visibility.Visible && LyricsTools.Visibility == Visibility.Visible ? LyricsTools
+                : !NarrowBig ? null : BigInfo.Visibility == Visibility.Visible ? BigInfo : (FrameworkElement)BigControls;
+            if (below is { ActualHeight: > 0 }) margin.Bottom = FromBottom(below);
+            // Breit mittig unter der Liste: Links stehen die Regler bis ganz unten.
+            if (!NarrowBig && DetailPanel.ActualWidth > 0)
+            {
+                margin.Left = Left(DetailPanel);
+                margin.Right = Math.Max(20, width - margin.Left - DetailPanel.ActualWidth);
+            }
+        }
+        Alert.Margin = margin;
+    }
 
     // Das Cover nimmt, was Angaben und Regler darunter übrig lassen.
     private void SizeArt()

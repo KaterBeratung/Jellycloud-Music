@@ -176,7 +176,7 @@ public sealed partial class MainWindow : Window
 
     private void Message(TextBlock box, string message = "")
     {
-        if (box == Notice) { Alert.Visibility = V(message.Length > 0); ToolTipService.SetToolTip(Notice,message); }
+        if (box == Notice) { Alert.Visibility = V(message.Length > 0); ToolTipService.SetToolTip(Notice,message); PlaceNotice(); }
         box.Text = message;
         box.Visibility = message.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (box != Notice) return;

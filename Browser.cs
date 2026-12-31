@@ -134,7 +134,7 @@ public sealed partial class MainWindow
         // Breit steht die Meldung mittig über dem Play-Knopf, ohne in die Seitenleiste zu ragen.
         Grid.SetColumn(Alert, narrow ? 1 : 0);
         Grid.SetColumnSpan(Alert, narrow ? 1 : 2);
-        Alert.MaxWidth = narrow ? 640 : Math.Min(640, width - 2 * (NavShell.Width + 8) - 24);
+        PlaceNotice();
     }
 
     private void ResetBrowser()
