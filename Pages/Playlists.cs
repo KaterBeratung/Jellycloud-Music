@@ -49,9 +49,10 @@ public sealed partial class MainWindow
 
     private async Task DeleteList(Playlist list)
     {
-        var text = list.Manual || server is { IsSubsonic: true } ? "Die Titel bleiben in deiner Mediathek."
-            : "Achtung: Bei importierten Playlists löscht Downtify auch die Audiodateien auf dem Server, sofern kein Papierkorb eingerichtet ist. Das lässt sich dann nicht rückgängig machen.";
-        if (!await ConfirmDelete("„" + list.Title + "“ löschen?", text)) return;
+        var keeps = list.Manual || server is null or { IsSubsonic: true };
+        var title = "„" + list.Title + "“ löschen?";
+        if (!(keeps ? await ConfirmOnce("playlist", title, "Die Titel bleiben in deiner Mediathek.")
+            : await ConfirmDelete(title, "Achtung: Bei importierten Playlists löscht Downtify auch die Audiodateien auf dem Server, sofern kein Papierkorb eingerichtet ist. Das lässt sich dann nicht rückgängig machen."))) return;
         if (server is not { } api) playlists = playlists.Where(p => p.Name != list.Name).ToArray();
         else
         {

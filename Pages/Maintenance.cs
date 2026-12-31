@@ -260,7 +260,7 @@ public sealed partial class MainWindow
             kit.Row(box, $"{orphans.Length} verwaiste Playlists", string.Join(", ", orphans.Select(o => o.Str("name"))), null, null,
                 kit.Button("Entfernen", async () =>
                 {
-                    if (await ConfirmDelete("Verwaiste Playlists entfernen?", "Sie werden in Navidrome gelöscht. Die Musik bleibt erhalten.", "Entfernen"))
+                    if (await ConfirmOnce("orphans", "Verwaiste Playlists entfernen?","Sie werden in Navidrome gelöscht. Die Musik bleibt erhalten.", "Entfernen"))
                         await start("api/doctor/navidrome/repair", new Dictionary<string, object> { ["delete"] = orphans.Select(o => o.Str("id")).ToArray() });
                 }));
         foreach (var group in doubles.Take(40))

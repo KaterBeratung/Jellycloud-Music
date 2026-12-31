@@ -259,7 +259,7 @@ public sealed partial class MainWindow
         {
             if(cache.Find(t)!=null)
             {
-                if(!await Confirm("Lokale Kopie entfernen?",t.Title+" bleibt auf dem Server verfügbar.","Entfernen") || api!=server)return;
+                if(!await ConfirmOnce("copy","Lokale Kopie entfernen?",t.Title+" bleibt auf dem Server verfügbar.","Entfernen",danger:false) || api!=server)return;
                 cache.Remove(t);
                 if(page=="Offline")Filter();
                 Message(Notice,"Lokale Kopie entfernt · "+t.Title);

@@ -548,6 +548,14 @@ try
     faded.Crossfade=40; faded.Save(prefs);
     Check(Settings.Load(prefs).Crossfade==5,"Eine zu lange Blende wird begrenzt");
 
+    var quiet=Settings.Load(prefs);
+    var unaskedBefore=quiet.Unasked.Count;
+    quiet.Unasked.Add("trash"); quiet.Save(prefs);
+    var silenced=Settings.Load(prefs);
+    var silencedKept=silenced.Unasked.SequenceEqual(["trash"]);
+    silenced.Unasked.Clear(); silenced.Save(prefs);
+    Check(unaskedBefore==0 && silencedKept && Settings.Load(prefs).Unasked.Count==0,"Abgestellte Rückfragen werden gemerkt und lassen sich wieder einschalten");
+
     // Was diese Version nicht kennt, etwa aus einer neueren, bleibt in der Datei.
     var older=Settings.Load(prefs);
     string Plain() => System.Text.Encoding.UTF8.GetString(SealedFile.Read(prefs));

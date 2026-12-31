@@ -83,6 +83,7 @@ public sealed partial class MainWindow
         ShowStorage();
         CacheSection.Visibility = V(server != null);
         ShowCache();
+        ShowAsking();
     }
 
     private void ShowStorage()
@@ -166,7 +167,7 @@ public sealed partial class MainWindow
     private async void ClearOffline(object sender, RoutedEventArgs e)
     {
         if (offline is not { } cache) return;
-        if (!await Confirm("Alle Offline-Titel entfernen?", "Die lokalen Kopien werden gelöscht. Auf dem Server bleibt alles erhalten.", "Entfernen")) return;
+        if (!await ConfirmOnce("offline", "Alle Offline-Titel entfernen?", "Die lokalen Kopien werden gelöscht. Auf dem Server bleibt alles erhalten.", "Entfernen", danger: false)) return;
         try { cache.Clear(); Message(Notice, "Offline-Speicher geleert"); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { Message(Notice, "Nicht alle Dateien konnten entfernt werden. Läuft gerade eine davon?"); }

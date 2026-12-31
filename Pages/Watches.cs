@@ -125,7 +125,7 @@ public sealed partial class MainWindow
                 })),
                 ("Entfernen", () => Change(async () =>
                 {
-                    if (await ConfirmDelete("Nicht mehr beobachten?", name + "\n\nGeladene Dateien bleiben erhalten.", "Entfernen"))
+                    if (await ConfirmOnce("watch", "Nicht mehr beobachten?",name + "\n\nGeladene Dateien bleiben erhalten.", "Entfernen"))
                         await kit.Api.Delete("api/monitor/playlists/" + id, kit.Ct);
                 }))
             };

@@ -71,6 +71,8 @@ public sealed class Settings
     public Dictionary<string, double> LyricOffsets { get; set; } = new();
     // Selbst hinzugefügte Genre-Mixe.
     public List<string> Genres { get; set; } = new();
+    // Rückfragen, die mit „Nicht mehr anzeigen“ abgestellt wurden.
+    public List<string> Unasked { get; set; } = new();
     public WindowPlacement? Window { get; set; }
     public LastQueue? Last { get; set; }
 
@@ -94,6 +96,7 @@ public sealed class Settings
         value.Sorting ??= new();
         value.LyricOffsets ??= new();
         value.Genres ??= new();
+        value.Unasked ??= new();
         value.DeviceName = Device.CleanName(value.DeviceName) is { Length: > 0 } name ? name : null;
         value.DeviceRenamePending &= value.DeviceName != null;
         value.Genres.RemoveAll(string.IsNullOrWhiteSpace);

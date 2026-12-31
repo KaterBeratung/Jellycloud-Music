@@ -40,7 +40,7 @@ public sealed partial class MainWindow
                     paused ? "\uF5B0" : "\uF8AE", paused));
             actions.Add(kit.Button("Liste leeren", async () =>
             {
-                if (await ConfirmDelete("Warteschlange leeren?", "Wartende Downloads werden abgebrochen. Geladene Dateien bleiben.", "Leeren"))
+                if (await ConfirmOnce("queue", "Warteschlange leeren?","Wartende Downloads werden abgebrochen. Geladene Dateien bleiben.", "Leeren"))
                     await Change(() => kit.Api.Delete("api/queue", kit.Ct));
             }, "\uE74D", enabled: rows.Length > 0));
             if (!kit.Api.LibraryOnly)

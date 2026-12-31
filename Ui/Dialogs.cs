@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace JellycloudMusic;
 
@@ -19,17 +20,84 @@ public sealed partial class MainWindow
         dialogOpen = true;
         try
         {
-            var dialog = new ContentDialog
-            {
-                Title = title, Content = content, CloseButtonText = close, XamlRoot = Root.XamlRoot,
-                RequestedTheme = ElementTheme.Dark,
-                // Beim Löschen ist Abbrechen vorausgewählt.
-                DefaultButton = action == null || danger ? ContentDialogButton.Close : ContentDialogButton.Primary
-            };
+            var dialog = NewDialog(title, content);
+            dialog.CloseButtonText = close;
+            // Beim Löschen ist Abbrechen vorausgewählt.
+            dialog.DefaultButton = action == null || danger ? ContentDialogButton.Close : ContentDialogButton.Primary;
             if (action != null) dialog.PrimaryButtonText = action;
             return await dialog.ShowAsync() == ContentDialogResult.Primary;
         }
         finally { dialogOpen = false; }
+    }
+
+    // Jeder Dialog entsteht hier, damit seine Knöpfe gleich aussehen.
+    private ContentDialog NewDialog(string title, object content)
+    {
+        var dialog = new ContentDialog { Title = title, Content = content, XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark };
+        // Je nachdem, ob die Vorlage schon geladen war, kommt das eine oder das andere zuerst, und die Knöpfe
+        // gibt es erst beim späteren.
+        void Dress() => Shape(dialog, content is FrameworkElement { Tag: FocusDefault } ? dialog.DefaultButton + "Button" : null);
+        dialog.Loaded += (_, _) => Dress();
+        dialog.Opened += (_, _) => Dress();
+        return dialog;
+    }
+
+    // Kennzeichnet Inhalt, bei dem der Fokus auf den Standardknopf gehört statt auf das erste Feld darin.
+    private const string FocusDefault = "FocusDefault";
+
+    // Gleich große Kapseln wie im Rest der App. Windows gibt dem vorausgewählten Knopf einen eigenen Stil;
+    // was direkt am Knopf steht, gilt trotzdem.
+    private static void Shape(DependencyObject at, string? focus)
+    {
+        if (at is Button { Name: "PrimaryButton" or "SecondaryButton" or "CloseButton" } button)
+        {
+            button.CornerRadius = new CornerRadius(20);
+            button.Height = 40;
+            button.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+            if (button.Name == focus) button.Focus(FocusState.Programmatic);
+            return;
+        }
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++) Shape(VisualTreeHelper.GetChild(at, i), focus);
+    }
+
+    // Die Rückfragen, die sich mit „Nicht mehr anzeigen“ abstellen lassen: nur solche, bei denen nichts
+    // endgültig verloren geht. Der Name steht in den Einstellungen.
+    private static readonly Dictionary<string, string> Skippable = new()
+    {
+        ["trash"] = "In den Papierkorb", ["playlist"] = "Playlist löschen", ["watch"] = "Nicht mehr beobachten",
+        ["copy"] = "Lokale Kopie entfernen", ["offline"] = "Offline-Titel entfernen", ["queue"] = "Warteschlange leeren",
+        ["orphans"] = "Verwaiste Playlists entfernen"
+    };
+
+    // Der Haken gilt nur, wenn man bestätigt. danger: Abbrechen ist vorausgewählt.
+    private async Task<bool> ConfirmOnce(string key, string title, string text, string action = "Löschen", bool danger = true)
+    {
+        if (settings.Unasked.Contains(key)) return true;
+        var never = new CheckBox { Content = "Nicht mehr anzeigen" };
+        var panel = new StackPanel { Spacing = 12, Tag = FocusDefault };
+        panel.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(never);
+        if (!await ShowDialog(title, panel, action, danger: danger)) return false;
+        if (never.IsChecked == true)
+        {
+            settings.Unasked.Add(key);
+            SaveSettings();
+        }
+        return true;
+    }
+
+    private void ShowAsking()
+    {
+        var off = Skippable.Where(x => settings.Unasked.Contains(x.Key)).Select(x => x.Value).ToArray();
+        AskHint.Text = off.Length == 0 ? "Alle sind eingeschaltet" : "Ausgeschaltet: " + string.Join(", ", off);
+        AskAgainButton.IsEnabled = off.Length > 0;
+    }
+
+    private void AskAgain(object sender, RoutedEventArgs e)
+    {
+        settings.Unasked.Clear();
+        SaveSettings();
+        ShowAsking();
     }
 
     private Task<bool> Confirm(string title, string text, string action) =>

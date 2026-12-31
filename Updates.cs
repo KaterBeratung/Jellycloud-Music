@@ -84,18 +84,14 @@ public sealed partial class MainWindow
         var notes = update.TargetFullRelease.NotesMarkdown?.Trim();
         var text = "Die App lädt das Update und startet danach neu. Eine laufende Wiedergabe wird beendet.";
         if (!string.IsNullOrEmpty(notes)) text = notes + "\n\n" + text;
-        var dialog = new ContentDialog
+        var dialog = NewDialog($"Version {update.TargetFullRelease.Version} installieren", new ScrollViewer
         {
-            Title = $"Version {update.TargetFullRelease.Version} installieren",
-            Content = new ScrollViewer
-            {
-                Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
-                MaxHeight = 320
-            },
-            PrimaryButtonText = "Installieren", CloseButtonText = "Später",
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark
-        };
+            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+            MaxHeight = 320
+        });
+        dialog.PrimaryButtonText = "Installieren";
+        dialog.CloseButtonText = "Später";
+        dialog.DefaultButton = ContentDialogButton.Primary;
         try { if (await dialog.ShowAsync() != ContentDialogResult.Primary) return; }
         catch { return; } // Es ist schon ein anderer Dialog offen.
 
@@ -129,11 +125,8 @@ public sealed partial class MainWindow
 
     private async Task Inform(string title, string text)
     {
-        var dialog = new ContentDialog
-        {
-            Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
-            CloseButtonText = "Schließen", XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark
-        };
+        var dialog = NewDialog(title, new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
+        dialog.CloseButtonText = "Schließen";
         try { await dialog.ShowAsync(); }
         catch { /* Es ist schon ein anderer Dialog offen. */ }
     }

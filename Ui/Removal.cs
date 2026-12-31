@@ -211,7 +211,7 @@ public sealed partial class MainWindow
                 : tracks.Length == 1 ? tracks[0].ToString()
                 : Tracks(tracks.Length) + "\n" + Listed(tracks.Select(t => t.ToString()))) + note;
             var sure = trash.Enabled
-                ? await ConfirmDelete("In den Papierkorb?", what + "\n\nUnter Verwaltung › Papierkorb lässt sich das rückgängig machen.", "Verschieben")
+                ? await ConfirmOnce("trash", "In den Papierkorb?", what + "\n\nUnter Verwaltung › Papierkorb lässt sich das rückgängig machen.", "Verschieben")
                 : await ConfirmDelete("Endgültig vom Server löschen?", what + "\n\nDas lässt sich nicht rückgängig machen."
                     + (api.Admin ? "" : " Was auch andere in ihrer Mediathek haben, wird nur aus deiner entfernt."));
             if (!sure || api != server) return;
