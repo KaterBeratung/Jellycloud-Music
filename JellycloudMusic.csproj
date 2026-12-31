@@ -15,7 +15,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <DefaultItemExcludes>$(DefaultItemExcludes);out\**;Tests\bin\**;Tests\obj\**</DefaultItemExcludes>
-    <Version>0.26.0</Version>
+    <Version>0.27.0</Version>
     <Product>Jellycloud Music</Product>
     <!-- Als Herausgeber in den Dateieigenschaften; im Installer und unter „Installierte Apps“ setzt ihn build.ps1. -->
     <Company>Jellycloud</Company>
