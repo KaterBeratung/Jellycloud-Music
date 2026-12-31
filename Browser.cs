@@ -247,7 +247,9 @@ public sealed partial class MainWindow
 
     private void Back(object sender, RoutedEventArgs e)
     {
-        if (trail.TryPop(out var previous)) Go(previous.Page,previous.Shelf,false,previous.Query,previous.View,previous.Offset);
+        // Ein Künstler kommt mit dem jetzigen Stand zurück, etwa nachdem eines seiner Alben gelöscht wurde.
+        if (trail.TryPop(out var previous)) Go(previous.Page,previous.Shelf is {Portrait:true} artist ? FindArtist(artist.Name) ?? artist : previous.Shelf,
+            false,previous.Query,previous.View,previous.Offset);
         else Go("Home");
     }
 
@@ -301,7 +303,8 @@ public sealed partial class MainWindow
     }
 
     private const int RecentlyAdded = 30;
-    private bool IsTilePage => page is "Albums" or "Added" or "Artists" or "Lists" or "Podcasts";
+    private bool IsTilePage => page is "Albums" or "ArtistAlbums" or "Added" or "Artists" or "Lists" or "Podcasts";
+    // „ArtistAlbums“ und „ArtistTracks“ sind „Alben“ und „Titel“ der Mediathek, nur mit dem Künstler in detail.
 
     private void Render()
     {
@@ -337,13 +340,13 @@ public sealed partial class MainWindow
         DetailMenu.Visibility=V(page=="Podcasts" && server!=null || page=="Lists" && server is {IsSubsonic:false});
         PlayRow.Visibility=V(!tile);
         if(selecting && !CanSelect) EndSelection();
-        SelectStart.Visibility=V(page is "Tracks" or "Likes" && OwnServer);
+        SelectStart.Visibility=V(page is "Tracks" or "ArtistTracks" or "Likes" && OwnServer);
         Find.Visibility=V(page is not ("Search" or "Detail"));
         if(Find.Visibility==Visibility.Visible && Find.Text!=Search.Text) Find.Text=Search.Text;
         Headline.Text=page switch {
             "Recent"=>"Zuletzt gehört","Albums"=>"Alben","Artists"=>"Künstler","Lists"=>"Playlists","Likes"=>"Favoriten",
             "Search"=>"Suche","Offline"=>"Offline verfügbar","Podcasts"=>"Podcasts","Added"=>"Zuletzt hinzugefügt",
-            "Detail"=>detail?.Name ?? "",_=>"Alle Titel"};
+            "Detail" or "ArtistAlbums" or "ArtistTracks"=>detail?.Name ?? "",_=>"Alle Titel"};
         Summary.Text=Empty.Text="";
         ShowSortLabel();
         MarkSource();
@@ -368,12 +371,13 @@ public sealed partial class MainWindow
     {
         var source=page switch {
             "Albums"=>albums.OrderBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).ToArray(),
+            "ArtistAlbums"=>detail is {} artist ? AlbumsOf(artist).OrderBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).ToArray() : [],
             // albums steht schon mit dem Neuesten vorn.
             "Added"=>albums.Take(RecentlyAdded).ToArray(),
             "Artists"=>artists,"Lists"=>lists,_=>shows};
         var word=Search.Text.Trim();
         bool Has(string text)=>text.Contains(word,StringComparison.CurrentCultureIgnoreCase);
-        if(word.Length>0) source=source.Where(s=>Has(s.Name) || page is "Albums" or "Added" && Has(s.Subtitle)).ToArray();
+        if(word.Length>0) source=source.Where(s=>Has(s.Name) || page is "Albums" or "ArtistAlbums" or "Added" && Has(s.Subtitle)).ToArray();
         var shelves=Sorting.Shelves(source,CurrentSort);
         Tiles.ItemsSource=shelves;
         Tiles.Footer=page=="Lists" && word.Length==0 ? ListsFooter() : null;
@@ -381,7 +385,7 @@ public sealed partial class MainWindow
         Summary.Text=shelves.Length==1 ? "1 Eintrag" : shelves.Length+" Einträge";
         Empty.Text=shelves.Length>0 || Tiles.Footer!=null?"":word.Length>0?"Keine Treffer für „"+word+"“.":page switch {
             "Lists"=>NewList.Visibility==Visibility.Visible?"Über + eine Playlist erstellen.":"Keine Playlists vorhanden.",
-            "Podcasts"=>"Keine abonnierten Podcasts. Über „…“ oben rechts abonnieren.","Albums" or "Added"=>"Keine Albumangaben vorhanden.",_=>"Keine Einträge."};
+            "Podcasts"=>"Keine abonnierten Podcasts. Über „…“ oben rechts abonnieren.","Albums" or "ArtistAlbums" or "Added"=>"Keine Albumangaben vorhanden.",_=>"Keine Einträge."};
         visible=library;
     }
 
@@ -400,7 +404,7 @@ public sealed partial class MainWindow
 
     private (SortKey Key,string Label)[] SortOptions() => page switch
     {
-        "Albums"=>[(SortKey.Default,"Name"),(SortKey.Artist,"Künstler"),(SortKey.Added,"Zuletzt hinzugefügt"),(SortKey.Count,"Anzahl Titel")],
+        "Albums" or "ArtistAlbums"=>[(SortKey.Default,"Name"),(SortKey.Artist,"Künstler"),(SortKey.Added,"Zuletzt hinzugefügt"),(SortKey.Count,"Anzahl Titel")],
         "Artists"=>[(SortKey.Default,"Name"),(SortKey.Count,"Anzahl Titel")],
         "Lists"=>[(SortKey.Default,"Standard"),(SortKey.Title,"Name"),(SortKey.Count,"Anzahl Titel")],
         "Podcasts"=>[(SortKey.Default,"Standard"),(SortKey.Title,"Name")],
@@ -487,7 +491,7 @@ public sealed partial class MainWindow
     {
         var pool=page switch {
             "Recent"=>recent.ToArray(),
-            "Detail"=>detail?.Tracks ?? [],
+            "Detail" or "ArtistTracks"=>detail?.Tracks ?? [],
             "Likes"=>Music.Resolve(likes,index),
             "Offline"=>offline?.Kept(library) ?? [],
             _=>library
@@ -549,10 +553,11 @@ public sealed partial class MainWindow
             panel.Children.Add(DetailHead(open));
             if(open.Portrait)
             {
-                // Über die Kennung: Titel als Ganzes zu vergleichen dauert bei großen Mediatheken spürbar.
-                var own=open.Tracks.Select(t=>t.Id).ToHashSet();
-                var records=albums.Where(a=>a.Tracks.Any(t=>own.Contains(t.Id))).ToArray();
-                if(records.Length>0) panel.Children.Add(Inset(Section("Alben",records,all:true)));
+                var records=AlbumsOf(open);
+                if(records.Length>0) panel.Children.Add(Inset(Section("Alben",records,all:true,more:()=>Go("ArtistAlbums",detail,true))));
+                var titles=new StackPanel();
+                titles.Children.Add(SectionHeading("Titel",more:()=>Go("ArtistTracks",detail,true)));
+                panel.Children.Add(Inset(titles));
             }
         }
         if(page!="Search" || query.Length==0 || visible.Length>0) panel.Children.Add(ColumnHead());
@@ -560,6 +565,13 @@ public sealed partial class MainWindow
     }
 
     private static FrameworkElement Inset(FrameworkElement row) { row.Margin=new Thickness(12,0,12,0); return row; }
+
+    private Shelf[] AlbumsOf(Shelf artist)
+    {
+        // Über die Kennung: Titel als Ganzes zu vergleichen dauert bei großen Mediatheken spürbar.
+        var own=artist.Tracks.Select(t=>t.Id).ToHashSet();
+        return albums.Where(a=>a.Tracks.Any(t=>own.Contains(t.Id))).ToArray();
+    }
 
     private void OpenShelf(object sender,ItemClickEventArgs e)=>Enter((Shelf)e.ClickedItem);
     private async void Enter(Shelf item)

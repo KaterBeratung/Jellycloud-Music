@@ -30,10 +30,17 @@ public sealed partial class MainWindow
         MarkSource();
     }
 
+    // Woher die sichtbare Liste kommt. Die Titel eines Künstlers zählen wie seine Seite.
+    private string PageKey => page is "Detail" or "ArtistTracks" && detail != null ? SourceKey(detail) : "page:" + page;
+
     // Die gerade sichtbare Liste wird zur Quelle der Wiedergabe.
     private void SourceFromPage()
     {
-        if (page == "Detail" && detail is { } item) SetSource(SourceKey(item), item.Name, () => Go("Detail", item, true));
+        if (page is "Detail" or "ArtistTracks" && detail is { } item)
+        {
+            var from = page;
+            SetSource(SourceKey(item), item.Name, () => Go(from, item, true));
+        }
         else if (page != "Player")
         {
             var (shown, name) = (page, Headline.Text);
@@ -53,7 +60,7 @@ public sealed partial class MainWindow
             icon.Margin = new Thickness(pause ? 0 : 2, 0, 0, 0);
             Label(button, pause ? "Pause" : "Abspielen");
         }
-        var here = playing && playSource?.Key == (page == "Detail" && detail != null ? SourceKey(detail) : "page:" + page);
+        var here = playing && playSource?.Key == PageKey;
         Round(PlayAllIcon, PlayAll, here);
         if (headPlay?.Content is StackPanel { Children.Count: > 0 } content && content.Children[0] is FontIcon icon)
             Round(icon, headPlay, here && page == "Detail");

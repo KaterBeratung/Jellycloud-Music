@@ -16,9 +16,9 @@ public sealed partial class MainWindow
     // Löschen lässt sich nur auf Downtify.
     private bool OwnServer => server is { IsSubsonic: false } && !offlineMode;
 
-    // In „Titel“, bei den Favoriten und auf der Albumseite.
+    // In „Titel“ (auch nur eines Künstlers), bei den Favoriten und auf der Albumseite.
     private bool CanSelect => OwnServer
-        && (page is "Tracks" or "Likes" || page == "Detail" && detail is { List: null, Podcast: null, Mix: null, Portrait: false });
+        && (page is "Tracks" or "ArtistTracks" or "Likes" || page == "Detail" && detail is { List: null, Podcast: null, Mix: null, Portrait: false });
 
     private void StartSelection(Track? first = null)
     {
@@ -190,7 +190,7 @@ public sealed partial class MainWindow
 
         bool Emptied(Shelf? shelf) => shelf is { List: null, Podcast: null, Mix: null, Tracks.Length: > 0 }
             && shelf.Tracks.All(t => ids.Contains(t.Id));
-        var open = page == "Detail" ? detail : null;
+        var open = page is "Detail" or "ArtistAlbums" or "ArtistTracks" ? detail : null;
         var wasAlbum = open != null && AlbumOf(open) != null;
         var kept = trail.Where(e => !Emptied(e.Shelf)).Reverse().ToArray();
         trail.Clear();

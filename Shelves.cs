@@ -14,25 +14,28 @@ public sealed partial class MainWindow
     private const double CardCover = 156, CardPadding = 12, CardRadius = 16, CardGap = 4;
     private const double CardStep = CardCover + 2 * CardPadding + CardGap;
 
-    private StackPanel Section(string title, IEnumerable<Shelf> items, string? destination = null, bool all = false)
+    private StackPanel Section(string title, IEnumerable<Shelf> items, string? destination = null, bool all = false, Action? more = null)
     {
         var section = new StackPanel { Spacing = 10 };
-        section.Children.Add(SectionHeading(title, destination));
+        section.Children.Add(SectionHeading(title, destination, more));
         section.Children.Add(all ? Arrows(items.Select(Card)) : Carousel(items));
         return section;
     }
 
-    // Eine Überschrift für alle Reihen der Startseite, damit sie bündig und gleich groß sind.
-    private Button SectionHeading(string title, string? destination = null)
+    // Eine Überschrift für alle Reihen der Startseite, damit sie bündig und gleich groß sind. Mit Pfeil und
+    // anklickbar, wenn sie zu einem Reiter (destination) oder auf eine eigene Seite (more) führt.
+    private Button SectionHeading(string title, string? destination = null, Action? more = null)
     {
+        var opens = destination != null || more != null;
         var heading = new Button
         {
-            Content = destination == null ? title : title + "  ›", FontSize = 21,
+            Content = opens ? title + "  ›" : title, FontSize = 21,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Background = Ink(0, 0, 0, 0),
             BorderThickness = new Thickness(0), Padding = new Thickness(10, 4, 10, 6), Margin = new Thickness(-10, 0, 0, 0), Tag = destination,
-            IsHitTestVisible = destination != null, IsTabStop = destination != null
+            IsHitTestVisible = opens, IsTabStop = opens
         };
         if (destination != null) heading.Click += Navigate;
+        if (more != null) heading.Click += (_, _) => more();
         return heading;
     }
 

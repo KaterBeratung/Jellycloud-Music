@@ -191,7 +191,7 @@ public sealed partial class MainWindow
     private void SelectSong(object sender, ItemClickEventArgs e) => PlayFrom((Track)e.ClickedItem);
     private void PlayVisible(object sender, RoutedEventArgs e)
     {
-        if (IsSource(page=="Detail" && detail!=null ? SourceKey(detail) : "page:"+page)) { BarToggle(sender,e); return; }
+        if (IsSource(PageKey)) { BarToggle(sender,e); return; }
         var all = Collection();
         if (all.Length == 0) return;
         var tracks = Playable(all);
