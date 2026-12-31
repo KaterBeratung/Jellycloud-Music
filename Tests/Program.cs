@@ -2037,6 +2037,35 @@ static async Task TasteMixChecks()
     File.Delete(file);
 }
 
+// Mehrere bearbeiten: was im leeren Feld steht, was geändert wird, und in Paketen zu 20.
+{
+    Track[] tagPair = [new("t1", "Eins", "A", "Alt", 1) { Genre = "Pop" }, new("t2", "Zwei", "B", "Alt", 1) { Genre = "Pop" }];
+    Check(Downtify.CurrentTag(tagPair, t => t.Album) == "Alt" && Downtify.CurrentTag(tagPair, t => t.Artist) == "Verschieden"
+        && Downtify.CurrentTag(tagPair, t => t.Genre) == "Pop" && Downtify.CurrentTag(tagPair, t => t.AlbumArtist) == ""
+        && Downtify.CurrentTag([], t => t.Album) == "", "Mehrere bearbeiten: der jetzige Wert oder „Verschieden“");
+    Check(Downtify.TagChanges("", " Neu ", "   ", "1999", "") is { Count: 2 } tagOnly && tagOnly["album"] == "Neu" && tagOnly["release_date"] == "1999"
+        && Downtify.TagChanges("A", "B", "C", "D", "E").Keys.SequenceEqual(["artist", "album", "album_artist", "release_date", "genre"]),
+        "Leere Felder bleiben, wie sie sind");
+
+    var tagServer = new TagServer();
+    using var tagger = new Downtify("https://demo.invalid/", tagServer);
+    var tagSeen = new List<int>();
+    var tagWanted = Downtify.TagChanges("", "Neu", "", "", "");
+    var tagIds = Enumerable.Range(0, 45).Select(i => "t" + i).ToArray();
+    var tagDone = await tagger.EditTracks(tagIds, tagWanted, tagSeen.Add, default);
+    Check(tagServer.Sent.SequenceEqual([20, 20, 5]) && tagSeen.SequenceEqual([20, 40, 45]) && tagDone is { Written: 45, Errors.Length: 0 }
+        && tagServer.Body.Contains("\"changes\":{\"album\":\"Neu\"}"), "Mehrere bearbeiten in Paketen zu 20, mit Fortschritt");
+    tagServer.Sent.Clear();
+    var tagPartly = await tagger.EditTracks(["t1", "gesperrt", "weg"], tagWanted, null, default);
+    Check(tagPartly.Written == 1 && tagPartly.Errors.SequenceEqual(["Die Datei ist schreibgeschützt.", "Server: Track not found"]),
+        "Einzelne Titel, die nicht gehen, werden gemeldet");
+    tagServer.Sent.Clear();
+    tagServer.DownAfter = 1;
+    var tagHalf = await tagger.EditTracks(tagIds, tagWanted, null, default);
+    Check(tagHalf is { Written: 20, Errors: ["Der Server ist nicht erreichbar."] } && tagServer.Sent.Count == 1,
+        "Bricht die Verbindung ab, ist Schluss und das Geschriebene zählt");
+}
+
 // Löschen: nur Dateien der eigenen Mediathek, in Paketen zu 200, mit Papierkorb oder endgültig.
 {
     Track Doomed(int i, string? name = null) => new("r" + i, "Titel " + i, "A", "B", 1) { File = (name ?? "f" + i) + ".mp3" };
@@ -2137,6 +2166,28 @@ sealed class SonicServer : HttpMessageHandler
             case "getCoverArt": return new(HttpStatusCode.OK) { Content = new ByteArrayContent([0xFF, 0xD8, 1]) };
             default: return Json("");
         }
+    }
+}
+
+sealed class TagServer : HttpMessageHandler
+{
+    public List<int> Sent = [];
+    public string Body = "";
+    public int? DownAfter;
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+    {
+        if (req.Method != HttpMethod.Patch || req.RequestUri!.AbsolutePath != "/api/v1/tracks/metadata/batch") throw new InvalidOperationException(req.RequestUri!.AbsolutePath);
+        if (DownAfter is { } left) { if (left == 0) throw new HttpRequestException("weg"); DownAfter = left - 1; }
+        Body = await req.Content!.ReadAsStringAsync(ct);
+        var ids = JsonDocument.Parse(Body).RootElement.GetProperty("track_ids").EnumerateArray().Select(f => f.GetString()!).ToArray();
+        Sent.Add(ids.Length);
+        var results = ids.Select(id => (object)(id == "gesperrt" ? new { id, ok = false, error = "Audio file is read-only" }
+            : id == "weg" ? new { id, ok = false, error = "Track not found" } : new { id, ok = true, error = "" }));
+        return new(HttpStatusCode.OK)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { results }), System.Text.Encoding.UTF8, "application/json"), RequestMessage = req
+        };
     }
 }
 

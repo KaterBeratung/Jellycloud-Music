@@ -107,9 +107,30 @@ public sealed partial class MainWindow
 
     private void ShowSelection()
     {
-        SelectCount.Text = (SelectsAlbums ? Albums(chosenAlbums.Count) : chosen.Count.ToString()) + " ausgewählt";
+        // Schmal nennt die Leiste nur, was und wie viel.
+        SelectCount.Text = SelectDelete.Content is FontIcon ? (SelectsAlbums ? Albums(chosenAlbums.Count) : Tracks(chosen.Count))
+            : (SelectsAlbums ? Albums(chosenAlbums.Count) : chosen.Count.ToString()) + " ausgewählt";
         SelectDelete.IsEnabled = Downtify.Deletable(Picked()).Length > 0;
         SelectAllButton.Content = AllChosen ? "Keine" : "Alle";
+        // Bearbeitet werden Titel; bei Alben führt der Weg über deren Menü.
+        SelectEdit.Visibility = V(!SelectsAlbums);
+        SelectEdit.IsEnabled = !SelectsAlbums && Editable(Picked()).Length > 0;
+    }
+
+    private void SelectEditClick(object sender, RoutedEventArgs e) => Run(() => EditMany(Picked(), preselected: true));
+
+    // Im schmalen Fenster stehen für Bearbeiten und Löschen nur Zeichen da, sonst fiele die Anzahl weg.
+    private void SelectBarSized(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width < 500;
+        foreach (var (button, label, glyph) in new[] { (SelectEdit, "Bearbeiten", "\uE70F"), (SelectDelete, "Löschen", "\uE74D") })
+        {
+            if (narrow == button.Content is FontIcon) continue;
+            button.Content = narrow ? new FontIcon { Glyph = glyph, FontSize = 15 } : label;
+            Label(button, label);
+        }
+        foreach (var button in new[] { SelectAllButton, SelectDone }) button.Padding = new Thickness(narrow ? 12 : 16, 0, narrow ? 12 : 16, 0);
+        if (selecting) ShowSelection();
     }
 
     private Shelf[] ShownAlbums => Tiles.ItemsSource as Shelf[] ?? [];

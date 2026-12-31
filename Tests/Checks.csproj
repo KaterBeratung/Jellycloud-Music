@@ -8,6 +8,7 @@
  <ItemGroup>
   <Compile Include="../Core/Downtify.cs" Link="Downtify.cs"/>
   <Compile Include="../Core/Removal.cs" />
+  <Compile Include="../Core/Tags.cs" />
   <Compile Include="../Core/Music.cs" />
   <Compile Include="../Core/Features.cs" />
   <Compile Include="../Core/Offline.cs" />

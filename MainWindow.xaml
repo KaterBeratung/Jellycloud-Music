@@ -4,6 +4,13 @@
  xmlns:core="using:JellycloudMusic.Core" xmlns:local="using:JellycloudMusic" Title="Jellycloud Music">
  <Grid x:Name="Root" Background="{StaticResource PageBrush}" PreviewKeyDown="Shortcut" RowDefinitions="40,*" SizeChanged="OnResize">
   <Grid.Resources>
+   <!-- Eine Zeile beim Ankreuzen in „Mehrere bearbeiten“. -->
+   <DataTemplate x:Key="BatchRow" x:DataType="core:Track">
+    <StackPanel VerticalAlignment="Center" Padding="0,6" Spacing="2">
+     <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis"/>
+     <TextBlock Foreground="{StaticResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"><Run Text="{x:Bind Artist}"/><Run Text=" · "/><Run Text="{x:Bind Album}"/></TextBlock>
+    </StackPanel>
+   </DataTemplate>
    <!-- Eine Zeile in „Playlist bearbeiten“. -->
    <DataTemplate x:Key="EditRow" x:DataType="local:EditRow">
     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Height="52">
@@ -270,12 +277,13 @@
 
      </Grid>
      <!-- Steht beim Auswählen unter der Liste, egal wie weit gerollt ist. -->
-     <Border x:Name="SelectBar" Grid.Row="3" Margin="30,8,22,8" Padding="18,6,6,6" CornerRadius="24" Background="#1CFFFFFF" Visibility="Collapsed">
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+     <Border x:Name="SelectBar" Grid.Row="3" Margin="30,8,22,8" Padding="18,6,6,6" CornerRadius="24" Background="#1CFFFFFF" Visibility="Collapsed" SizeChanged="SelectBarSized">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
        <TextBlock x:Name="SelectCount" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
        <local:PillButton x:Name="SelectAllButton" Grid.Column="1" Content="Alle" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="SelectAllClick"/>
-       <local:PillButton x:Name="SelectDelete" Grid.Column="2" Content="Löschen" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Foreground="#FF7A7A" Click="SelectDeleteClick"/>
-       <local:PillButton x:Name="SelectDone" Grid.Column="3" Content="Fertig" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="SelectDoneClick"/>
+       <local:PillButton x:Name="SelectEdit" Grid.Column="2" Content="Bearbeiten" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="SelectEditClick"/>
+       <local:PillButton x:Name="SelectDelete" Grid.Column="3" Content="Löschen" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Foreground="#FF7A7A" Click="SelectDeleteClick"/>
+       <local:PillButton x:Name="SelectDone" Grid.Column="4" Content="Fertig" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="SelectDoneClick"/>
       </Grid>
      </Border>
     </Grid>

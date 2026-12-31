@@ -169,6 +169,8 @@ public sealed partial class MainWindow
         {
             menu.Items.Add(MenuItem("Podcast suchen und abonnieren", () => { Open(PodcastsView()); return Task.CompletedTask; }));
         }
+        else if (page is "Tracks" or "ArtistTracks" or "Likes")
+            menu.Items.Add(EditManyItem(visible));
         else
         {
             menu.Items.Add(MenuItem("Playlists vom Server übernehmen", ImportLists));

@@ -87,7 +87,9 @@ public sealed partial class MainWindow
         ShowSimilar.Content=tight ? "Ähnlich" : "Ähnliche Songs";
         PlayerTabs.Spacing=tight ? 4 : 8; PlayerTabs.InvalidateMeasure();
         SortLabel.Visibility=V(bodyWidth>760);
-        Find.Width=bodyWidth<460 ? 112 : bodyWidth<620 ? 150 : bodyWidth<900 ? 190 : 260;
+        // Ganz schmal gibt das Filterfeld nach, damit daneben noch Mischen, Sortieren, Auswählen und „…“ Platz haben.
+        Find.Width=bodyWidth<460 ? Math.Clamp(bodyWidth-330,68,112) : bodyWidth<620 ? 150 : bodyWidth<900 ? 190 : 260;
+        Find.Padding=new Thickness(bodyWidth<460 ? 12 : 16,10,bodyWidth<460 ? 12 : 16,8);
         ArrangeHeader(bodyWidth);
         ShowVideo();
         SizeArt();
@@ -337,7 +339,9 @@ public sealed partial class MainWindow
         Order.Visibility=V(page!="Added");
         NewList.Visibility=V(page=="Lists" && (server?.CanEdit ?? true));
         // Playlists vom Server übernehmen kann nur Downtify.
-        DetailMenu.Visibility=V(page=="Podcasts" && server!=null || page=="Lists" && server is {IsSubsonic:false});
+        // In den Titellisten liegt darin „Mehrere bearbeiten“.
+        DetailMenu.Visibility=V(page=="Podcasts" && server!=null || page=="Lists" && server is {IsSubsonic:false}
+            || page is "Tracks" or "ArtistTracks" or "Likes" && OwnServer);
         PlayRow.Visibility=V(!tile);
         if(selecting && !CanSelect) EndSelection();
         SelectStart.Visibility=V(page is "Albums" or "ArtistAlbums" or "Tracks" or "ArtistTracks" or "Likes" && OwnServer);
