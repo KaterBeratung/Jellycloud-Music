@@ -197,6 +197,58 @@ public sealed partial class MainWindow
             return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(round ? size / 2 : size > 100 ? 18 : 10), Child = image, VerticalAlignment = VerticalAlignment.Center };
         }
 
+        // Rundes Bild eines Künstlers: sein Foto vom Server, ersatzweise ein eigenes Cover.
+        public UIElement Face(string name, double size = 44) => Fetched("face:" + name, name, size, size / 2, async image =>
+        {
+            if (await window.Photo(name) is { } bytes) return await Decoded(bytes, size);
+            if (window.library.FirstOrDefault(t => t.HasCover && (t.Artist == name || t.Credit == name)) is { } own) window.ShowCover(image, own);
+            return null;
+        });
+
+        // Bild einer beobachteten Playlist. Die Liste selbst nennt keins, es hat eine eigene Adresse.
+        public UIElement WatchCover(int id, string url, string name, double size = 44) => Fetched($"watch:{id}:{url}", name, size, 10, async _ =>
+        {
+            var api = Api;
+            var (bytes, renewed) = await window.ServerPicture(api, $"watch\n{id}\n{url}", async token =>
+            {
+                var (own, elsewhere) = await api.WatchCover(id, token);
+                return elsewhere == null ? own : await window.Download(elsewhere, token);
+            }, window.lifetime.Token);
+            if (!PictureCache.IsPicture(bytes)) return null;
+            var picture = await Decoded(bytes, size);
+            window.Renew(picture, renewed);
+            return picture;
+        });
+
+        private static async Task<BitmapImage> Decoded(byte[] bytes, double size)
+        {
+            var picture = new BitmapImage { DecodePixelWidth = (int)(size * 2) };
+            await SetPicture(picture, bytes);
+            return picture;
+        }
+
+        // Erst das Ersatzbild, dann das geholte; klappt das nicht, bleibt das Ersatzbild. Was schon einmal da war,
+        // steht sofort, damit beim Neuladen der Seite nichts flackert.
+        private Border Fetched(string key, string seed, double size, double corner, Func<Image, Task<BitmapImage?>> load)
+        {
+            var known = window.covers.TryGetValue(key, out var cached);
+            var image = new Image { Stretch = Stretch.UniformToFill, Width = size, Height = size, Source = known ? cached : Fallback(seed) };
+            var asked = known;
+            image.Loaded += async (_, _) =>
+            {
+                if (asked) return;
+                asked = true;
+                try
+                {
+                    if (await load(image) is not { } picture) return;
+                    window.Keep(key, picture);
+                    image.Source = picture;
+                }
+                catch (Exception) when (!window.closed) { }
+            };
+            return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(corner), Child = image, VerticalAlignment = VerticalAlignment.Center };
+        }
+
         // Cover eines Titels aus der Mediathek.
         public UIElement Cover(Track? track, string seed, double size = 46)
         {

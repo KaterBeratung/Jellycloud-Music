@@ -2066,6 +2066,19 @@ static async Task TasteMixChecks()
         "Bricht die Verbindung ab, ist Schluss und das Geschriebene zählt");
 }
 
+// Bild einer beobachteten Playlist: vom Server selbst, als Verweis auf den Dienst oder gar keins.
+{
+    var coverServer = new WatchCoverServer();
+    using var looker = new Downtify("https://demo.invalid/", coverServer);
+    var coverSaved = await looker.WatchCover(1, default);
+    var coverAway = await looker.WatchCover(2, default);
+    var coverNone = await looker.WatchCover(3, default);
+    var coverPlain = await looker.WatchCover(4, default);
+    Check(coverSaved.Bytes.SequenceEqual(new byte[] { 1, 2, 3 }) && coverSaved.Elsewhere == null, "Beobachtung: gespeichertes Cover kommt vom Server");
+    Check(coverAway is { Bytes.Length: 0, Elsewhere: "https://bilder.invalid/top.jpg" }, "Beobachtung: Verweis auf den Dienst wird gemeldet, nicht verfolgt");
+    Check(coverNone is { Bytes.Length: 0, Elsewhere: null } && coverPlain is { Bytes.Length: 0, Elsewhere: null }, "Beobachtung: ohne Bild oder ohne HTTPS bleibt es leer");
+}
+
 // Löschen: nur Dateien der eigenen Mediathek, in Paketen zu 200, mit Papierkorb oder endgültig.
 {
     Track Doomed(int i, string? name = null) => new("r" + i, "Titel " + i, "A", "B", 1) { File = (name ?? "f" + i) + ".mp3" };
@@ -2166,6 +2179,22 @@ sealed class SonicServer : HttpMessageHandler
             case "getCoverArt": return new(HttpStatusCode.OK) { Content = new ByteArrayContent([0xFF, 0xD8, 1]) };
             default: return Json("");
         }
+    }
+}
+
+sealed class WatchCoverServer : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+    {
+        var id = req.RequestUri!.AbsolutePath switch
+        {
+            "/api/monitor/playlists/1/cover" => 1, "/api/monitor/playlists/2/cover" => 2, "/api/monitor/playlists/3/cover" => 3,
+            "/api/monitor/playlists/4/cover" => 4, var other => throw new InvalidOperationException(other)
+        };
+        var answer = new HttpResponseMessage(id == 1 ? HttpStatusCode.OK : id == 3 ? HttpStatusCode.NotFound : HttpStatusCode.Found) { RequestMessage = req };
+        if (id == 1) answer.Content = new ByteArrayContent([1, 2, 3]);
+        if (id is 2 or 4) answer.Headers.Location = new Uri((id == 2 ? "https" : "http") + "://bilder.invalid/top.jpg");
+        return Task.FromResult(answer);
     }
 }
 

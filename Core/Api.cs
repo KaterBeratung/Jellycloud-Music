@@ -105,6 +105,19 @@ public sealed partial class Downtify
         return await response.Content.ReadAsByteArrayAsync(ct);
     }
 
+    // Das Bild einer beobachteten Playlist: Der Server liefert das gespeicherte selbst oder verweist auf den
+    // Dienst, von dem sie stammt. Dorthin geht die Anmeldung nicht mit. Ohne Bild ist beides leer.
+    public async Task<(byte[] Bytes, string? Elsewhere)> WatchCover(int id, CancellationToken ct)
+    {
+        var session = SignedIn;
+        using var response = await web.SendAsync(Request(HttpMethod.Get, $"api/monitor/playlists/{id}/cover", null), ct);
+        if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
+            return ([], response.Headers.Location is { IsAbsoluteUri: true, Scheme: "https" } to ? to.AbsoluteUri : null);
+        if (response.StatusCode == HttpStatusCode.NotFound) return ([], null);
+        await Ensure(response, session, ct);
+        return (await response.Content.ReadAsByteArrayAsync(ct), null);
+    }
+
     public async Task SaveTo(string path, Stream destination, CancellationToken ct)
     {
         using var response = await Perform(HttpMethod.Get, path, null, ct);

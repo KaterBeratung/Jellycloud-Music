@@ -131,7 +131,8 @@ public sealed partial class MainWindow
             };
             if (kind == "artist")
                 more.Insert(0, ("Veröffentlichungen", async () => { if (await EnsureWeb()) Open(ReleasesView(id, name)); }));
-            kit.Row(card, name, string.Join("  ·  ", parts), kit.Cover((string?)null, name, 44), null,
+            kit.Row(card, name, string.Join("  ·  ", parts),
+                kind switch { "artist" => kit.Face(name), "playlist" => kit.WatchCover(id, watch.Str("url"), name), _ => kit.Cover((string?)null, name, 44) }, null,
                 kit.Button("Jetzt prüfen", () => Change(async () =>
                 {
                     await kit.Api.Post("api/monitor/playlists/" + id + "/check", null, kit.Ct);
@@ -251,7 +252,7 @@ public sealed partial class MainWindow
             var id = watch.Int("id");
             var name = watch.Str("name");
             kit.Row(card, name, $"{missing.Int("releases")} Veröffentlichungen  ·  {missing.Int("tracks")} Titel fehlen" + (artist.Int("unchecked") > 0 ? $"  ·  {artist.Int("unchecked")} ungeprüft" : ""),
-                kit.Cover((string?)null, name, 44), () => { Open(ReleasesView(id, name)); return Task.CompletedTask; });
+                kit.Face(name), () => { Open(ReleasesView(id, name)); return Task.CompletedTask; });
         }
     });
 
@@ -270,7 +271,7 @@ public sealed partial class MainWindow
             {
                 var name = item.Str("name");
                 kit.Row(card, name, $"{item.Int("track_count")} Titel  ·  {item.Int("album_count")} Alben" + (item.Int("plays") > 0 ? $"  ·  {item.Int("plays")}-mal gehört" : ""),
-                    kit.Cover(library.FirstOrDefault(t => t.Artist == name && t.HasCover), name, 44), () => { ShowArtist(name, false); return Task.CompletedTask; },
+                    kit.Face(name), () => { ShowArtist(name, false); return Task.CompletedTask; },
                     kit.Button("Beobachten", async () => { await WatchArtist(name); }));
             }
         }
