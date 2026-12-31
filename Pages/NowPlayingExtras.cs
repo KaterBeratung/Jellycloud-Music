@@ -53,18 +53,18 @@ public sealed partial class MainWindow
         var panel = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 14, 24), Padding = new Thickness(8, 0, 0, 0) };
         ExtraPane.Margin = new Thickness(-8, 0, 0, 0);
         ExtraPane.Content = panel;
-        panel.Children.Add(Caption("Mixe und Radio"));
+        panel.Children.Add(Caption(Lang.T("Mixe und Radio")));
         var mixes = new WrapPanel { Spacing = 12 };
         var artist = track.Artist.Split(',', ';')[0].Trim();
         if (artist.Length > 0)
         {
-            mixes.Children.Add(MixCard(track, "Künstler-Radio", artist, () => ArtistRadio(artist, track)));
+            mixes.Children.Add(MixCard(track, Lang.T("Künstler-Radio"), artist, () => ArtistRadio(artist, track)));
             // Schon jetzt zusammenstellen, dann steht es beim Klick bereit.
             _ = RadioOnline(artist);
         }
-        mixes.Children.Add(MixCard(track, "Titel-Radio", track.Title, () => TrackRadio(track)));
+        mixes.Children.Add(MixCard(track, Lang.T("Titel-Radio"), track.Title, () => TrackRadio(track)));
         panel.Children.Add(mixes);
-        panel.Children.Add(Caption("Titel-Empfehlungen"));
+        panel.Children.Add(Caption(Lang.T("Titel-Empfehlungen")));
         var ring = new ProgressRing { IsActive = true, Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Center };
         panel.Children.Add(ring);
         try
@@ -72,7 +72,7 @@ public sealed partial class MainWindow
             var tracks = await SimilarTracks(track);
             if (!ReferenceEquals(ExtraPane.Content, panel)) return;
             panel.Children.Remove(ring);
-            if (tracks.Length == 0) panel.Children.Add(new TextBlock { Text = "Keine Empfehlungen gefunden.", Foreground = (Brush)Application.Current.Resources["Muted"] });
+            if (tracks.Length == 0) panel.Children.Add(new TextBlock { Text = Lang.T("Keine Empfehlungen gefunden."), Foreground = (Brush)Application.Current.Resources["Muted"] });
             foreach (var item in tracks) panel.Children.Add(SuggestionRow(tracks, item));
         }
         catch (Exception ex)
@@ -114,7 +114,7 @@ public sealed partial class MainWindow
         void Play()
         {
             queue.Set(tracks, track);
-            SetSource("similar", "Empfehlungen", null);
+            SetSource("similar", Lang.T("Empfehlungen"), null);
             PlayChosen(queue.Current!);
         }
         grid.Children.Add(Playable(new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(10), Child = Picture(track, track.Key) }, Play));
@@ -135,10 +135,10 @@ public sealed partial class MainWindow
         grid.Children.Add(text);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         var add = new Button { Content = new FontIcon { Glyph = "\uE710", FontSize = 15 }, Style = (Style)Application.Current.Resources["IconButton"] };
-        Label(add, "In die Warteschlange");
+        Label(add, Lang.T("In die Warteschlange"));
         add.Click += (_, _) => AddQueue(track, false);
         var more = new Button { Content = new FontIcon { Glyph = "\uE712", FontSize = 15 }, Style = (Style)Application.Current.Resources["IconButton"] };
-        Label(more, "Titeloptionen");
+        Label(more, Lang.T("Titeloptionen"));
         more.Click += (_, _) => ShowSongMenu(track, more);
         buttons.Children.Add(add.Press(1.12f, .9f));
         buttons.Children.Add(more.Press(1.12f, .9f));
@@ -159,8 +159,8 @@ public sealed partial class MainWindow
         var tracks = await SimilarTracks(track);
         // Inzwischen ist etwas anderes gewählt.
         if (list != queue.Version) return;
-        if (tracks.Length == 0) { Message(Notice, "Keine ähnlichen Titel gefunden."); return; }
-        StartRadio("radio:" + track.Id, "Titel-Radio · " + track.Title, track, tracks, keep);
+        if (tracks.Length == 0) { Message(Notice, Lang.T("Keine ähnlichen Titel gefunden.")); return; }
+        StartRadio("radio:" + track.Id, Lang.T("Titel-Radio · ") + track.Title, track, tracks, keep);
     }
 
     // from: der Titel, von dem aus gewählt wurde. Ohne ihn, etwa auf der Künstlerseite, beginnt ein eigener.
@@ -168,15 +168,15 @@ public sealed partial class MainWindow
     {
         var (list, keep) = (queue.Version, from != null && Running(from));
         var pending = RadioOnline(artist);
-        if (!pending.IsCompleted && page != "Player") Message(Notice, "Künstler-Radio wird zusammengestellt …");
+        if (!pending.IsCompleted && page != "Player") Message(Notice, Lang.T("Künstler-Radio wird zusammengestellt …"));
         var online = await pending;
         if (list != queue.Version) return;
         var own = (FindArtist(artist)?.Tracks ?? []).ToArray();
         Random.Shared.Shuffle(own);
         var pool = own.Concat(online).DistinctBy(SongOf).ToArray();
-        if (pool.All(t => from != null && SongOf(t) == SongOf(from))) { Message(Notice, "Für diesen Künstler wurde nichts gefunden."); return; }
+        if (pool.All(t => from != null && SongOf(t) == SongOf(from))) { Message(Notice, Lang.T("Für diesen Künstler wurde nichts gefunden.")); return; }
         Random.Shared.Shuffle(pool);
-        StartRadio("artistradio:" + artist, "Künstler-Radio · " + artist, from ?? own.FirstOrDefault() ?? pool[0], pool, keep);
+        StartRadio("artistradio:" + artist, Lang.T("Künstler-Radio · ") + artist, from ?? own.FirstOrDefault() ?? pool[0], pool, keep);
     }
 
     // Die bekannten Titel des Künstlers aus dem Netz und ein paar von verwandten.
@@ -214,7 +214,7 @@ public sealed partial class MainWindow
             UpdatePlayer();
         }
         if (page == "Player") QueueView(UpNext, new RoutedEventArgs());
-        else if (keep) Message(Notice, name + " folgt nach diesem Titel");
+        else if (keep) Message(Notice, name + Lang.T(" folgt nach diesem Titel"));
     }
 
     private void ShowCreditsPane(Track track)
@@ -244,22 +244,22 @@ public sealed partial class MainWindow
             Line(label, stack);
         }
         panel.Children.Add(Caption("Credits"));
-        Fact("Titel", track.Title);
-        if (track.Podcast != null) Fact("Künstler", track.Artist);
-        else People("Künstler", Names(track));
+        Fact(Lang.T("Titel"), track.Title);
+        if (track.Podcast != null) Fact(Lang.T("Künstler"), track.Artist);
+        else People(Lang.T("Künstler"), Names(track));
         if (track.Podcast == null && track.Album.Length > 0) Line("Album", ByLine([], track.Album, library: track.Stream == null, size: 14));
         else Fact("Album", track.Album);
-        if (track.Podcast == null) People("Albumkünstler", Names(track.AlbumArtist ?? ""));
-        Fact("Titelnummer", track.TrackNumber is > 0 ? track.TrackNumber.ToString() : null);
-        Fact("Erschienen", track.ReleaseDate);
+        if (track.Podcast == null) People(Lang.T("Albumkünstler"), Names(track.AlbumArtist ?? ""));
+        Fact(Lang.T("Titelnummer"), track.TrackNumber is > 0 ? track.TrackNumber.ToString() : null);
+        Fact(Lang.T("Erschienen"), track.ReleaseDate);
         Fact("Genre", track.Genre);
-        Fact("Länge", track.Duration > 0 ? track.Time : null);
+        Fact(Lang.T("Länge"), track.Duration > 0 ? track.Time : null);
         Fact("Format", track.Format);
         Fact("Bitrate", track.Bitrate is > 0 ? $"{track.Bitrate / 1000:0} kbit/s" : null);
-        Fact("Abtastrate", track.SampleRate is > 0 ? $"{track.SampleRate / 1000:0.#} kHz" : null);
-        Fact("Größe", track.Size is > 0 ? JsonRead.Size(track.Size.Value) : null);
-        Fact("Quelle", track.Stream != null ? "Gestreamt, nicht auf dem Server gespeichert" : track.Podcast != null ? "Podcast" : "Mediathek");
-        Fact("Datei", track.File ?? track.LocalPath);
+        Fact(Lang.T("Abtastrate"), track.SampleRate is > 0 ? $"{track.SampleRate / 1000:0.#} kHz" : null);
+        Fact(Lang.T("Größe"), track.Size is > 0 ? JsonRead.Size(track.Size.Value) : null);
+        Fact(Lang.T("Quelle"), track.Stream != null ? Lang.T("Gestreamt, nicht auf dem Server gespeichert") : track.Podcast != null ? "Podcast" : Lang.T("Mediathek"));
+        Fact(Lang.T("Datei"), track.File ?? track.LocalPath);
         var buttons = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
         PillButton Pill(string label, Func<Task> run)
         {
@@ -268,14 +268,14 @@ public sealed partial class MainWindow
             return button;
         }
         if (server is { IsSubsonic: false } && track.Podcast == null && track.Artist.Length > 0)
-            buttons.Children.Add(Pill("Kaufen", () => BuyLinks(track.Artist, track.Title, track.Album)));
+            buttons.Children.Add(Pill(Lang.T("Kaufen"), () => BuyLinks(track.Artist, track.Title, track.Album)));
         if (track.Stream is { } entry && server is { LibraryOnly: false })
             {
             var load = Pill(Icons.ServerText, () => Download([entry], entry.Name));
             Follow(load, () =>
             {
                 var (there, busy) = (Arrived(entry), Sending(entry));
-                var text = there ? "Auf deinem Server" : busy ? "Wird auf den Server geladen …" : Icons.ServerText;
+                var text = there ? Lang.T("Auf deinem Server") : busy ? Lang.T("Wird auf den Server geladen …") : Icons.ServerText;
                 var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
                 line.Children.Add(busy ? Icons.Ring(14) : Icons.Make(there ? Icons.OnServer : Icons.ToServer, 14));
                 line.Children.Add(new TextBlock { Text = text });
@@ -286,7 +286,7 @@ public sealed partial class MainWindow
             buttons.Children.Add(load);
         }
         if (server is { IsSubsonic: false } && track.InLibrary && track.LocalPath == null)
-            buttons.Children.Add(Pill("Angaben bearbeiten", () => EditTags(track)));
+            buttons.Children.Add(Pill(Lang.T("Angaben bearbeiten"), () => EditTags(track)));
         panel.Children.Add(buttons);
     }
 }

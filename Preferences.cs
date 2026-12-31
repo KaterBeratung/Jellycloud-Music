@@ -36,11 +36,11 @@ public sealed partial class MainWindow
             SleepBox.SelectedIndex = 0;
             PausePlayback();
             UpdatePlayer();
-            Message(Notice, "Einschlaf-Timer · Wiedergabe angehalten");
+            Message(Notice, Lang.T("Einschlaf-Timer · Wiedergabe angehalten"));
         };
         ThemeBox.ItemsSource = Palettes.Select(p => p.Name).ToArray();
-        AccentBox.ItemsSource = Accents.Select(a => a.Name).ToArray();
-        SleepBox.ItemsSource = new[] { "Aus", "15 Minuten", "30 Minuten", "45 Minuten", "60 Minuten", "90 Minuten", "Nach diesem Titel" };
+        AccentBox.ItemsSource = Accents.Select(a => Lang.T(a.Name)).ToArray();
+        SleepBox.ItemsSource = new[] { Lang.T("Aus"), Lang.T("15 Minuten"), Lang.T("30 Minuten"), Lang.T("45 Minuten"), Lang.T("60 Minuten"), Lang.T("90 Minuten"), Lang.T("Nach diesem Titel") };
         SleepBox.SelectedIndex = 0;
         CacheBox.ItemsSource = CacheSizes.Select(s => s.Name).ToArray();
         FillSettings();
@@ -49,8 +49,9 @@ public sealed partial class MainWindow
     private void FillSettings()
     {
         filling = true;
+        FillLanguage();
         ThemeBox.SelectedItem = Palettes.Any(p => p.Name == settings.Theme) ? settings.Theme : Palettes[0].Name;
-        AccentBox.SelectedItem = Accents.Any(a => a.Name == settings.Accent) ? settings.Accent : Accents[0].Name;
+        AccentBox.SelectedIndex = Math.Max(0, Array.FindIndex(Accents, a => a.Name == settings.Accent));
         BackdropSwitch.IsOn = settings.CoverBackground;
         ResumeSwitch.IsOn = settings.ResumeQueue;
         AutoplaySwitch.IsOn = settings.KeepPlaying;
@@ -71,14 +72,14 @@ public sealed partial class MainWindow
     private void ShowSettings()
     {
         var session = server?.Current;
-        AccountTitle.Text = session?.User ?? (offlineMode ? "Offline" : "Lokale Musik");
-        AccountDetail.Text = session?.Address ?? (offlineMode ? "Gespeicherte Titel ohne Serververbindung" : "Dateien von diesem Computer");
-        AccountButton.Content = session != null ? "Abmelden" : "Schließen";
+        AccountTitle.Text = session?.User ?? (offlineMode ? "Offline" : Lang.T("Lokale Musik"));
+        AccountDetail.Text = session?.Address ?? (offlineMode ? Lang.T("Gespeicherte Titel ohne Serververbindung") : Lang.T("Dateien von diesem Computer"));
+        AccountButton.Content = session != null ? Lang.T("Abmelden") : Lang.T("Schließen");
         ReportRow.Visibility = DataSection.Visibility = V(server != null);
         var subsonic = server is { IsSubsonic: true };
         ServerHeading.Text = subsonic ? "Server" : "Downtify";
         LiveRow.Visibility = V(!subsonic);
-        ReportHint.Text = subsonic ? "Für Wiedergabezähler und Verlauf auf deinem Server" : "Für Verlauf und Statistik in Downtify";
+        ReportHint.Text = subsonic ? Lang.T("Für Wiedergabezähler und Verlauf auf deinem Server") : Lang.T("Für Verlauf und Statistik in Downtify");
         FillServerAreas();
         FillAbout();
         OfflineSection.Visibility = V(offline != null);
@@ -94,19 +95,19 @@ public sealed partial class MainWindow
         try
         {
             var bytes = cache.Size();
-            StorageText.Text = bytes == 0 ? "Keine Titel gespeichert." :
-                $"{cache.Read().Length} Titel · {Bytes(bytes)}";
+            StorageText.Text = bytes == 0 ? Lang.T("Keine Titel gespeichert.") :
+                Lang.F("{0} Titel · {1}", cache.Read().Length, Bytes(bytes));
             ClearOfflineButton.IsEnabled = bytes > 0;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { StorageText.Text = "Der Speicher konnte nicht gelesen werden."; }
+        { StorageText.Text = Lang.T("Der Speicher konnte nicht gelesen werden."); }
     }
 
     private void SettingChanged(object sender, object e)
     {
         if (filling) return;
         settings.Theme = ThemeBox.SelectedItem as string ?? settings.Theme;
-        settings.Accent = AccentBox.SelectedItem as string ?? settings.Accent;
+        if (AccentBox.SelectedIndex >= 0) settings.Accent = Accents[AccentBox.SelectedIndex].Name;
         settings.CoverBackground = BackdropSwitch.IsOn;
         settings.ResumeQueue = ResumeSwitch.IsOn;
         if (settings.KeepPlaying != AutoplaySwitch.IsOn)
@@ -165,18 +166,18 @@ public sealed partial class MainWindow
             Directory.CreateDirectory(cache.Folder);
             await Windows.System.Launcher.LaunchFolderPathAsync(cache.Folder);
         }
-        catch { Message(Notice, "Der Ordner konnte nicht geöffnet werden."); }
+        catch { Message(Notice, Lang.T("Der Ordner konnte nicht geöffnet werden.")); }
     }
 
     private async void ClearOffline(object sender, RoutedEventArgs e)
     {
         if (offline is not { } cache) return;
-        if (!await ConfirmOnce("offline", "Alle Offline-Titel entfernen?", "Die lokalen Kopien werden gelöscht. Auf dem Server bleibt alles erhalten.", "Entfernen", danger: false)) return;
+        if (!await ConfirmOnce("offline", Lang.T("Alle Offline-Titel entfernen?"), Lang.T("Die lokalen Kopien werden gelöscht. Auf dem Server bleibt alles erhalten."), Lang.T("Entfernen"), danger: false)) return;
         // Was gerade lädt oder wartet, soll nicht gleich wieder etwas ablegen.
         StopStoring();
-        try { cache.Clear(); Message(Notice, "Offline-Speicher geleert"); }
+        try { cache.Clear(); Message(Notice, Lang.T("Offline-Speicher geleert")); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { Message(Notice, "Nicht alle Dateien konnten entfernt werden. Läuft gerade eine davon?"); }
+        { Message(Notice, Lang.T("Nicht alle Dateien konnten entfernt werden. Läuft gerade eine davon?")); }
         ShowStorage();
         ShowSideGroups();
     }

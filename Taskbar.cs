@@ -1,3 +1,4 @@
+using JellycloudMusic.Core;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 
@@ -92,10 +93,10 @@ internal sealed class Taskbar : IDisposable
             }
             var buttons = new[]
             {
-                Button(TaskbarButton.Like, state.Liked ? "liked" : "like", state.Liked ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen", state.Likeable),
-                Button(TaskbarButton.Previous, "previous", "Zurück", state.Skip),
-                Button(TaskbarButton.Play, state.Playing ? "pause" : "play", state.Playing ? "Pause" : "Abspielen", state.Ready),
-                Button(TaskbarButton.Next, "next", "Weiter", state.Skip)
+                Button(TaskbarButton.Like, state.Liked ? "liked" : "like", state.Liked ? Lang.T("Aus Favoriten entfernen") : Lang.T("Zu Favoriten hinzufügen"), state.Likeable),
+                Button(TaskbarButton.Previous, "previous", Lang.T("Zurück"), state.Skip),
+                Button(TaskbarButton.Play, state.Playing ? "pause" : "play", state.Playing ? "Pause" : Lang.T("Abspielen"), state.Ready),
+                Button(TaskbarButton.Next, "next", Lang.T("Weiter"), state.Skip)
             };
             var result = add ? list.ThumbBarAddButtons(window, (uint)buttons.Length, buttons) : list.ThumbBarUpdateButtons(window, (uint)buttons.Length, buttons);
             // Schon angelegt: dann nur auffrischen.

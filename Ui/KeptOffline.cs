@@ -24,7 +24,7 @@ public sealed partial class MainWindow
     private async Task FreeNetwork(CancellationToken ct)
     {
         if (!Waiting) return;
-        Message(Notice, "Der Download wartet auf eine nicht getaktete Verbindung");
+        Message(Notice, Lang.T("Der Download wartet auf eine nicht getaktete Verbindung"));
         while (Waiting) await Task.Delay(TimeSpan.FromSeconds(2), ct);
     }
 
@@ -90,7 +90,7 @@ public sealed partial class MainWindow
         {
             ShowSideGroups();
             if (page == "Offline") Filter();
-            Message(Notice, stored == 1 ? "1 neuer Titel offline gespeichert" : $"{stored} neue Titel offline gespeichert");
+            Message(Notice, stored == 1 ? Lang.T("1 neuer Titel offline gespeichert") : Lang.F("{0} neue Titel offline gespeichert", stored));
         }
         return true;
     }
@@ -102,7 +102,7 @@ public sealed partial class MainWindow
         cache.Change(m => { m.Lists.Add(list.Name); m.Removed.ExceptWith(ids); });
         // Ausdrücklich verlangt: auch das noch einmal versuchen, was vorhin nicht ging.
         keepFailed.ExceptWith(ids);
-        Message(Notice, "Wird offline aktuell gehalten · " + item.Name);
+        Message(Notice, Lang.T("Wird offline aktuell gehalten · ") + item.Name);
         KeepUp();
     }
 
@@ -114,7 +114,7 @@ public sealed partial class MainWindow
         var marked = item.List is { } list && cache.Marked().Lists.Contains(list.Name);
         if (item.List is { } named && (marked || any))
         {
-            var keep = new ToggleMenuFlyoutItem { Text = "Offline aktuell halten", IsChecked = marked };
+            var keep = new ToggleMenuFlyoutItem { Text = Lang.T("Offline aktuell halten"), IsChecked = marked };
             keep.Click += (_, _) =>
             {
                 if (keep.IsChecked) KeepList(item);
@@ -122,7 +122,7 @@ public sealed partial class MainWindow
             };
             items.Add(keep);
         }
-        if (any || marked) items.Add(MenuItem("Lokale Kopien entfernen", () => RemoveCopies(item), "\uE74D"));
+        if (any || marked) items.Add(MenuItem(Lang.T("Lokale Kopien entfernen"), () => RemoveCopies(item), "\uE74D"));
     }
 
     private async Task RemoveCopies(Shelf item)
@@ -134,8 +134,8 @@ public sealed partial class MainWindow
         var needed = list == null ? [] : lists.Where(l => l.List!.Name != list && marks.Lists.Contains(l.List.Name))
             .SelectMany(l => l.List!.TrackIds).ToHashSet();
         var gone = cache.Kept(item.Tracks).DistinctBy(t => t.Id).Where(t => !needed.Contains(t.Id)).ToArray();
-        if (gone.Length > 0 && (!await Confirm(gone.Length == 1 ? "1 lokale Kopie entfernen?" : $"{gone.Length} lokale Kopien entfernen?",
-                item.Name + " bleibt auf dem Server verfügbar.", "Entfernen") || api != server)) return;
+        if (gone.Length > 0 && (!await Confirm(gone.Length == 1 ? Lang.T("1 lokale Kopie entfernen?") : Lang.F("{0} lokale Kopien entfernen?", gone.Length),
+                item.Name + Lang.T(" bleibt auf dem Server verfügbar."), Lang.T("Entfernen")) || api != server)) return;
         // Bei einer Playlist geht nur ihre Markierung. Bei Album und Künstler werden die Titel nicht wieder nachgeladen.
         cache.Change(m =>
         {
@@ -144,8 +144,8 @@ public sealed partial class MainWindow
         });
         try { foreach (var track in gone) cache.Remove(track); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { Message(Notice, "Nicht alle Kopien konnten entfernt werden. Läuft gerade eine davon?"); return; }
+        { Message(Notice, Lang.T("Nicht alle Kopien konnten entfernt werden. Läuft gerade eine davon?")); return; }
         finally { ShowLoads(); ShowSideGroups(); if (page == "Offline") Filter(); }
-        Message(Notice, "Lokale Kopien entfernt · " + item.Name);
+        Message(Notice, Lang.T("Lokale Kopien entfernt · ") + item.Name);
     }
 }

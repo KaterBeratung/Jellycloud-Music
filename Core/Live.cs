@@ -133,7 +133,7 @@ public sealed partial class Downtify
 
     private static string StreamPath(string videoId, double duration)
     {
-        if (!VideoIdPattern().IsMatch(videoId)) throw new InvalidDataException("Für diesen Titel gibt es keine abspielbare Quelle.");
+        if (!VideoIdPattern().IsMatch(videoId)) throw new InvalidDataException(Lang.T("Für diesen Titel gibt es keine abspielbare Quelle."));
         var path = "api/stream/file?video_id=" + Uri.EscapeDataString(videoId);
         return duration > 0 ? path + "&duration=" + (int)Math.Round(duration) : path;
     }
@@ -153,14 +153,14 @@ public sealed partial class Downtify
         var path = StreamPath(videoId, duration);
         using var response = await http.GetAsync(path, HttpCompletionOption.ResponseHeadersRead, ct);
         if (response.StatusCode == HttpStatusCode.ServiceUnavailable)
-            throw new InvalidDataException("Der Server konnte den Titel gerade nicht bereitstellen. Versuche es erneut oder lade ihn auf den Server.");
+            throw new InvalidDataException(Lang.T("Der Server konnte den Titel gerade nicht bereitstellen. Versuche es erneut oder lade ihn auf den Server."));
         if (response.StatusCode == HttpStatusCode.BadRequest)
-            throw new InvalidDataException("Der Server streamt diesen Titel nicht. Möglicherweise ist er zu lang.");
+            throw new InvalidDataException(Lang.T("Der Server streamt diesen Titel nicht. Möglicherweise ist er zu lang."));
         response.EnsureSuccessStatusCode();
         const int limit = 96 * 1024 * 1024;
         await response.Content.LoadIntoBufferAsync(limit, ct);
         var bytes = await response.Content.ReadAsByteArrayAsync(ct);
-        if (bytes.Length == 0) throw new InvalidDataException("Die Antwort enthält keine Audiodatei.");
+        if (bytes.Length == 0) throw new InvalidDataException(Lang.T("Die Antwort enthält keine Audiodatei."));
         return (bytes, response.Content.Headers.ContentType?.MediaType ?? "audio/mp4");
     }
 
@@ -193,7 +193,7 @@ public sealed partial class Downtify
         var shorter = (lead + " " + SongMatch.Plain(entry.Name)).Trim();
         if (match == null && shorter.Length > 0 && shorter != query) match = SongMatch.Find(entry, await SearchCatalog(shorter, ct));
         return videos[key] = match != null ? VideoIdOf(match)!
-            : throw new InvalidDataException("Für diesen Titel gibt es keine abspielbare Quelle. Lade ihn auf den Server.");
+            : throw new InvalidDataException(Lang.T("Für diesen Titel gibt es keine abspielbare Quelle. Lade ihn auf den Server."));
     }
 
     // So meldet ein verbundenes Gerät, dass es da ist. auto_sync bleibt aus, sonst steckte der Server es von selbst
@@ -245,7 +245,7 @@ public sealed partial class Downtify
                 if (part.MessageType == WebSocketMessageType.Close)
                 {
                     if ((int?)socket.CloseStatus == 4401)
-                        throw new HttpRequestException("Gerät abgemeldet", null, HttpStatusCode.Unauthorized);
+                        throw new HttpRequestException(Lang.T("Gerät abgemeldet"), null, HttpStatusCode.Unauthorized);
                     return;
                 }
                 message.Write(buffer, 0, part.Count);

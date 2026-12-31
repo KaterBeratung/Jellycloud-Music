@@ -24,7 +24,7 @@ public sealed partial class MainWindow
     // Der letzte Titel ließ sich nicht abspielen; „Weiter“ versucht den nächsten dann wieder mit Ton.
     private bool broke;
 
-    private const string NoSpeaker = "Kein Audioausgabegerät gefunden. Verbinde Lautsprecher oder Kopfhörer und starte die Wiedergabe erneut.";
+    private static string NoSpeaker => Lang.T("Kein Audioausgabegerät gefunden. Verbinde Lautsprecher oder Kopfhörer und starte die Wiedergabe erneut.");
     private static bool HasSpeaker => !string.IsNullOrEmpty(Windows.Media.Devices.MediaDevice.GetDefaultAudioRenderId(Windows.Media.Devices.AudioDeviceRole.Default));
 
     private void InitPlayer()
@@ -66,7 +66,7 @@ public sealed partial class MainWindow
             {
                 SleepBox.SelectedIndex = 0;
                 Halt();
-                Message(Notice, "Einschlaf-Timer · Wiedergabe angehalten");
+                Message(Notice, Lang.T("Einschlaf-Timer · Wiedergabe angehalten"));
                 return;
             }
             if(repeatMode==2 && queue.Current is { } same)StartTrack(same);
@@ -96,7 +96,7 @@ public sealed partial class MainWindow
             ShowVideo();
             Message(Notice, !HasSpeaker
                 ? NoSpeaker
-                : $"Wiedergabe fehlgeschlagen ({error.ExtendedErrorCode?.HResult:X8}). Prüfe Verbindung, Datei und Audiocodec.");
+                : Lang.F("Wiedergabe fehlgeschlagen ({0:X8}). Prüfe Verbindung, Datei und Audiocodec.", error.ExtendedErrorCode?.HResult));
             UpdatePlayer();
         });
         player.CommandManager.NextBehavior.EnablingRule = MediaCommandEnablingRule.Always;
@@ -171,7 +171,7 @@ public sealed partial class MainWindow
 
     private void ShowNothing()
     {
-        SongTitle.Content = "Keine Wiedergabe";
+        SongTitle.Content = Lang.T("Keine Wiedergabe");
         NowArtist.Content = "";
         NowSpark.Visibility = Visibility.Collapsed;
         ShowQuality(null);
@@ -325,7 +325,7 @@ public sealed partial class MainWindow
             }
             else if (track.Stream is { } entry && server is { } source)
             {
-                Message(Notice, "Wird vom Server vorbereitet · " + track.Title);
+                Message(Notice, Lang.T("Wird vom Server vorbereitet · ") + track.Title);
                 // Solange der Player wartet, holt nichts anderes; diesen Titel holt er selbst.
                 using var waiting = Ahead.Hold();
                 Ahead.Tried(entry);

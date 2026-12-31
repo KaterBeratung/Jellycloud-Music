@@ -33,7 +33,7 @@ public sealed partial class MainWindow
         lines = [];
         LyricsList.ItemsSource = null;
         LyricsTools.Visibility = Visibility.Collapsed;
-        TextStatus.Text = "Liedtext wird geladen …";
+        TextStatus.Text = Lang.T("Liedtext wird geladen …");
         try
         {
             var value = await api.Text(t, ct);
@@ -44,14 +44,14 @@ public sealed partial class MainWindow
             lyricLine = -1;
             lyricFollow = true;
             LyricsList.ItemsSource = lines;
-            TextStatus.Text = lines.Length == 0 ? "Für diesen Titel ist kein Liedtext verfügbar." : "";
+            TextStatus.Text = lines.Length == 0 ? Lang.T("Für diesen Titel ist kein Liedtext verfügbar.") : "";
             ShowLyricTools();
             Highlight(mirror?.Position(DateTime.UtcNow) ?? (media != null ? player.PlaybackSession.Position.TotalSeconds : 0));
         }
         catch (Exception ex)
         {
             if (request == lyricRequest && !ct.IsCancellationRequested && playerTab == 1)
-            { TextStatus.Text = "Liedtext konnte nicht geladen werden."; HandleError(ex); }
+            { TextStatus.Text = Lang.T("Liedtext konnte nicht geladen werden."); HandleError(ex); }
         }
     }
 
@@ -60,11 +60,10 @@ public sealed partial class MainWindow
     {
         LyricsTools.Visibility = V(Synced && playerTab == 1);
         LyricsSync.Visibility = V(!lyricFollow);
-        LyricsOffsetLabel.Text = lyricOffset == 0 ? "0,0 s" : lyricOffset.ToString("+0.0;−0.0", German) + " s";
+        LyricsOffsetLabel.Text = lyricOffset == 0 ? Lang.T("0,0 s") : lyricOffset.ToString("+0.0;−0.0", Lang.Culture) + " s";
         LyricsStore.Visibility = V(lyricOffset != 0 && Synced && StorableLyrics() != null);
     }
 
-    private static readonly System.Globalization.CultureInfo German = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
 
     // Nur Titel der Mediathek, und nur mit einer Anmeldung, die der Server dafür gelten lässt.
     private Track? StorableLyrics() => server is { IsSubsonic: false, SignedIn: true }
@@ -77,15 +76,15 @@ public sealed partial class MainWindow
         if (server is not { } api || StorableLyrics() is not { } track || lyricOffset == 0) return;
         var (id, offset) = (lyricTrack, lyricOffset);
         var milliseconds = (int)Math.Round(offset * 1000);
-        if (Math.Abs(milliseconds) > Downtify.MaxLyricsShift) { Message(Notice, "Auf einmal lassen sich höchstens 60 Sekunden verschieben."); return; }
-        var by = Math.Abs(offset).ToString("0.0", German) + " Sekunden " + (offset > 0 ? "später" : "früher");
-        if (!await Confirm("Auf dem Server speichern?", "Der Liedtext in der Datei von „" + track.Title + "“ erscheint dann für alle "
-                + by + ".", "Speichern") || api != server) return;
+        if (Math.Abs(milliseconds) > Downtify.MaxLyricsShift) { Message(Notice, Lang.T("Auf einmal lassen sich höchstens 60 Sekunden verschieben.")); return; }
+        var by = Math.Abs(offset).ToString("0.0", Lang.Culture) + Lang.T(" Sekunden ") + (offset > 0 ? Lang.T("später") : Lang.T("früher"));
+        if (!await Confirm(Lang.T("Auf dem Server speichern?"), Lang.T("Der Liedtext in der Datei von „") + track.Title + Lang.T("“ erscheint dann für alle ")
+                + by + ".", Lang.T("Speichern")) || api != server) return;
         await api.ShiftLyrics(track.File!, milliseconds, lifetime.Token);
         // Die Datei trägt die Verschiebung jetzt selbst.
         settings.LyricOffsets.Remove(id);
         SaveSettings();
-        Message(Notice, "Liedtext auf dem Server verschoben");
+        Message(Notice, Lang.T("Liedtext auf dem Server verschoben"));
         if (id == lyricTrack && page == "Player" && playerTab == 1) DisplayPlayer();
     }
 

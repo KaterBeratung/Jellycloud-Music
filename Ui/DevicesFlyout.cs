@@ -69,7 +69,7 @@ public sealed partial class MainWindow
         private readonly FontIcon whereIcon = new() { FontSize = 26, VerticalAlignment = VerticalAlignment.Center };
         private readonly TextBlock where = new() { FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.Bold, TextWrapping = TextWrapping.Wrap };
         private readonly TextBlock song = new() { FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
-        private readonly TextBlock heading = new() { Text = "Wechseln zu", FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(2, 4, 0, -6) };
+        private readonly TextBlock heading = new() { Text = Lang.T("Wechseln zu"), FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(2, 4, 0, -6) };
         private readonly StackPanel rows = new() { Spacing = 4 };
         private readonly Dictionary<string, Row> known = new();
         private readonly TextBlock status = Muted("");
@@ -77,7 +77,7 @@ public sealed partial class MainWindow
         private readonly TextBlock renameNote = Muted("");
         private readonly Grid editor = new() { ColumnSpacing = 8, Visibility = Visibility.Collapsed };
         private readonly StackPanel unlock = new() { Spacing = 8, Visibility = Visibility.Collapsed };
-        private readonly PasswordBox password = new() { PlaceholderText = "Passwort" };
+        private readonly PasswordBox password = new() { PlaceholderText = Lang.T("Passwort") };
         private readonly TextBlock wrong = Muted("");
         private readonly TextBlock trouble = Muted("");
         private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -91,7 +91,7 @@ public sealed partial class MainWindow
             this.window = window;
             api = window.server;
             var content = new StackPanel { Width = 320, Spacing = 12, Padding = new Thickness(0, 0, 12, 0) };
-            content.Children.Add(new TextBlock { Text = "Geräte", FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.Bold });
+            content.Children.Add(new TextBlock { Text = Lang.T("Geräte"), FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.Bold });
             content.Children.Add(Current());
             content.Children.Add(trouble);
             content.Children.Add(heading);
@@ -187,9 +187,9 @@ public sealed partial class MainWindow
             }
             whereIcon.Glyph = source != null ? DeviceGlyph(KindOf(source)) : DeviceGlyph(DeviceKind.Computer);
             var active = source == null || (window.mirror is { } shown && shown.Session.Id == source.Id ? shown.Active : !source.Paused);
-            where.Text = source == null ? "Dieser PC" : (active ? "Wiedergabe über " : "Pausiert auf ") + source.ShownName;
-            song.Text = title.Length == 0 ? "Gerade läuft nichts"
-                : string.Join("  ·  ", new[] { title, artist, paused && active ? "Pausiert" : "" }.Where(x => x.Length > 0));
+            where.Text = source == null ? Lang.T("Dieser PC") : (active ? Lang.T("Wiedergabe über ") : Lang.T("Pausiert auf ")) + source.ShownName;
+            song.Text = title.Length == 0 ? Lang.T("Gerade läuft nichts")
+                : string.Join("  ·  ", new[] { title, artist, paused && active ? Lang.T("Pausiert") : "" }.Where(x => x.Length > 0));
 
             // Was sich übergeben lässt, hängt davon ab, was wo läuft.
             string? blocked = null;
@@ -197,21 +197,21 @@ public sealed partial class MainWindow
             if (source != null)
             {
                 if (!window.index.ContainsKey(source.Track.Id) && !source.Track.Id.StartsWith(RemoteSong.Streamed, StringComparison.Ordinal))
-                    blocked = "Radio, Podcasts und Videos lassen sich nicht übergeben.";
+                    blocked = Lang.T("Radio, Podcasts und Videos lassen sich nicht übergeben.");
                 streamed = !window.index.ContainsKey(source.Track.Id);
             }
             else
             {
                 var (items, current) = window.SharedQueue();
-                if (current < 0) blocked = window.queue.Current == null ? "Starte erst etwas, dann kannst du es auf ein anderes Gerät geben."
-                    : "Radio, Podcasts und Videos lassen sich nicht übergeben.";
+                if (current < 0) blocked = window.queue.Current == null ? Lang.T("Starte erst etwas, dann kannst du es auf ein anderes Gerät geben.")
+                    : Lang.T("Radio, Podcasts und Videos lassen sich nicht übergeben.");
                 else streamed = items[current].Stream != null;
             }
 
             // Erst wer gerade etwas spielt oder pausiert hat, dann wer nur die App offen hat.
             var targets = sessions.Where(s => s.Id != source?.Id).Select(s => (Key: s.Id, Label: s.ShownName, Kind: KindOf(s)))
                 .Concat(window.Idle(sessions).Select(d => (Key: d.Id, Label: Device.ShownName(d.Name), Kind: KindOf(d.Id, d.Name)))).ToList();
-            if (source != null) targets.Insert(0, (Key: "", Label: "Dieser PC", Kind: DeviceKind.Computer));
+            if (source != null) targets.Insert(0, (Key: "", Label: Lang.T("Dieser PC"), Kind: DeviceKind.Computer));
             foreach (var gone in known.Keys.Except(targets.Select(t => t.Key)).ToArray())
             {
                 rows.Children.Remove(known[gone].Root);
@@ -227,15 +227,15 @@ public sealed partial class MainWindow
                 }
                 // Der Browser-Player von Downtify übernimmt nur Titel der Mediathek.
                 var browser = key.Length > 0 && streamed && kind == DeviceKind.Browser;
-                row.Show(DeviceGlyph(kind), label, browser ? "Nur Titel aus der Mediathek" : "", blocked == null && !browser);
+                row.Show(DeviceGlyph(kind), label, browser ? Lang.T("Nur Titel aus der Mediathek") : "", blocked == null && !browser);
             }
             heading.Visibility = V(targets.Count > 0);
-            var empty = api == null ? "Andere Geräte erscheinen, sobald du mit deinem Server verbunden bist."
-                : !asked && targets.Count == 0 ? "Suche andere Geräte …"
-                : targets.Count == 0 ? "Gerade ist kein anderes Gerät verbunden." : blocked ?? "";
+            var empty = api == null ? Lang.T("Andere Geräte erscheinen, sobald du mit deinem Server verbunden bist.")
+                : !asked && targets.Count == 0 ? Lang.T("Suche andere Geräte …")
+                : targets.Count == 0 ? Lang.T("Gerade ist kein anderes Gerät verbunden.") : blocked ?? "";
             status.Text = empty;
             status.Visibility = V(empty.Length > 0);
-            trouble.Text = window.reportProblem is { } problem ? "Andere Geräte sehen diesen PC gerade nicht. " + problem : "";
+            trouble.Text = window.reportProblem is { } problem ? Lang.T("Andere Geräte sehen diesen PC gerade nicht. ") + problem : "";
             trouble.Visibility = V(trouble.Text.Length > 0);
             UpdateOwn();
         }
@@ -259,7 +259,7 @@ public sealed partial class MainWindow
             }
             catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound)
             {
-                window.Message(window.Notice, $"„{(idle != null ? Device.ShownName(idle.Name) : target?.ShownName)}“ ist nicht mehr verbunden.");
+                window.Message(window.Notice, Lang.F("„{0}“ ist nicht mehr verbunden.", idle != null ? Device.ShownName(idle.Name) : target?.ShownName));
                 polled = default;
             }
             finally
@@ -294,12 +294,12 @@ public sealed partial class MainWindow
         private StackPanel Footer()
         {
             var panel = new StackPanel { Spacing = 6 };
-            var hint = Muted("Ein Gerät erscheint, sobald dort die App geöffnet ist.");
+            var hint = Muted(Lang.T("Ein Gerät erscheint, sobald dort die App geöffnet ist."));
             hint.FontSize = 12;
             panel.Children.Add(hint);
 
             var box = new TextBox { MaxLength = Device.NameLimit, PlaceholderText = Device.DefaultName(Environment.MachineName) };
-            AutomationProperties.SetName(box, "Name dieses Geräts");
+            AutomationProperties.SetName(box, Lang.T("Name dieses Geräts"));
             editor.ColumnDefinitions.Add(new ColumnDefinition());
             editor.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             editor.Children.Add(box);
@@ -326,7 +326,7 @@ public sealed partial class MainWindow
                 }
                 UpdateOwn();
             }
-            var save = Pill("Speichern", Save);
+            var save = Pill(Lang.T("Speichern"), Save);
             Grid.SetColumn(save, 1);
             editor.Children.Add(save);
             box.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; window.Run(Save); } };
@@ -335,8 +335,8 @@ public sealed partial class MainWindow
             own.VerticalAlignment = VerticalAlignment.Center;
             own.TextTrimming = TextTrimming.CharacterEllipsis;
             own.TextWrapping = TextWrapping.NoWrap;
-            var rename = new HyperlinkButton { Content = "Umbenennen", FontSize = 12, Padding = new Thickness(6, 2, 6, 2) };
-            AutomationProperties.SetName(rename, "Diesen PC umbenennen");
+            var rename = new HyperlinkButton { Content = Lang.T("Umbenennen"), FontSize = 12, Padding = new Thickness(6, 2, 6, 2) };
+            AutomationProperties.SetName(rename, Lang.T("Diesen PC umbenennen"));
             rename.Click += (_, _) =>
             {
                 box.Text = window.settings.DeviceRenamePending ? window.MyDeviceName : window.knownName ?? window.MyDeviceName;
@@ -374,8 +374,8 @@ public sealed partial class MainWindow
 
         private StackPanel Unlock()
         {
-            var why = Muted("Damit der Name sofort gilt, verlangt Downtify einmal dein Passwort. Es wird nicht gespeichert.");
-            AutomationProperties.SetName(password, "Passwort");
+            var why = Muted(Lang.T("Damit der Name sofort gilt, verlangt Downtify einmal dein Passwort. Es wird nicht gespeichert."));
+            AutomationProperties.SetName(password, Lang.T("Passwort"));
             async Task SignIn()
             {
                 if (api == null || window.server != api || password.Password.Length == 0) return;
@@ -396,8 +396,8 @@ public sealed partial class MainWindow
             }
             password.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; window.Run(SignIn); } };
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            buttons.Children.Add(Pill("Anmelden", SignIn));
-            buttons.Children.Add(Pill("Abbrechen", () =>
+            buttons.Children.Add(Pill(Lang.T("Anmelden"), SignIn));
+            buttons.Children.Add(Pill(Lang.T("Abbrechen"), () =>
             {
                 password.Password = "";
                 unlock.Visibility = Visibility.Collapsed;
@@ -414,18 +414,18 @@ public sealed partial class MainWindow
         private void UpdateOwn()
         {
             var shown = api == null ? window.MyDeviceName : window.knownName ?? window.MyDeviceName;
-            own.Text = "Dieser PC heißt „" + shown + "“";
+            own.Text = Lang.F("Dieser PC heißt „{0}“", shown);
             // Wer die Passwortfrage abbricht, bekommt den neuen Namen erst mit der nächsten Anmeldung.
             var waiting = (window.settings.DeviceRenamePending || shown == Device.OldName) && shown != window.MyDeviceName;
-            renameNote.Text = waiting ? $"Der neue Name „{window.MyDeviceName}“ gilt ab der nächsten Anmeldung." : "";
+            renameNote.Text = waiting ? Lang.F("Der neue Name „{0}“ gilt ab der nächsten Anmeldung.", window.MyDeviceName) : "";
             renameNote.Visibility = V(waiting && unlock.Visibility != Visibility.Visible);
         }
 
         private StackPanel Off()
         {
             var panel = new StackPanel { Spacing = 8 };
-            panel.Children.Add(Muted("„Live-Aktivität und Fernsteuerung“ ist aus: Andere Geräte sehen diesen PC nicht und können ihn nicht steuern."));
-            panel.Children.Add(Pill("Einschalten", () =>
+            panel.Children.Add(Muted(Lang.T("„Live-Aktivität und Fernsteuerung“ ist aus: Andere Geräte sehen diesen PC nicht und können ihn nicht steuern.")));
+            panel.Children.Add(Pill(Lang.T("Einschalten"), () =>
             {
                 window.settings.LiveActivity = true;
                 window.LiveSwitch.IsOn = true;
@@ -476,7 +476,7 @@ public sealed partial class MainWindow
                 note.Text = hint;
                 note.Visibility = V(hint.Length > 0);
                 Root.IsEnabled = enabled;
-                AutomationProperties.SetName(Root, "Zu " + label + " wechseln");
+                AutomationProperties.SetName(Root, Lang.F("Zu {0} wechseln", label));
             }
 
             public void Busy(bool on)

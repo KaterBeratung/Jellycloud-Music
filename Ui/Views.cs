@@ -76,7 +76,7 @@ public sealed partial class MainWindow
             if (ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized }) { HandleError(ex); return; }
             if (ex is ApiException { Status: System.Net.HttpStatusCode.Unauthorized }) KeepSession();
             kit.Note(Describe(ex), true);
-            kit.Actions(kit.Button("Erneut versuchen", () => BuildView(false), "\uE72C"));
+            kit.Actions(kit.Button(Lang.T("Erneut versuchen"), () => BuildView(false), "\uE72C"));
         }
         if (ct.IsCancellationRequested) return;
         Loading(false);
@@ -124,13 +124,13 @@ public sealed partial class MainWindow
         if (kit.Api.Admin || !admin && kit.Api.SignedIn) return true;
         if (kit.Api.SignedIn)
         {
-            kit.Note("Diese Funktion ist Administratoren vorbehalten.");
+            kit.Note(Lang.T("Diese Funktion ist Administratoren vorbehalten."));
             return false;
         }
-        kit.Note("Downtify verlangt dafür einmal dein Passwort. Danach bleibt die App angemeldet; das Passwort selbst wird nicht gespeichert.");
+        kit.Note(Lang.T("Downtify verlangt dafür einmal dein Passwort. Danach bleibt die App angemeldet; das Passwort selbst wird nicht gespeichert."));
         var card = kit.Card();
-        var password = new PasswordBox { Width = 260, PlaceholderText = "Passwort" };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(password, "Passwort");
+        var password = new PasswordBox { Width = 260, PlaceholderText = Lang.T("Passwort") };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(password, Lang.T("Passwort"));
         async Task Unlock()
         {
             if (password.Password.Length == 0) return;
@@ -140,8 +140,8 @@ public sealed partial class MainWindow
             await BuildView(false);
         }
         password.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) Run(Unlock); };
-        kit.Row(card, "Anmelden als " + kit.Api.Current!.User, "Schaltet die Verwaltungsfunktionen frei", null, null,
-            password, kit.Button("Freischalten", Unlock, primary: true));
+        kit.Row(card, Lang.T("Anmelden als ") + kit.Api.Current!.User, Lang.T("Schaltet die Verwaltungsfunktionen frei"), null, null,
+            password, kit.Button(Lang.T("Freischalten"), Unlock, primary: true));
         return false;
     }
 }

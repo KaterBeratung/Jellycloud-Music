@@ -35,12 +35,12 @@ public sealed partial class MainWindow
         var face = new Grid { Width = 1000, Height = 1000, Clip = new RectangleGeometry { Rect = new Rect(0, 0, 1000, 1000) } };
         // Bilder nur so groß laden, wie sie gezeigt werden.
         var pixels = side > 180 ? 500 : 320;
-        if (mix.Kind == MixKind.Weekly) BlockCover(face, side, ["DEIN MIX", "DER WOCHE"], 0xB57BFF, 0xFF4632);
+        if (mix.Kind == MixKind.Weekly) BlockCover(face, side, [Lang.T("DEIN MIX"), Lang.T("DER WOCHE")], 0xB57BFF, 0xFF4632);
         else if (mix.Kind == MixKind.Radar) BlockCover(face, side, ["RELEASE", "RADAR"], 0x3BE8B0, 0x2F74DB);
         else if (mix.IsRadio) RadioCover(face, mix, tracks, side, pixels);
         else PhotoCover(face, mix, tracks, side, pixels);
         var box = new Viewbox { Width = side, Height = side, Child = face };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, mix.Name);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, mix.Title);
         return box;
     }
 
@@ -120,7 +120,7 @@ public sealed partial class MainWindow
             return;
         }
         var tape = mix.Kind == MixKind.Tape;
-        var title = CoverWord(mix.Name, 98, FontWeights.ExtraBold, Solid(0x000000));
+        var title = CoverWord(mix.Title, 98, FontWeights.ExtraBold, Solid(0x000000));
         var strip = new Grid { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 75) };
         strip.Children.Add(new Border
         {
@@ -210,7 +210,7 @@ public sealed partial class MainWindow
         radio.HorizontalAlignment = HorizontalAlignment.Right;
         radio.VerticalAlignment = VerticalAlignment.Top;
         face.Children.Add(radio);
-        var title = CoverWord(mix.Name, 105, FontWeights.ExtraBold, Solid(0x000000));
+        var title = CoverWord(mix.Title, 105, FontWeights.ExtraBold, Solid(0x000000));
         title.TextWrapping = TextWrapping.Wrap;
         title.MaxLines = 2;
         title.LineHeight = 118;

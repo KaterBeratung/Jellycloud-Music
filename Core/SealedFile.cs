@@ -21,7 +21,7 @@ public static class SealedFile
     {
         if (!IsSealed(bytes)) return bytes;
         try { return ProtectedData.Unprotect(bytes[Mark.Length..], Entropy, DataProtectionScope.CurrentUser); }
-        catch (CryptographicException ex) { throw new JsonException("Die Datei lässt sich nicht entschlüsseln.", ex); }
+        catch (CryptographicException ex) { throw new JsonException(Lang.T("Die Datei lässt sich nicht entschlüsseln."), ex); }
     }
 
     public static byte[] Read(string file) => Open(File.ReadAllBytes(file));

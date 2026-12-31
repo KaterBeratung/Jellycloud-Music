@@ -95,7 +95,7 @@ public sealed partial class MainWindow
 
         public Button Shuffle(Action play, bool enabled = true)
         {
-            var button = BigIcon("\uE8B1", "Zufällig abspielen", play);
+            var button = BigIcon("\uE8B1", Lang.T("Zufällig abspielen"), play);
             button.IsEnabled = enabled;
             return button;
         }
@@ -149,7 +149,7 @@ public sealed partial class MainWindow
                 Content = new FontIcon { Glyph = "\uE712", FontSize = 16 }, Style = (Style)Application.Current.Resources["IconButton"],
                 VerticalAlignment = VerticalAlignment.Center
             };
-            Label(button, "Weitere Optionen");
+            Label(button, Lang.T("Weitere Optionen"));
             var flyout = new MenuFlyout();
             foreach (var (label, action) in items)
             {
@@ -451,7 +451,7 @@ public sealed partial class MainWindow
             var picture = tile.Drawn is { } list ? new Border { Width = CardCover, Height = CardCover, Child = PickedCover(list, CardCover) }
                 : tile.Style is { } style ? new Border { Width = CardCover, Height = CardCover, Child = MixCover(style, CardCover) }
                 : (Border)(tile.Art is { } own ? Cover(own, tile.Title, CardCover) : Cover(tile.Image, tile.Title, CardCover, tile.Round));
-            var card = window.CardShell(picture, tile.Round, tile.Title + ", " + tile.Subtitle + (tile.OnServer ? ", auf deinem Server" : ""),
+            var card = window.CardShell(picture, tile.Round, tile.Title + ", " + tile.Subtitle + (tile.OnServer ? Lang.T(", auf deinem Server") : ""),
                 () => window.Run(tile.Open), tile.Play is { } start ? () => window.Run(start) : null, tile.Title, tile.OnServer);
             card.Children.Add(new TextBlock { Text = tile.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0) });
             if (tile.Line is { } line) card.Children.Add(line);

@@ -50,7 +50,7 @@ public static class JsonRead
     public static string Span(double seconds)
     {
         var time = TimeSpan.FromSeconds(Math.Max(0, seconds));
-        return time.TotalHours >= 1 ? $"{(int)time.TotalHours} Std. {time.Minutes} Min." : $"{(int)Math.Ceiling(time.TotalMinutes)} Min.";
+        return time.TotalHours >= 1 ? Lang.F("{0} Std. {1} Min.", (int)time.TotalHours, time.Minutes) : Lang.F("{0} Min.", (int)Math.Ceiling(time.TotalMinutes));
     }
 
     // Der Server nennt Zeitpunkte als Text oder als Sekunden seit 1970.
@@ -64,6 +64,6 @@ public static class JsonRead
                 DateTimeStyles.AssumeUniversal, out var parsed) => parsed.ToLocalTime(),
             _ => null
         };
-        return at is { } time ? time.ToString("dd.MM.yyyy HH:mm") : "";
+        return at is { } time ? time.ToString("g", Lang.Culture) : "";
     }
 }

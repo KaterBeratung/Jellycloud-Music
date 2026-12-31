@@ -44,7 +44,7 @@ public sealed partial class MainWindow
         if (list.Length == 0) return;
         var tracks = list.Select(VideoTrack).ToArray();
         queue.Set(tracks, tracks[Math.Clamp(at, 0, tracks.Length - 1)]);
-        SetSource("videos", "Musikvideos", () => Open(VideosView()));
+        SetSource("videos", Lang.T("Musikvideos"), () => Open(VideosView()));
         playerTab = 0;
         if (page != "Player") Go("Player", remember: true);
         videoMode = true;
@@ -80,7 +80,7 @@ public sealed partial class MainWindow
         var current = queue.Current;
         var available = mirror == null && current != null && current.Video == null && VideoOf(current) != null;
         VideoButton.Visibility = V(available);
-        VideoLabel.Text = clip != null || preparing != null ? "Cover zeigen" : "Video ansehen";
+        VideoLabel.Text = clip != null || preparing != null ? Lang.T("Cover zeigen") : Lang.T("Video ansehen");
         FullButton.Visibility = V(mirror == null && clip != null);
         UpdateVideoWait();
         ArrangeBig();
@@ -93,8 +93,8 @@ public sealed partial class MainWindow
         VideoWait.Visibility = V(pending);
         VideoWaitRing.IsActive = pending;
         if (pending) VideoWaitText.Text = preparing is { } since
-            ? $"Dein Server lädt die Vorschau herunter … {since.Elapsed.TotalSeconds:0} s"
-            : "Video wird geladen …";
+            ? Lang.F("Dein Server lädt die Vorschau herunter … {0:0} s", since.Elapsed.TotalSeconds)
+            : Lang.T("Video wird geladen …");
     }
 
     private void FullScreen(object sender, RoutedEventArgs e) => SetFullScreen(FullVideo.Visibility != Visibility.Visible);
@@ -115,12 +115,12 @@ public sealed partial class MainWindow
 
     private View VideosView() => new("Videos", async kit =>
     {
-        kit.Title("Musikvideos", "Gespeicherte Videos deiner Titel");
+        kit.Title(Lang.T("Musikvideos"), Lang.T("Gespeicherte Videos deiner Titel"));
         kit.Add(VideoSearchBox(""));
         await LoadVideos(kit.Api, kit.Ct);
         if (videos.Length == 0)
         {
-            kit.Note("Noch keine Musikvideos gespeichert. Suche oben eines oder wähle bei einem Titel „Musikvideo suchen“.");
+            kit.Note(Lang.T("Noch keine Musikvideos gespeichert. Suche oben eines oder wähle bei einem Titel „Musikvideo suchen“."));
             return;
         }
         var shown = videos;
@@ -141,11 +141,11 @@ public sealed partial class MainWindow
 
     private View VideoSearchView(string query) => new("Videos", async kit =>
     {
-        kit.Title("Videos: " + query, "Treffer bei YouTube Music. Antippen zeigt eine Vorschau.", "ONLINE");
+        kit.Title("Videos: " + query, Lang.T("Treffer bei YouTube Music. Antippen zeigt eine Vorschau."), "ONLINE");
         kit.Add(VideoSearchBox(query));
         var data = await kit.Api.Get($"api/music-video/search?query={Downtify.Q(query)}&limit=18", kit.Ct);
         var hits = VideoHit.Parse(data);
-        if (hits.Length == 0) { kit.Note("Keine Videos gefunden."); return; }
+        if (hits.Length == 0) { kit.Note(Lang.T("Keine Videos gefunden.")); return; }
         var wall = new WrapPanel { Spacing = CardGap, Margin = new Thickness(-CardPadding, -8, -CardPadding, 0) };
         foreach (var hit in hits)
         {
@@ -165,7 +165,7 @@ public sealed partial class MainWindow
                     Content = Icons.Make(Icons.ToServer, 14), Width = 34, Height = 34, Padding = new Thickness(0),
                     CornerRadius = new CornerRadius(17), BorderThickness = new Thickness(0), Background = Ink(10, 10, 14, 200)
                 };
-                Label(load, Icons.ServerText + (hit.File != null ? " · Video zu deinem Titel" : " · Titel mit Video"));
+                Label(load, Icons.ServerText + (hit.File != null ? Lang.T(" · Video zu deinem Titel") : Lang.T(" · Titel mit Video")));
                 // Nur die Wolke lädt; dreht der Ring oder steht schon das Zeichen da, gibt es nichts zu tun.
                 load.Click += (_, _) => { if (load.Content is PathIcon) Run(() => SaveVideo(hit, load), load); };
                 corner = load;
@@ -189,25 +189,25 @@ public sealed partial class MainWindow
         if (server is not { } api) return;
         var (cloud, label) = (load.Content, Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(load));
         void Show(object content, string text) { load.Content = content; Label(load, text); }
-        void Busy() => Show(Icons.Ring(14), "Wird auf den Server geladen …");
-        void There() => Show(ServerMark(26, onCover: true), "Auf deinem Server");
+        void Busy() => Show(Icons.Ring(14), Lang.T("Wird auf den Server geladen …"));
+        void There() => Show(ServerMark(26, onCover: true), Lang.T("Auf deinem Server"));
         Busy();
         var done = false;
         try
         {
             if (hit.File is { } file)
             {
-                Message(Notice, "Musikvideo wird auf den Server geladen · " + hit.Title);
+                Message(Notice, Lang.T("Musikvideo wird auf den Server geladen · ") + hit.Title);
                 try { await api.Post("api/music-video/download", new { file, video_id = hit.VideoId }, lifetime.Token); }
                 catch (OperationCanceledException) when (!lifetime.IsCancellationRequested)
                 {
-                    Message(Notice, "Der Server lädt das Video noch. Es erscheint danach unter „Musikvideos“.");
+                    Message(Notice, Lang.T("Der Server lädt das Video noch. Es erscheint danach unter „Musikvideos“."));
                     return;
                 }
                 There();
                 done = true;
                 await LoadVideos(api, lifetime.Token);
-                Message(Notice, "Musikvideo auf dem Server gespeichert · " + hit.Title);
+                Message(Notice, Lang.T("Musikvideo auf dem Server gespeichert · ") + hit.Title);
                 return;
             }
             var artists = string.Concat(hit.Artists.Select(a => "&artist=" + Downtify.Q(a)));
@@ -231,9 +231,9 @@ public sealed partial class MainWindow
         var grid = new Grid { ColumnSpacing = 10 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { MaxWidth = 660 });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var box = new TextBox { PlaceholderText = "Musikvideo suchen", Text = query, Padding = new Thickness(18, 11, 18, 9) }.Capsule();
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "Musikvideo suchen");
-        var search = new PillButton { Content = "Suchen", Style = (Style)Application.Current.Resources["Pill"], Padding = new Thickness(20, 0, 20, 0) };
+        var box = new TextBox { PlaceholderText = Lang.T("Musikvideo suchen"), Text = query, Padding = new Thickness(18, 11, 18, 9) }.Capsule();
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, Lang.T("Musikvideo suchen"));
+        var search = new PillButton { Content = Lang.T("Suchen"), Style = (Style)Application.Current.Resources["Pill"], Padding = new Thickness(20, 0, 20, 0) };
         void Start() { if (box.Text.Trim().Length > 0 && server is { LibraryOnly: false }) Open(VideoSearchView(box.Text.Trim())); }
         box.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; Start(); } };
         search.Click += (_, _) => Start();
@@ -268,7 +268,7 @@ public sealed partial class MainWindow
             Foreground = Ink(21, 17, 39), BorderThickness = new Thickness(0), Opacity = 0,
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 8, 8)
         };
-        Label(start, title + " abspielen");
+        Label(start, Lang.F("{0} abspielen", title));
         start.Click += (_, _) => play();
         var art = new Grid();
         art.Children.Add(button);

@@ -86,7 +86,7 @@ public sealed partial class Downtify : IDisposable
     private Subsonic? sonic;
     private readonly HttpMessageHandler inner;
     public bool IsSubsonic => sonic != null;
-    private static ApiException DowntifyOnly() => new(HttpStatusCode.NotImplemented, "Das geht nur mit Downtify.");
+    private static ApiException DowntifyOnly() => new(HttpStatusCode.NotImplemented, Lang.T("Das geht nur mit Downtify."));
     private static readonly ServerFeatures SubsonicFeatures = new(Editing: true, Podcasts: false, Lyrics: true,
         LibraryOnly: true, SignedUrls: true);
 
@@ -103,14 +103,14 @@ public sealed partial class Downtify : IDisposable
         Uri.TryCreate(address.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var uri)
         && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo)
         && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment) && uri.Host.Length > 0
-            ? uri : throw new InvalidDataException("Gib eine vollständige Serveradresse mit https:// oder http:// ein.");
+            ? uri : throw new InvalidDataException(Lang.T("Gib eine vollständige Serveradresse mit https:// oder http:// ein."));
 
     // Keine Umleitungen: Sonst ginge die Anmeldung dorthin mit.
     private static HttpClientHandler Plain() =>
         new() { AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All };
 
     private static string Redirected(string host) =>
-        $"Die Adresse leitet auf {host} weiter. Dort antwortet weder Downtify noch Subsonic, oder eine zusätzliche Anmeldung davor sperrt die App aus.";
+        Lang.F("Die Adresse leitet auf {0} weiter. Dort antwortet weder Downtify noch Subsonic, oder eine zusätzliche Anmeldung davor sperrt die App aus.", host);
 
     // Nur beim Anmelden, ohne Token und Passwort: Antwortet die eingetippte Adresse, aber nicht als Downtify, etwa weil
     // die Domain auf eine Subdomain weiterleitet, wird dort gesucht, wohin sie führt. Gibt die Serveradresse zurück.
@@ -190,7 +190,7 @@ public sealed partial class Downtify : IDisposable
     public void Resume(Session saved, ServerFeatures features)
     {
         if (saved.Address != http.BaseAddress!.AbsoluteUri)
-            throw new InvalidDataException("Der Server hat sich geändert. Bitte neu anmelden.");
+            throw new InvalidDataException(Lang.T("Der Server hat sich geändert. Bitte neu anmelden."));
         if (saved.Salt != null) Use(saved);
         else
         {
@@ -234,21 +234,21 @@ public sealed partial class Downtify : IDisposable
             if (info.ServerId != Current!.ServerId)
             {
                 ServerChanged = true;
-                throw new InvalidDataException("Der Server hat sich geändert. Bitte neu anmelden.");
+                throw new InvalidDataException(Lang.T("Der Server hat sich geändert. Bitte neu anmelden."));
             }
             Adopt(FeaturesOf(info));
             Verified = true;
         }
-        catch (OperationCanceledException ex) { throw new HttpRequestException("Der Server antwortet nicht.", ex); }
+        catch (OperationCanceledException ex) { throw new HttpRequestException(Lang.T("Der Server antwortet nicht."), ex); }
         // Diese Abfrage trägt keine Anmeldung: Ein 401 darauf, etwa von einem WLAN-Portal, lehnt sie nicht ab.
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
-        { throw new HttpRequestException("Der Server ist nicht erreichbar.", ex); }
+        { throw new HttpRequestException(Lang.T("Der Server ist nicht erreichbar."), ex); }
         finally { checkEnded = DateTime.UtcNow; }
     }
 
     private static Info Supported(Info? info) =>
         info is { Product: "Downtify", ApiVersion: 1 } && !string.IsNullOrWhiteSpace(info.ServerId) ? info
-            : throw new InvalidDataException("Dieser Server unterstützt die Downtify-API v1 nicht.");
+            : throw new InvalidDataException(Lang.T("Dieser Server unterstützt die Downtify-API v1 nicht."));
 
     private static ServerFeatures FeaturesOf(Info info) => new(info.Capabilities?.PlaylistEditing == true,
         info.Capabilities?.Podcasts == true, info.Capabilities?.Lyrics != false, info.LibraryOnly,
@@ -298,13 +298,13 @@ public sealed partial class Downtify : IDisposable
         if (saved != null)
         {
             if (saved.ServerId != info.ServerId || saved.Address != address)
-                throw new InvalidDataException("Der Server hat sich geändert. Bitte neu anmelden.");
+                throw new InvalidDataException(Lang.T("Der Server hat sich geändert. Bitte neu anmelden."));
             Current = saved;
         }
         else
         {
             if (code is null && info.Capabilities?.PasswordSignIn != true)
-                throw new InvalidDataException("Dieser Server erwartet einen Kopplungscode. Wähle „Code“.");
+                throw new InvalidDataException(Lang.T("Dieser Server erwartet einen Kopplungscode. Wähle „Code“."));
             var deviceName = DeviceName;
             var login = code is null
                 ? await Send<Login>("api/auth/token", ct,
@@ -323,7 +323,7 @@ public sealed partial class Downtify : IDisposable
 
     private async Task<Session> SignInSubsonic(string user, string password, string? code, CancellationToken ct)
     {
-        if (code != null) throw new InvalidDataException("Kopplungscodes gibt es nur bei Downtify.");
+        if (code != null) throw new InvalidDataException(Lang.T("Kopplungscodes gibt es nur bei Downtify."));
         var address = http.BaseAddress!.AbsoluteUri;
         var (token, salt) = Subsonic.Credentials(password);
         var client = Use(new(address, "subsonic|" + address, user, token, Salt: salt));
@@ -338,7 +338,7 @@ public sealed partial class Downtify : IDisposable
     {
         var address = http.BaseAddress!.AbsoluteUri;
         if (saved.Address != address || saved.ServerId != "subsonic|" + address)
-            throw new InvalidDataException("Der Server hat sich geändert. Bitte neu anmelden.");
+            throw new InvalidDataException(Lang.T("Der Server hat sich geändert. Bitte neu anmelden."));
         var client = Use(saved);
         // Die Zugangsdaten gehen erst hinaus, wenn dort wieder ein Subsonic-Server antwortet.
         Verified = false;
@@ -352,7 +352,7 @@ public sealed partial class Downtify : IDisposable
         var data = await Send<Library>("api/v1/library?since=0" + (refresh ? "&refresh=true" : ""), ct);
         return (data.Tracks ?? throw new JsonException()).Where(t => !string.IsNullOrEmpty(t.Id))
             .Select(t => t with {
-                LocalPath = null, Title = string.IsNullOrWhiteSpace(t.Title) ? "Ohne Titel" : t.Title,
+                LocalPath = null, Title = string.IsNullOrWhiteSpace(t.Title) ? Lang.T("Ohne Titel") : t.Title,
                 Artist = t.Artist ?? "", Album = t.Album ?? "",
                 Duration = double.IsFinite(t.Duration) ? Math.Clamp(t.Duration, 0, 864000) : 0
             }).ToArray();
@@ -360,7 +360,7 @@ public sealed partial class Downtify : IDisposable
 
     private static string Route(Track t, string resource)
     {
-        if (t.Id is "." or "..") throw new InvalidDataException("Ungültige Titelkennung.");
+        if (t.Id is "." or "..") throw new InvalidDataException(Lang.T("Ungültige Titelkennung."));
         return "api/v1/tracks/" + Uri.EscapeDataString(t.Id) + "/" + resource;
     }
 
@@ -436,7 +436,7 @@ public sealed partial class Downtify : IDisposable
         response.EnsureSuccessStatusCode();
         const int limit = 96 * 1024 * 1024;
         if (response.Content.Headers.ContentLength is not (>= 1 and <= limit))
-            throw new InvalidDataException("Für große Dateien muss der Server signierte URLs unterstützen.");
+            throw new InvalidDataException(Lang.T("Für große Dateien muss der Server signierte URLs unterstützen."));
         await response.Content.LoadIntoBufferAsync(limit, ct);
         return (await response.Content.ReadAsByteArrayAsync(ct),
             response.Content.Headers.ContentType?.MediaType ?? "audio/mpeg");

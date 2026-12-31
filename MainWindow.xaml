@@ -19,7 +19,7 @@
       <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis"/>
       <TextBlock Text="{x:Bind Artist}" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
      </StackPanel>
-     <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="36" Height="36" Tag="{x:Bind}" Click="RemoveEditRow" AutomationProperties.Name="Aus der Playlist entfernen" ToolTipService.ToolTip="Aus der Playlist entfernen"><FontIcon Glyph="&#xE738;" FontSize="14"/></Button>
+     <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="36" Height="36" Tag="{x:Bind}" Click="RemoveEditRow" AutomationProperties.Name="{local:Tr De='Aus der Playlist entfernen'}" ToolTipService.ToolTip="{local:Tr De='Aus der Playlist entfernen'}"><FontIcon Glyph="&#xE738;" FontSize="14"/></Button>
     </Grid>
    </DataTemplate>
   </Grid.Resources>
@@ -38,7 +38,7 @@
      <TextBlock x:Name="BrandText" Text="Jellycloud Music" FontWeight="SemiBold" VerticalAlignment="Center"/>
     </StackPanel>
    </Grid>
-   <local:PillButton x:Name="UpdateButton" Grid.Column="1" Visibility="Collapsed" Click="UpdateClick" Style="{StaticResource Pill}" Background="{StaticResource Accent}" Foreground="#151127" Height="30" MinHeight="0" Padding="14,0" VerticalAlignment="Center" AutomationProperties.Name="Update installieren">
+   <local:PillButton x:Name="UpdateButton" Grid.Column="1" Visibility="Collapsed" Click="UpdateClick" Style="{StaticResource Pill}" Background="{StaticResource Accent}" Foreground="#151127" Height="30" MinHeight="0" Padding="14,0" VerticalAlignment="Center" AutomationProperties.Name="{local:Tr De='Update installieren'}">
     <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE896;" FontSize="13"/><TextBlock x:Name="UpdateLabel" FontSize="12" FontWeight="SemiBold"/></StackPanel>
    </local:PillButton>
   </Grid>
@@ -55,7 +55,7 @@
        <Image.RenderTransform><ScaleTransform x:Name="MarkScale"/></Image.RenderTransform>
       </Image>
       <TextBlock Text="JELLYCLOUD MUSIC" FontSize="20" FontWeight="Bold" CharacterSpacing="350" Padding="7,0,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
-      <TextBlock Text="Mit Downtify oder Subsonic verbinden" Foreground="{StaticResource Muted}" FontSize="15" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+      <TextBlock Text="{local:Tr De='Mit Downtify oder Subsonic verbinden'}" Foreground="{StaticResource Muted}" FontSize="15" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
      </StackPanel>
      <StackPanel Spacing="12" x:Name="Credentials" KeyDown="SubmitKey">
       <StackPanel.Resources>
@@ -70,43 +70,43 @@
        <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#A6FFFFFF"/>
        <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#70FFFFFF"/>
       </StackPanel.Resources>
-      <TextBox x:Name="Address" PlaceholderText="Server (z. B. https://musik.beispiel.de)" AutomationProperties.Name="Serveradresse" Height="48" CornerRadius="24" Padding="20,13,8,0" InputScope="Url" TextChanged="AddressChanged"/>
+      <TextBox x:Name="Address" PlaceholderText="{local:Tr De='Server (z. B. https://musik.beispiel.de)'}" AutomationProperties.Name="{local:Tr De='Serveradresse'}" Height="48" CornerRadius="24" Padding="20,13,8,0" InputScope="Url" TextChanged="AddressChanged"/>
       <StackPanel x:Name="PasswordMode" Spacing="12">
-       <TextBox x:Name="User" PlaceholderText="Benutzername" AutomationProperties.Name="Benutzername" Height="48" CornerRadius="24" Padding="20,13,8,0" TextChanged="LoginTyped"/>
-       <PasswordBox x:Name="Password" PlaceholderText="Passwort" AutomationProperties.Name="Passwort" Height="48" CornerRadius="24" Padding="20,13,8,0" PasswordChanged="PasswordTyped"/>
+       <TextBox x:Name="User" PlaceholderText="{local:Tr De='Benutzername'}" AutomationProperties.Name="{local:Tr De='Benutzername'}" Height="48" CornerRadius="24" Padding="20,13,8,0" TextChanged="LoginTyped"/>
+       <PasswordBox x:Name="Password" PlaceholderText="{local:Tr De='Passwort'}" AutomationProperties.Name="{local:Tr De='Passwort'}" Height="48" CornerRadius="24" Padding="20,13,8,0" PasswordChanged="PasswordTyped"/>
       </StackPanel>
       <StackPanel x:Name="CodeMode" Spacing="8" Visibility="Collapsed">
        <local:CodeInput x:Name="Code" TextChanged="LoginTyped"/>
-       <TextBlock x:Name="CodeHint" FontSize="13" Text="Den Code findest du in Downtify unter Einstellungen › Apps." TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Muted}"/>
+       <TextBlock x:Name="CodeHint" FontSize="13" Text="{local:Tr De='Den Code findest du in Downtify unter Einstellungen › Apps.'}" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Muted}"/>
       </StackPanel>
-      <TextBlock x:Name="Insecure" FontSize="13" Text="HTTP überträgt Zugangsdaten unverschlüsselt. Verwende nach Möglichkeit HTTPS." Foreground="#FFD499" TextWrapping="Wrap" TextAlignment="Center" Visibility="Collapsed"/>
-      <CheckBox x:Name="Remember" IsChecked="True" Content="Angemeldet bleiben" MinWidth="0" FontSize="13" HorizontalAlignment="Center"/>
+      <TextBlock x:Name="Insecure" FontSize="13" Text="{local:Tr De='HTTP überträgt Zugangsdaten unverschlüsselt. Verwende nach Möglichkeit HTTPS.'}" Foreground="#FFD499" TextWrapping="Wrap" TextAlignment="Center" Visibility="Collapsed"/>
+      <CheckBox x:Name="Remember" IsChecked="True" Content="{local:Tr De='Angemeldet bleiben'}" MinWidth="0" FontSize="13" HorizontalAlignment="Center"/>
      </StackPanel>
      <TextBlock x:Name="LoginError" FontSize="13" FontWeight="SemiBold" Foreground="#FF6B86" TextWrapping="Wrap" TextAlignment="Center" Visibility="Collapsed"/>
      <StackPanel Spacing="12">
-      <local:PillButton x:Name="ConnectButton" AutomationProperties.Name="Anmelden" Style="{StaticResource Pill}" Background="{StaticResource Accent}" Foreground="#151127" Click="Connect_Click" Height="48">
+      <local:PillButton x:Name="ConnectButton" AutomationProperties.Name="{local:Tr De='Anmelden'}" Style="{StaticResource Pill}" Background="{StaticResource Accent}" Foreground="#151127" Click="Connect_Click" Height="48">
        <StackPanel Orientation="Horizontal" Spacing="10">
         <ProgressRing Width="18" Height="18" x:Name="Busy" IsActive="False" Visibility="Collapsed" Foreground="#151127"/>
-        <TextBlock Text="Anmelden" x:Name="ConnectLabel" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold"/>
+        <TextBlock Text="{local:Tr De='Anmelden'}" x:Name="ConnectLabel" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold"/>
        </StackPanel>
       </local:PillButton>
-      <local:PillButton x:Name="SwitchMode" AutomationProperties.Name="Mit Code anmelden" Style="{StaticResource Pill}" Background="#1AFFFFFF" BorderBrush="#2AFFFFFF" Height="48" Click="ToggleMode">
-       <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon x:Name="SwitchIcon" Glyph="&#xE8EA;" FontSize="16"/><TextBlock x:Name="SwitchLabel" Text="Mit Code anmelden" VerticalAlignment="Center"/></StackPanel>
+      <local:PillButton x:Name="SwitchMode" AutomationProperties.Name="{local:Tr De='Mit Code anmelden'}" Style="{StaticResource Pill}" Background="#1AFFFFFF" BorderBrush="#2AFFFFFF" Height="48" Click="ToggleMode">
+       <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon x:Name="SwitchIcon" Glyph="&#xE8EA;" FontSize="16"/><TextBlock x:Name="SwitchLabel" Text="{local:Tr De='Mit Code anmelden'}" VerticalAlignment="Center"/></StackPanel>
       </local:PillButton>
      </StackPanel>
      <!-- Die Wege ohne Server stehen leise darunter. -->
      <StackPanel Spacing="4" HorizontalAlignment="Center">
-      <Button x:Name="Local" HorizontalAlignment="Center" Padding="12,6" FontSize="13" AutomationProperties.Name="Lokale Musik öffnen" Foreground="{StaticResource Muted}" Style="{StaticResource TextBlockButtonStyle}" Click="OpenFiles">
-       <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8B7;" FontSize="14"/><TextBlock Text="Lokale Musik öffnen"/></StackPanel>
+      <Button x:Name="Local" HorizontalAlignment="Center" Padding="12,6" FontSize="13" AutomationProperties.Name="{local:Tr De='Lokale Musik öffnen'}" Foreground="{StaticResource Muted}" Style="{StaticResource TextBlockButtonStyle}" Click="OpenFiles">
+       <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8B7;" FontSize="14"/><TextBlock Text="{local:Tr De='Lokale Musik öffnen'}"/></StackPanel>
       </Button>
-      <Button x:Name="OpenOffline" HorizontalAlignment="Center" Padding="12,6" FontSize="13" Content="Gespeicherte Musik offline öffnen" Foreground="{StaticResource Muted}" Style="{StaticResource TextBlockButtonStyle}" Click="UseOffline" Visibility="Collapsed"/>
+      <Button x:Name="OpenOffline" HorizontalAlignment="Center" Padding="12,6" FontSize="13" Content="{local:Tr De='Gespeicherte Musik offline öffnen'}" Foreground="{StaticResource Muted}" Style="{StaticResource TextBlockButtonStyle}" Click="UseOffline" Visibility="Collapsed"/>
      </StackPanel>
     </StackPanel>
     </Grid>
    </ScrollViewer>
    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" Margin="0,4,0,12">
     <TextBlock x:Name="WelcomeVersion" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
-    <Button x:Name="WelcomeCheck" Visibility="Collapsed" Content="Nach Updates suchen" FontSize="12" Foreground="{StaticResource Accent}" Style="{StaticResource TextBlockButtonStyle}" Click="CheckUpdateClick"/>
+    <Button x:Name="WelcomeCheck" Visibility="Collapsed" Content="{local:Tr De='Nach Updates suchen'}" FontSize="12" Foreground="{StaticResource Accent}" Style="{StaticResource TextBlockButtonStyle}" Click="CheckUpdateClick"/>
    </StackPanel>
   </Grid>
   <!-- Mit gespeicherter Anmeldung erscheint beim Start das hier statt des Formulars. -->
@@ -115,9 +115,9 @@
     <Image Source="Assets/Note.png" Width="132" Height="132" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw"/>
     <ProgressRing x:Name="StartRing" Width="30" Height="30" IsActive="False" HorizontalAlignment="Center" Foreground="{StaticResource Accent}"/>
     <TextBlock x:Name="StartText" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Muted}" FontSize="15"/>
-    <local:PillButton x:Name="StartRetry" Style="{StaticResource Pill}" Background="{StaticResource Accent}" Foreground="#151127" Click="RetryStart" Content="Erneut versuchen" Visibility="Collapsed"/>
-    <local:PillButton x:Name="StartOffline" Style="{StaticResource Pill}" Click="UseOffline" Content="Gespeicherte Musik offline öffnen" Visibility="Collapsed"/>
-    <Button x:Name="StartChange" Content="Anmeldung ändern" HorizontalAlignment="Center" Foreground="{StaticResource Accent}" Style="{StaticResource TextBlockButtonStyle}" Click="ChangeLogin"/>
+    <local:PillButton x:Name="StartRetry" Style="{StaticResource Pill}" Background="{StaticResource Accent}" Foreground="#151127" Click="RetryStart" Content="{local:Tr De='Erneut versuchen'}" Visibility="Collapsed"/>
+    <local:PillButton x:Name="StartOffline" Style="{StaticResource Pill}" Click="UseOffline" Content="{local:Tr De='Gespeicherte Musik offline öffnen'}" Visibility="Collapsed"/>
+    <Button x:Name="StartChange" Content="{local:Tr De='Anmeldung ändern'}" HorizontalAlignment="Center" Foreground="{StaticResource Accent}" Style="{StaticResource TextBlockButtonStyle}" Click="ChangeLogin"/>
    </StackPanel>
   </Grid>
   <Grid x:Name="Library" Background="Transparent" Grid.Row="1" ColumnDefinitions="Auto,*" RowDefinitions="10,Auto,*,Auto,Auto" Visibility="Collapsed">
@@ -126,40 +126,40 @@
      <!-- Rechts bleibt ein Streifen für die Scrollleiste frei, sonst liegt sie über den Knöpfen. -->
      <ScrollViewer x:Name="SideScroll" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
      <StackPanel x:Name="Tabs" Spacing="2" Margin="0,0,8,0">
-      <Button x:Name="NavHome" Tag="Home" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Start" ToolTipService.ToolTip="Start"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE80F;" FontSize="17" Width="20"/><TextBlock Text="Start" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="SearchButton" Tag="Search" Style="{StaticResource SideNav}" Click="OpenSearch" AutomationProperties.Name="Suche" ToolTipService.ToolTip="Suche"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE721;" FontSize="17" Width="20"/><TextBlock Text="Suche" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="DiscoverLink" Tag="Discover" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Entdecken" ToolTipService.ToolTip="Entdecken"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE774;" FontSize="17" Width="20"/><TextBlock Text="Entdecken" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="NavHome" Tag="Home" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="{local:Tr De='Start'}" ToolTipService.ToolTip="{local:Tr De='Start'}"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE80F;" FontSize="17" Width="20"/><TextBlock Text="{local:Tr De='Start'}" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="SearchButton" Tag="Search" Style="{StaticResource SideNav}" Click="OpenSearch" AutomationProperties.Name="{local:Tr De='Suche'}" ToolTipService.ToolTip="{local:Tr De='Suche'}"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE721;" FontSize="17" Width="20"/><TextBlock Text="{local:Tr De='Suche'}" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="DiscoverLink" Tag="Discover" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="{local:Tr De='Entdecken'}" ToolTipService.ToolTip="{local:Tr De='Entdecken'}"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE774;" FontSize="17" Width="20"/><TextBlock Text="{local:Tr De='Entdecken'}" FontWeight="SemiBold"/></StackPanel></Button>
       <Button x:Name="DownloadsLink" Tag="Downloads" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Downloads" ToolTipService.ToolTip="Downloads"><StackPanel Orientation="Horizontal" Spacing="13"><Border x:Name="DownloadsIcon" Width="20"/><TextBlock Text="Downloads" FontWeight="SemiBold"/></StackPanel></Button>
-      <TextBlock x:Name="LibraryLabel" Margin="14,19,0,6" Text="MEDIATHEK" FontWeight="SemiBold" Foreground="#A1A0AC" FontSize="11" CharacterSpacing="130"/>
+      <TextBlock x:Name="LibraryLabel" Margin="14,19,0,6" Text="{local:Tr De='MEDIATHEK'}" FontWeight="SemiBold" Foreground="#A1A0AC" FontSize="11" CharacterSpacing="130"/>
       <Button x:Name="NavLists" Tag="Lists" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Playlists" ToolTipService.ToolTip="Playlists"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE90B;" FontSize="17" Width="20"/><TextBlock Text="Playlists" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="NavArtists" Tag="Artists" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Künstler" ToolTipService.ToolTip="Künstler"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE77B;" FontSize="17" Width="20"/><TextBlock Text="Künstler" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="NavAlbums" Tag="Albums" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Alben" ToolTipService.ToolTip="Alben"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE93C;" FontSize="17" Width="20"/><TextBlock Text="Alben" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="NavTracks" Tag="Tracks" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Titel" ToolTipService.ToolTip="Titel"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE8D6;" FontSize="17" Width="20"/><TextBlock Text="Titel" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="FavoritesButton" Tag="Likes" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Favoriten" ToolTipService.ToolTip="Favoriten"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xEB51;" FontSize="17" Width="20"/><TextBlock Text="Favoriten" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="VideosLink" Tag="Videos" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Musikvideos" ToolTipService.ToolTip="Musikvideos"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE714;" FontSize="17" Width="20"/><TextBlock Text="Musikvideos" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="NavArtists" Tag="Artists" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="{local:Tr De='Künstler'}" ToolTipService.ToolTip="{local:Tr De='Künstler'}"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE77B;" FontSize="17" Width="20"/><TextBlock Text="{local:Tr De='Künstler'}" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="NavAlbums" Tag="Albums" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="{local:Tr De='Alben'}" ToolTipService.ToolTip="{local:Tr De='Alben'}"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE93C;" FontSize="17" Width="20"/><TextBlock Text="{local:Tr De='Alben'}" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="NavTracks" Tag="Tracks" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="{local:Tr De='Titel'}" ToolTipService.ToolTip="{local:Tr De='Titel'}"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE8D6;" FontSize="17" Width="20"/><TextBlock Text="{local:Tr De='Titel'}" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="FavoritesButton" Tag="Likes" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="{local:Tr De='Favoriten'}" ToolTipService.ToolTip="{local:Tr De='Favoriten'}"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xEB51;" FontSize="17" Width="20"/><TextBlock Text="{local:Tr De='Favoriten'}" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="VideosLink" Tag="Videos" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="{local:Tr De='Musikvideos'}" ToolTipService.ToolTip="{local:Tr De='Musikvideos'}"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE714;" FontSize="17" Width="20"/><TextBlock Text="{local:Tr De='Musikvideos'}" FontWeight="SemiBold"/></StackPanel></Button>
       <Button x:Name="PodcastLink" Tag="Podcasts" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Podcasts" ToolTipService.ToolTip="Podcasts"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE720;" FontSize="17" Width="20"/><TextBlock Text="Podcasts" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="OfflineLink" Tag="Offline" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Offline verfügbar" ToolTipService.ToolTip="Offline verfügbar"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE7F8;" FontSize="17" Width="20"/><TextBlock Text="Offline verfügbar" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="NavAdded" Tag="Added" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Zuletzt hinzugefügt" ToolTipService.ToolTip="Zuletzt hinzugefügt"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE823;" FontSize="17" Width="20"/><TextBlock Text="Zuletzt hinzugefügt" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="MoreNav" Background="Transparent" BorderThickness="0" CornerRadius="14" MinHeight="0" Padding="14,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Foreground="#A1A0AC" Click="ToggleMoreNav"><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock x:Name="MoreLabel" Text="MEHR" FontWeight="SemiBold" FontSize="11" CharacterSpacing="130"/><FontIcon x:Name="MoreGlyph" Glyph="&#xE70D;" FontSize="9"/></StackPanel></Button>
-      <Button x:Name="WatchLink" Tag="Watches" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Beobachten" ToolTipService.ToolTip="Beobachten"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE7B3;" FontSize="17" Width="20"/><TextBlock Text="Beobachten" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="StatsLink" Tag="Stats" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Statistik" ToolTipService.ToolTip="Statistik"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE9D9;" FontSize="17" Width="20"/><TextBlock Text="Statistik" FontWeight="SemiBold"/></StackPanel></Button>
-      <Button x:Name="ManageLink" Tag="Manage" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="Verwaltung" ToolTipService.ToolTip="Verwaltung"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE9E9;" FontSize="17" Width="20"/><TextBlock Text="Verwaltung" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="OfflineLink" Tag="Offline" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="{local:Tr De='Offline verfügbar'}" ToolTipService.ToolTip="{local:Tr De='Offline verfügbar'}"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE7F8;" FontSize="17" Width="20"/><TextBlock Text="{local:Tr De='Offline verfügbar'}" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="NavAdded" Tag="Added" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="{local:Tr De='Zuletzt hinzugefügt'}" ToolTipService.ToolTip="{local:Tr De='Zuletzt hinzugefügt'}"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE823;" FontSize="17" Width="20"/><TextBlock Text="{local:Tr De='Zuletzt hinzugefügt'}" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="MoreNav" Background="Transparent" BorderThickness="0" CornerRadius="14" MinHeight="0" Padding="14,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Foreground="#A1A0AC" Click="ToggleMoreNav"><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock x:Name="MoreLabel" Text="{local:Tr De='MEHR'}" FontWeight="SemiBold" FontSize="11" CharacterSpacing="130"/><FontIcon x:Name="MoreGlyph" Glyph="&#xE70D;" FontSize="9"/></StackPanel></Button>
+      <Button x:Name="WatchLink" Tag="Watches" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="{local:Tr De='Beobachten'}" ToolTipService.ToolTip="{local:Tr De='Beobachten'}"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE7B3;" FontSize="17" Width="20"/><TextBlock Text="{local:Tr De='Beobachten'}" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="StatsLink" Tag="Stats" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="{local:Tr De='Statistik'}" ToolTipService.ToolTip="{local:Tr De='Statistik'}"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE9D9;" FontSize="17" Width="20"/><TextBlock Text="{local:Tr De='Statistik'}" FontWeight="SemiBold"/></StackPanel></Button>
+      <Button x:Name="ManageLink" Tag="Manage" Style="{StaticResource SideNav}" Click="Navigate" AutomationProperties.Name="{local:Tr De='Verwaltung'}" ToolTipService.ToolTip="{local:Tr De='Verwaltung'}"><StackPanel Orientation="Horizontal" Spacing="13"><FontIcon Glyph="&#xE9E9;" FontSize="17" Width="20"/><TextBlock Text="{local:Tr De='Verwaltung'}" FontWeight="SemiBold"/></StackPanel></Button>
       <Rectangle x:Name="SideRule" Height="1" Margin="12,14,12,10" Fill="#21FFFFFF"/>
       <StackPanel x:Name="PlaylistLinks" Spacing="2"/>
      </StackPanel>
      </ScrollViewer>
      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="4" RowSpacing="4" Margin="0,5,10,0">
-      <Button x:Name="SettingsButton" Grid.Column="1" Style="{StaticResource IconButton}" AutomationProperties.Name="Einstellungen" ToolTipService.ToolTip="Einstellungen (Strg+Komma)" Click="OpenSettings"><FontIcon Glyph="&#xE713;" FontSize="16"/></Button>
+      <Button x:Name="SettingsButton" Grid.Column="1" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Einstellungen'}" ToolTipService.ToolTip="{local:Tr De='Einstellungen (Strg+Komma)'}" Click="OpenSettings"><FontIcon Glyph="&#xE713;" FontSize="16"/></Button>
       <TextBlock x:Name="AccountName" Margin="14,0,8,0" TextTrimming="CharacterEllipsis" Foreground="#CCC9D5" VerticalAlignment="Center" FontSize="13"/>
-      <Button x:Name="Menu" Grid.Column="2" Style="{StaticResource IconButton}" AutomationProperties.Name="Mehr" ToolTipService.ToolTip="Mehr">
+      <Button x:Name="Menu" Grid.Column="2" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Mehr'}" ToolTipService.ToolTip="{local:Tr De='Mehr'}">
        <FontIcon Glyph="&#xE712;"/>
        <Button.Flyout><MenuFlyout Placement="TopEdgeAlignedLeft">
         <MenuFlyoutItem x:Name="SourceName" IsEnabled="False"/>
         <MenuFlyoutSeparator/>
-        <MenuFlyoutItem x:Name="Refresh" Text="Aktualisieren" Click="Reload"/>
-        <MenuFlyoutItem x:Name="Disconnect" Text="Abmelden" Click="Logout"/>
+        <MenuFlyoutItem x:Name="Refresh" Text="{local:Tr De='Aktualisieren'}" Click="Reload"/>
+        <MenuFlyoutItem x:Name="Disconnect" Text="{local:Tr De='Abmelden'}" Click="Logout"/>
         <MenuFlyoutSeparator/>
-        <MenuFlyoutItem x:Name="CheckItem" Text="Nach Updates suchen" Visibility="Collapsed" Click="CheckUpdateClick"/>
+        <MenuFlyoutItem x:Name="CheckItem" Text="{local:Tr De='Nach Updates suchen'}" Visibility="Collapsed" Click="CheckUpdateClick"/>
         <MenuFlyoutItem x:Name="VersionItem" IsEnabled="False"/>
        </MenuFlyout></Button.Flyout>
       </Button>
@@ -168,12 +168,12 @@
    </Border>
    <Grid Grid.Row="2" Grid.Column="1" x:Name="Stage" RowDefinitions="Auto,*">
     <!-- Auf jeder Unterseite oben links, an derselben Kante wie die Überschriften. -->
-    <Button x:Name="BackBar" Style="{StaticResource IconButton}" Width="36" Height="36" CornerRadius="18" Background="#1CFFFFFF" HorizontalAlignment="Left" Margin="30,12,0,8" Visibility="Collapsed" AutomationProperties.Name="Zurück" ToolTipService.ToolTip="Zurück (Esc)" Click="Back"><FontIcon Glyph="&#xE76B;" FontSize="13"/></Button>
+    <Button x:Name="BackBar" Style="{StaticResource IconButton}" Width="36" Height="36" CornerRadius="18" Background="#1CFFFFFF" HorizontalAlignment="Left" Margin="30,12,0,8" Visibility="Collapsed" AutomationProperties.Name="{local:Tr De='Zurück'}" ToolTipService.ToolTip="{local:Tr De='Zurück (Esc)'}" Click="Back"><FontIcon Glyph="&#xE76B;" FontSize="13"/></Button>
     <!-- Name der Seite, sobald er oben weggescrollt ist, bei Sammlungen mit Play-Knopf. Neben dem
          Zurück-Pfeil; ohne Pfeil liegt die Leiste als eigener Streifen über dem Inhalt. -->
     <Border x:Name="Pinned" Canvas.ZIndex="5" VerticalAlignment="Top" BorderBrush="#16FFFFFF" Visibility="Collapsed">
      <Grid ColumnDefinitions="Auto,*" Height="36">
-      <Button x:Name="PinnedPlay" Width="36" Height="36" Margin="0,0,12,0" CornerRadius="18" Padding="0" BorderThickness="0" Background="{StaticResource Accent}" Foreground="#151127" Click="PinnedClick" AutomationProperties.Name="Abspielen" ToolTipService.ToolTip="Abspielen"><FontIcon x:Name="PinnedPlayIcon" Glyph="&#xF5B0;" FontSize="13" Margin="2,0,0,0"/></Button>
+      <Button x:Name="PinnedPlay" Width="36" Height="36" Margin="0,0,12,0" CornerRadius="18" Padding="0" BorderThickness="0" Background="{StaticResource Accent}" Foreground="#151127" Click="PinnedClick" AutomationProperties.Name="{local:Tr De='Abspielen'}" ToolTipService.ToolTip="{local:Tr De='Abspielen'}"><FontIcon x:Name="PinnedPlayIcon" Glyph="&#xF5B0;" FontSize="13" Margin="2,0,0,0"/></Button>
       <TextBlock x:Name="PinnedName" Grid.Column="1" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
      </Grid>
     </Border>
@@ -198,11 +198,11 @@
       </StackPanel>
       <!-- Erst abspielen, dann mischen; Filtern und Sortieren stehen rechts gegenüber. -->
       <StackPanel x:Name="PlayRow" Grid.Row="1" Orientation="Horizontal" Spacing="12" Margin="0,14,0,0">
-       <local:PillButton x:Name="PlayAll" Width="52" Height="52" MinWidth="0" Padding="0" BorderThickness="0" Background="{StaticResource Accent}" Foreground="#151127" Click="PlayVisible" AutomationProperties.Name="Abspielen" ToolTipService.ToolTip="Abspielen"><FontIcon x:Name="PlayAllIcon" Glyph="&#xF5B0;" FontSize="18" Margin="2,0,0,0"/></local:PillButton>
-       <Button x:Name="ShuffleAll" Style="{StaticResource IconButton}" Width="44" Height="44" CornerRadius="22" VerticalAlignment="Center" AutomationProperties.Name="Zufällig abspielen" ToolTipService.ToolTip="Zufällig abspielen" Click="ShuffleVisible"><FontIcon Glyph="&#xE8B1;" FontSize="20"/></Button>
+       <local:PillButton x:Name="PlayAll" Width="52" Height="52" MinWidth="0" Padding="0" BorderThickness="0" Background="{StaticResource Accent}" Foreground="#151127" Click="PlayVisible" AutomationProperties.Name="{local:Tr De='Abspielen'}" ToolTipService.ToolTip="{local:Tr De='Abspielen'}"><FontIcon x:Name="PlayAllIcon" Glyph="&#xF5B0;" FontSize="18" Margin="2,0,0,0"/></local:PillButton>
+       <Button x:Name="ShuffleAll" Style="{StaticResource IconButton}" Width="44" Height="44" CornerRadius="22" VerticalAlignment="Center" AutomationProperties.Name="{local:Tr De='Zufällig abspielen'}" ToolTipService.ToolTip="{local:Tr De='Zufällig abspielen'}" Click="ShuffleVisible"><FontIcon Glyph="&#xE8B1;" FontSize="20"/></Button>
       </StackPanel>
-      <TextBox x:Name="Find" Grid.Column="1" Width="240" MinHeight="40" CornerRadius="20" Padding="16,10,16,8" VerticalAlignment="Center" PlaceholderText="Filtern" AutomationProperties.Name="Liste filtern" TextChanged="FindChanged"/>
-      <DropDownButton x:Name="Order" Grid.Column="2" Height="40" CornerRadius="20" BorderThickness="0" Background="#1CFFFFFF" VerticalAlignment="Center" AutomationProperties.Name="Sortieren" ToolTipService.ToolTip="Sortieren">
+      <TextBox x:Name="Find" Grid.Column="1" Width="240" MinHeight="40" CornerRadius="20" Padding="16,10,16,8" VerticalAlignment="Center" PlaceholderText="{local:Tr De='Filtern'}" AutomationProperties.Name="{local:Tr De='Liste filtern'}" TextChanged="FindChanged"/>
+      <DropDownButton x:Name="Order" Grid.Column="2" Height="40" CornerRadius="20" BorderThickness="0" Background="#1CFFFFFF" VerticalAlignment="Center" AutomationProperties.Name="{local:Tr De='Sortieren'}" ToolTipService.ToolTip="{local:Tr De='Sortieren'}">
        <DropDownButton.Resources>
         <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#30FFFFFF"/>
         <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#26FFFFFF"/>
@@ -210,12 +210,12 @@
        <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8CB;" FontSize="14"/><TextBlock x:Name="SortLabel" FontSize="13"/></StackPanel>
        <DropDownButton.Flyout><MenuFlyout Placement="BottomEdgeAlignedRight" Opening="SortOpening"/></DropDownButton.Flyout>
       </DropDownButton>
-      <Button x:Name="SelectStart" Grid.Row="1" Grid.Column="3" Style="{StaticResource IconButton}" Background="#1CFFFFFF" VerticalAlignment="Center" Margin="0,14,0,0" Visibility="Collapsed" AutomationProperties.Name="Titel auswählen" ToolTipService.ToolTip="Titel auswählen" Click="SelectStartClick"><FontIcon Glyph="&#xE762;" FontSize="16"/></Button>
-      <Button x:Name="NewList" Style="{StaticResource IconButton}" AutomationProperties.Name="Playlist erstellen" ToolTipService.ToolTip="Playlist erstellen" Click="NewPlaylist" Grid.Column="3" Background="#26FFFFFF"><FontIcon Glyph="&#xE710;" FontSize="17"/></Button>
-      <Button x:Name="DetailMenu" Grid.Column="4" Style="{StaticResource IconButton}" Background="#1CFFFFFF" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="Weitere Optionen" ToolTipService.ToolTip="Weitere Optionen" Click="DetailMenuClick"><FontIcon Glyph="&#xE712;" FontSize="16"/></Button>
+      <Button x:Name="SelectStart" Grid.Row="1" Grid.Column="3" Style="{StaticResource IconButton}" Background="#1CFFFFFF" VerticalAlignment="Center" Margin="0,14,0,0" Visibility="Collapsed" AutomationProperties.Name="{local:Tr De='Titel auswählen'}" ToolTipService.ToolTip="{local:Tr De='Titel auswählen'}" Click="SelectStartClick"><FontIcon Glyph="&#xE762;" FontSize="16"/></Button>
+      <Button x:Name="NewList" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Playlist erstellen'}" ToolTipService.ToolTip="{local:Tr De='Playlist erstellen'}" Click="NewPlaylist" Grid.Column="3" Background="#26FFFFFF"><FontIcon Glyph="&#xE710;" FontSize="17"/></Button>
+      <Button x:Name="DetailMenu" Grid.Column="4" Style="{StaticResource IconButton}" Background="#1CFFFFFF" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="{local:Tr De='Weitere Optionen'}" ToolTipService.ToolTip="{local:Tr De='Weitere Optionen'}" Click="DetailMenuClick"><FontIcon Glyph="&#xE712;" FontSize="16"/></Button>
      </Grid>
      <Grid Grid.Row="1" x:Name="SearchBar" Margin="30,0,30,10">
-      <TextBox x:Name="Search" PlaceholderText="Titel, Künstler oder Album" AutomationProperties.Name="Suchen" Padding="16,10" TextChanged="QueryChanged" KeyDown="SearchKey"/>
+      <TextBox x:Name="Search" PlaceholderText="{local:Tr De='Titel, Künstler oder Album'}" AutomationProperties.Name="{local:Tr De='Suchen'}" Padding="16,10" TextChanged="QueryChanged" KeyDown="SearchKey"/>
      </Grid>
      <Grid Grid.Row="2">
       <GridView x:Name="Tiles" Margin="18,0" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OpenShelf" SelectionChanged="TilesSelectionChanged">
@@ -229,7 +229,7 @@
         <StackPanel Width="166" Margin="12" Spacing="4" Background="Transparent" PointerEntered="TileEnter" PointerExited="TileLeave" ContextRequested="TileContext">
          <Grid Width="166" Height="166" Margin="0,0,0,5">
           <Border x:Name="TileCover" CornerRadius="16" Width="166" Height="166"><Grid><Image Stretch="UniformToFill" DataContextChanged="LoadTile" Unloaded="UnloadCover"/><Border x:Name="TileDrawn"/></Grid></Border>
-          <Button x:Name="TilePlayButton" Opacity="0" Width="42" Height="42" Padding="0" CornerRadius="21" BorderThickness="0" Background="{StaticResource Accent}" Foreground="#151127" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,8" Click="TilePlay" GotFocus="TilePlayFocus" LostFocus="TilePlayBlur" AutomationProperties.Name="Abspielen" ToolTipService.ToolTip="Abspielen"><FontIcon Glyph="&#xF5B0;" FontSize="16" Margin="2,0,0,0"/></Button>
+          <Button x:Name="TilePlayButton" Opacity="0" Width="42" Height="42" Padding="0" CornerRadius="21" BorderThickness="0" Background="{StaticResource Accent}" Foreground="#151127" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,8" Click="TilePlay" GotFocus="TilePlayFocus" LostFocus="TilePlayBlur" AutomationProperties.Name="{local:Tr De='Abspielen'}" ToolTipService.ToolTip="{local:Tr De='Abspielen'}"><FontIcon Glyph="&#xF5B0;" FontSize="16" Margin="2,0,0,0"/></Button>
          </Grid>
          <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="15"/>
          <local:LinkButton Content="{x:Bind Subtitle}" Style="{StaticResource Link}" Click="TileArtist"/>
@@ -264,10 +264,10 @@
         <TextBlock x:Name="RowAdded" Grid.Column="6" Foreground="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
         <TextBlock Grid.Column="7" Text="{x:Bind Time}" Foreground="{StaticResource Muted}" FontSize="13" HorizontalAlignment="Right" VerticalAlignment="Center"/>
         <StackPanel Grid.Column="8" Orientation="Horizontal" HorizontalAlignment="Right">
-         <local:StateButton x:Name="RowSave" Glyph="&#xE896;" Filled="True" Dot="False" Style="{StaticResource IconButton}" Width="36" Height="36" Click="RowSaveClick" AutomationProperties.Name="Auf diesem PC speichern"/>
-         <local:StateButton x:Name="RowHeart" Glyph="&#xEB51;" ActiveGlyph="&#xEB52;" Dot="False" Style="{StaticResource IconButton}" Width="36" Height="36" Click="RowHeartClick" AutomationProperties.Name="Zu Favoriten hinzufügen"/>
-         <Button x:Name="RowQueue" Style="{StaticResource IconButton}" Width="36" Height="36" Click="RowQueueClick" AutomationProperties.Name="In die Warteschlange" ToolTipService.ToolTip="In die Warteschlange"><FontIcon Glyph="&#xE710;" FontSize="15"/></Button>
-         <Button Style="{StaticResource IconButton}" Width="36" Height="36" Click="SongMenu" AutomationProperties.Name="Titeloptionen" ToolTipService.ToolTip="Titeloptionen"><FontIcon Glyph="&#xE712;" FontSize="16"/></Button>
+         <local:StateButton x:Name="RowSave" Glyph="&#xE896;" Filled="True" Dot="False" Style="{StaticResource IconButton}" Width="36" Height="36" Click="RowSaveClick" AutomationProperties.Name="{local:Tr De='Auf diesem PC speichern'}"/>
+         <local:StateButton x:Name="RowHeart" Glyph="&#xEB51;" ActiveGlyph="&#xEB52;" Dot="False" Style="{StaticResource IconButton}" Width="36" Height="36" Click="RowHeartClick" AutomationProperties.Name="{local:Tr De='Zu Favoriten hinzufügen'}"/>
+         <Button x:Name="RowQueue" Style="{StaticResource IconButton}" Width="36" Height="36" Click="RowQueueClick" AutomationProperties.Name="{local:Tr De='In die Warteschlange'}" ToolTipService.ToolTip="{local:Tr De='In die Warteschlange'}"><FontIcon Glyph="&#xE710;" FontSize="15"/></Button>
+         <Button Style="{StaticResource IconButton}" Width="36" Height="36" Click="SongMenu" AutomationProperties.Name="{local:Tr De='Titeloptionen'}" ToolTipService.ToolTip="{local:Tr De='Titeloptionen'}"><FontIcon Glyph="&#xE712;" FontSize="16"/></Button>
         </StackPanel>
        </Grid>
       </DataTemplate>
@@ -280,10 +280,10 @@
      <Border x:Name="SelectBar" Grid.Row="3" Margin="30,8,22,8" Padding="18,6,6,6" CornerRadius="24" Background="#1CFFFFFF" Visibility="Collapsed" SizeChanged="SelectBarSized">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
        <TextBlock x:Name="SelectCount" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-       <local:PillButton x:Name="SelectAllButton" Grid.Column="1" Content="Alle" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="SelectAllClick"/>
-       <local:PillButton x:Name="SelectEdit" Grid.Column="2" Content="Bearbeiten" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="SelectEditClick"/>
-       <local:PillButton x:Name="SelectDelete" Grid.Column="3" Content="Löschen" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Foreground="#FF7A7A" Click="SelectDeleteClick"/>
-       <local:PillButton x:Name="SelectDone" Grid.Column="4" Content="Fertig" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="SelectDoneClick"/>
+       <local:PillButton x:Name="SelectAllButton" Grid.Column="1" Content="{local:Tr De='Alle'}" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="SelectAllClick"/>
+       <local:PillButton x:Name="SelectEdit" Grid.Column="2" Content="{local:Tr De='Bearbeiten'}" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="SelectEditClick"/>
+       <local:PillButton x:Name="SelectDelete" Grid.Column="3" Content="{local:Tr De='Löschen'}" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Foreground="#FF7A7A" Click="SelectDeleteClick"/>
+       <local:PillButton x:Name="SelectDone" Grid.Column="4" Content="{local:Tr De='Fertig'}" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="SelectDoneClick"/>
       </Grid>
      </Border>
     </Grid>
@@ -308,13 +308,13 @@
        <local:LinkButton x:Name="BigArtist" Style="{StaticResource Link}" FontSize="16" Foreground="#D8D6E0" HorizontalAlignment="Center" Click="CurrentArtist"/>
        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
         <Border x:Name="BigSpark" Style="{StaticResource QualityChip}" Margin="0" Visibility="Collapsed">
-         <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z" Foreground="{StaticResource Accent}" VerticalAlignment="Center"/><TextBlock Style="{StaticResource QualityText}" Text="Vorschlag"/></StackPanel>
+         <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z" Foreground="{StaticResource Accent}" VerticalAlignment="Center"/><TextBlock Style="{StaticResource QualityText}" Text="{local:Tr De='Vorschlag'}"/></StackPanel>
         </Border>
         <Border x:Name="BigQuality" Style="{StaticResource QualityChip}" Margin="0" Visibility="Collapsed"><TextBlock x:Name="BigQualityText" Style="{StaticResource QualityText}"/></Border>
        </StackPanel>
        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-        <local:PillButton x:Name="VideoButton" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="ToggleVideo" Visibility="Collapsed"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE714;" FontSize="15"/><TextBlock x:Name="VideoLabel" Text="Video ansehen" FontSize="13" FontWeight="SemiBold"/></StackPanel></local:PillButton>
-        <Button x:Name="FullButton" Style="{StaticResource IconButton}" Width="36" Height="36" CornerRadius="18" Background="#1CFFFFFF" Click="FullScreen" Visibility="Collapsed" AutomationProperties.Name="Vollbild" ToolTipService.ToolTip="Vollbild"><FontIcon Glyph="&#xE740;" FontSize="14"/></Button>
+        <local:PillButton x:Name="VideoButton" Style="{StaticResource Pill}" Height="36" MinHeight="0" Padding="16,0" Click="ToggleVideo" Visibility="Collapsed"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE714;" FontSize="15"/><TextBlock x:Name="VideoLabel" Text="{local:Tr De='Video ansehen'}" FontSize="13" FontWeight="SemiBold"/></StackPanel></local:PillButton>
+        <Button x:Name="FullButton" Style="{StaticResource IconButton}" Width="36" Height="36" CornerRadius="18" Background="#1CFFFFFF" Click="FullScreen" Visibility="Collapsed" AutomationProperties.Name="{local:Tr De='Vollbild'}" ToolTipService.ToolTip="{local:Tr De='Vollbild'}"><FontIcon Glyph="&#xE740;" FontSize="14"/></Button>
        </StackPanel>
       </StackPanel>
       <StackPanel x:Name="BigControls" Grid.Row="2" HorizontalAlignment="Center" Spacing="6" SizeChanged="SizeBig">
@@ -324,15 +324,15 @@
      <Grid x:Name="DetailPanel" Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="14">
       <Grid>
        <local:WrapPanel x:Name="PlayerTabs" Spacing="8" Margin="0,0,48,0">
-        <local:PillButton x:Name="UpNext" Content="Warteschlange" Style="{StaticResource Tab}" Click="QueueView"/>
-        <local:PillButton x:Name="ShowLyrics" Content="Liedtext" Style="{StaticResource Tab}" Click="LyricsView"/>
-        <local:PillButton x:Name="ShowSimilar" Content="Ähnliche Songs" Style="{StaticResource Tab}" Click="SimilarView"/>
+        <local:PillButton x:Name="UpNext" Content="{local:Tr De='Warteschlange'}" Style="{StaticResource Tab}" Click="QueueView"/>
+        <local:PillButton x:Name="ShowLyrics" Content="{local:Tr De='Liedtext'}" Style="{StaticResource Tab}" Click="LyricsView"/>
+        <local:PillButton x:Name="ShowSimilar" Content="{local:Tr De='Ähnliche Songs'}" Style="{StaticResource Tab}" Click="SimilarView"/>
         <local:PillButton x:Name="ShowCredits" Content="Credits" Style="{StaticResource Tab}" Click="CreditsView"/>
        </local:WrapPanel>
       </Grid>
       <Grid x:Name="QueueArea" Grid.Row="1">
        <ListView x:Name="QueueList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="PickQueue" ContextRequested="QueueContext"
-                 CanDragItems="True" CanReorderItems="True" AllowDrop="True" AutomationProperties.Name="Wiedergabeliste">
+                 CanDragItems="True" CanReorderItems="True" AllowDrop="True" AutomationProperties.Name="{local:Tr De='Wiedergabeliste'}">
         <ListView.Resources>
          <!-- Die Zeilen leuchten selbst auf, Überschriften und Knöpfe darin nicht als Ganzes. -->
          <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent"/>
@@ -344,7 +344,7 @@
            </Border>
            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
             <Grid ColumnDefinitions="Auto,*">
-             <PathIcon Visibility="{x:Bind Track.Suggested}" Data="M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z" Foreground="{StaticResource Accent}" Margin="0,0,7,0" VerticalAlignment="Center" AutomationProperties.Name="Vorschlag"/>
+             <PathIcon Visibility="{x:Bind Track.Suggested}" Data="M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z" Foreground="{StaticResource Accent}" Margin="0,0,7,0" VerticalAlignment="Center" AutomationProperties.Name="{local:Tr De='Vorschlag'}"/>
              <TextBlock Grid.Column="1" Text="{x:Bind Track.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
             </Grid>
             <Grid ColumnDefinitions="Auto,*">
@@ -365,7 +365,7 @@
             <TextBlock Text="{x:Bind Track.Title}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Accent}" TextTrimming="CharacterEllipsis"/>
             <local:LinkButton Content="{x:Bind Track.Artist}" Style="{StaticResource Link}" Click="ArtistClick"/>
            </StackPanel>
-           <FontIcon Grid.Column="2" Glyph="&#xE767;" FontSize="16" Margin="0,0,6,0" Foreground="{StaticResource Accent}" VerticalAlignment="Center" AutomationProperties.Name="Läuft gerade"/>
+           <FontIcon Grid.Column="2" Glyph="&#xE767;" FontSize="16" Margin="0,0,6,0" Foreground="{StaticResource Accent}" VerticalAlignment="Center" AutomationProperties.Name="{local:Tr De='Läuft gerade'}"/>
           </Grid>
          </DataTemplate>
          <DataTemplate x:Key="QueuePart" x:DataType="local:QueueRow"><Border/></DataTemplate>
@@ -389,23 +389,23 @@
       <TextBlock x:Name="TextStatus" Grid.Row="1" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
       <StackPanel x:Name="LyricsTools" Grid.Row="2" Spacing="10" HorizontalAlignment="Center" Visibility="Collapsed" SizeChanged="SizeBig">
       <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
-       <local:PillButton x:Name="LyricsSync" Style="{StaticResource Pill}" Background="{StaticResource Accent}" Foreground="#151127" Height="42" MinHeight="42" Padding="18,0" Click="SyncLyrics" AutomationProperties.Name="Synchronisieren">
-        <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE895;" FontSize="14"/><TextBlock Text="Synchronisieren"/></StackPanel>
+       <local:PillButton x:Name="LyricsSync" Style="{StaticResource Pill}" Background="{StaticResource Accent}" Foreground="#151127" Height="42" MinHeight="42" Padding="18,0" Click="SyncLyrics" AutomationProperties.Name="{local:Tr De='Synchronisieren'}">
+        <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE895;" FontSize="14"/><TextBlock Text="{local:Tr De='Synchronisieren'}"/></StackPanel>
        </local:PillButton>
        <Border Background="#E626262E" BorderBrush="#2AFFFFFF" BorderThickness="1" CornerRadius="21" Height="42" Padding="3,0">
         <StackPanel Orientation="Horizontal">
-         <Button Style="{StaticResource IconButton}" Width="36" Height="36" Click="LyricsEarlier" AutomationProperties.Name="Liedtext früher zeigen" ToolTipService.ToolTip="Liedtext früher zeigen"><FontIcon Glyph="&#xE949;" FontSize="12"/></Button>
-         <Button Style="{StaticResource IconButton}" Width="64" Height="36" Click="LyricsReset" AutomationProperties.Name="Verschiebung zurücksetzen" ToolTipService.ToolTip="Verschiebung des Liedtexts, Klick setzt zurück"><TextBlock x:Name="LyricsOffsetLabel" FontSize="12" Foreground="{StaticResource Muted}"/></Button>
-         <Button Style="{StaticResource IconButton}" Width="36" Height="36" Click="LyricsLater" AutomationProperties.Name="Liedtext später zeigen" ToolTipService.ToolTip="Liedtext später zeigen"><FontIcon Glyph="&#xE948;" FontSize="12"/></Button>
+         <Button Style="{StaticResource IconButton}" Width="36" Height="36" Click="LyricsEarlier" AutomationProperties.Name="{local:Tr De='Liedtext früher zeigen'}" ToolTipService.ToolTip="{local:Tr De='Liedtext früher zeigen'}"><FontIcon Glyph="&#xE949;" FontSize="12"/></Button>
+         <Button Style="{StaticResource IconButton}" Width="64" Height="36" Click="LyricsReset" AutomationProperties.Name="{local:Tr De='Verschiebung zurücksetzen'}" ToolTipService.ToolTip="{local:Tr De='Verschiebung des Liedtexts, Klick setzt zurück'}"><TextBlock x:Name="LyricsOffsetLabel" FontSize="12" Foreground="{StaticResource Muted}"/></Button>
+         <Button Style="{StaticResource IconButton}" Width="36" Height="36" Click="LyricsLater" AutomationProperties.Name="{local:Tr De='Liedtext später zeigen'}" ToolTipService.ToolTip="{local:Tr De='Liedtext später zeigen'}"><FontIcon Glyph="&#xE948;" FontSize="12"/></Button>
         </StackPanel>
        </Border>
       </StackPanel>
-      <local:PillButton x:Name="LyricsStore" Style="{StaticResource Pill}" Height="36" MinHeight="36" Padding="18,0" HorizontalAlignment="Center" Visibility="Collapsed" Click="StoreLyricsOffset" AutomationProperties.Name="Auf dem Server speichern">
-       <TextBlock Text="Auf dem Server speichern" FontSize="13"/>
+      <local:PillButton x:Name="LyricsStore" Style="{StaticResource Pill}" Height="36" MinHeight="36" Padding="18,0" HorizontalAlignment="Center" Visibility="Collapsed" Click="StoreLyricsOffset" AutomationProperties.Name="{local:Tr De='Auf dem Server speichern'}">
+       <TextBlock Text="{local:Tr De='Auf dem Server speichern'}" FontSize="13"/>
       </local:PillButton>
       </StackPanel>
      </Grid>
-     <Button x:Name="CollapseButton" Grid.ColumnSpan="2" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource IconButton}" AutomationProperties.Name="Player verkleinern" ToolTipService.ToolTip="Player verkleinern" Click="Back"><FontIcon Glyph="&#xE70D;" FontSize="17"/></Button>
+     <Button x:Name="CollapseButton" Grid.ColumnSpan="2" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Player verkleinern'}" ToolTipService.ToolTip="{local:Tr De='Player verkleinern'}" Click="Back"><FontIcon Glyph="&#xE70D;" FontSize="17"/></Button>
     </Grid>
 
     <ScrollViewer x:Name="ViewPane" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed"/>
@@ -416,70 +416,78 @@
           Das Raster darum reicht über die ganze Breite, sonst ruckelt das Mausrad neben der Spalte. -->
      <Grid>
      <StackPanel x:Name="SettingsColumn" HorizontalAlignment="Center" Margin="0,10,0,90" Spacing="10">
-      <TextBlock x:Name="SettingsTitle" Text="Einstellungen" FontSize="32" FontWeight="SemiBold" Margin="0,0,0,8"/>
+      <TextBlock x:Name="SettingsTitle" Text="{local:Tr De='Einstellungen'}" FontSize="32" FontWeight="SemiBold" Margin="0,0,0,8"/>
 
-      <TextBlock Text="Darstellung" FontSize="18" FontWeight="SemiBold" Margin="0,8,0,0"/>
+      <TextBlock Text="{local:Tr De='Darstellung'}" FontSize="18" FontWeight="SemiBold" Margin="0,8,0,0"/>
       <Border Background="#12FFFFFF" CornerRadius="20" Padding="18,6">
        <StackPanel>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Design"/><TextBlock Text="Die Farbwelten aus dem Jellycloud Player" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-         <ComboBox x:Name="ThemeBox" Grid.Column="1" Width="190" VerticalAlignment="Center" SelectionChanged="SettingChanged" AutomationProperties.Name="Design"/>
+         <TextBlock Text="{local:Tr De='Sprache'}" VerticalAlignment="Center"/>
+         <ComboBox x:Name="LanguageBox" Grid.Column="1" Width="190" VerticalAlignment="Center" SelectionChanged="LanguageChanged" AutomationProperties.Name="{local:Tr De='Sprache'}"/>
+        </Grid>
+        <Grid x:Name="RestartRow" ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62" Visibility="Collapsed">
+         <TextBlock x:Name="RestartHint" VerticalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/>
+         <Button Grid.Column="1" Content="{local:Tr De='Neu starten'}" VerticalAlignment="Center" Click="Restart"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-         <TextBlock Text="Akzentfarbe" VerticalAlignment="Center"/>
-         <ComboBox x:Name="AccentBox" Grid.Column="1" Width="190" VerticalAlignment="Center" SelectionChanged="SettingChanged" AutomationProperties.Name="Akzentfarbe"/>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Design'}"/><TextBlock Text="{local:Tr De='Die Farbwelten aus dem Jellycloud Player'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+         <ComboBox x:Name="ThemeBox" Grid.Column="1" Width="190" VerticalAlignment="Center" SelectionChanged="SettingChanged" AutomationProperties.Name="{local:Tr De='Design'}"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Cover als Hintergrund"/><TextBlock Text="Färbt die Seiten passend zur Musik" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-         <ToggleSwitch x:Name="BackdropSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Cover als Hintergrund"/>
+         <TextBlock Text="{local:Tr De='Akzentfarbe'}" VerticalAlignment="Center"/>
+         <ComboBox x:Name="AccentBox" Grid.Column="1" Width="190" VerticalAlignment="Center" SelectionChanged="SettingChanged" AutomationProperties.Name="{local:Tr De='Akzentfarbe'}"/>
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Cover als Hintergrund'}"/><TextBlock Text="{local:Tr De='Färbt die Seiten passend zur Musik'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+         <ToggleSwitch x:Name="BackdropSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Cover als Hintergrund'}"/>
         </Grid>
        </StackPanel>
       </Border>
 
-      <TextBlock Text="Wiedergabe" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
+      <TextBlock Text="{local:Tr De='Wiedergabe'}" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
       <Border Background="#12FFFFFF" CornerRadius="20" Padding="18,6">
        <StackPanel>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Letzte Wiedergabe merken"/><TextBlock Text="Beim Start steht der letzte Titel bereit" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-         <ToggleSwitch x:Name="ResumeSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Letzte Wiedergabe merken"/>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Letzte Wiedergabe merken'}"/><TextBlock Text="{local:Tr De='Beim Start steht der letzte Titel bereit'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+         <ToggleSwitch x:Name="ResumeSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Letzte Wiedergabe merken'}"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Endlos weiterspielen"/><TextBlock Text="Danach laufen ähnliche Titel weiter" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-         <ToggleSwitch x:Name="AutoplaySwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Endlos weiterspielen"/>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Endlos weiterspielen'}"/><TextBlock Text="{local:Tr De='Danach laufen ähnliche Titel weiter'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+         <ToggleSwitch x:Name="AutoplaySwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Endlos weiterspielen'}"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Überblenden"/><TextBlock Text="Ein Titel geht in den nächsten über" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Überblenden'}"/><TextBlock Text="{local:Tr De='Ein Titel geht in den nächsten über'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <Slider x:Name="CrossfadeSlider" Width="132" Minimum="0" Maximum="5" StepFrequency="0.5" SmallChange="0.5" LargeChange="0.5" IsThumbToolTipEnabled="False" VerticalAlignment="Center" ValueChanged="CrossfadeChanged" AutomationProperties.Name="Überblenden"/>
-          <TextBlock x:Name="CrossfadeText" Text="Aus" Width="48" TextAlignment="Right" VerticalAlignment="Center"/>
+          <Slider x:Name="CrossfadeSlider" Width="132" Minimum="0" Maximum="5" StepFrequency="0.5" SmallChange="0.5" LargeChange="0.5" IsThumbToolTipEnabled="False" VerticalAlignment="Center" ValueChanged="CrossfadeChanged" AutomationProperties.Name="{local:Tr De='Überblenden'}"/>
+          <TextBlock x:Name="CrossfadeText" Text="{local:Tr De='Aus'}" Width="48" TextAlignment="Right" VerticalAlignment="Center"/>
          </StackPanel>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Einschlaf-Timer"/><TextBlock Text="Hält die Wiedergabe nach der gewählten Zeit an" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-         <ComboBox x:Name="SleepBox" Grid.Column="1" Width="190" VerticalAlignment="Center" SelectionChanged="SleepChanged" AutomationProperties.Name="Einschlaf-Timer"/>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Einschlaf-Timer'}"/><TextBlock Text="{local:Tr De='Hält die Wiedergabe nach der gewählten Zeit an'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+         <ComboBox x:Name="SleepBox" Grid.Column="1" Width="190" VerticalAlignment="Center" SelectionChanged="SleepChanged" AutomationProperties.Name="{local:Tr De='Einschlaf-Timer'}"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Lautstärke angleichen" TextWrapping="Wrap"/><TextBlock Text="Alle Titel klingen etwa gleich laut. Neue Titel lässt die App dafür vom Server messen." Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-         <ToggleSwitch x:Name="NormalizeSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Lautstärke angleichen"/>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Lautstärke angleichen'}" TextWrapping="Wrap"/><TextBlock Text="{local:Tr De='Alle Titel klingen etwa gleich laut. Neue Titel lässt die App dafür vom Server messen.'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+         <ToggleSwitch x:Name="NormalizeSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Lautstärke angleichen'}"/>
         </Grid>
         <Grid x:Name="DiscordRow" ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Auf Discord anzeigen"/><TextBlock Text="Dein Discord-Profil zeigt, was gerade läuft" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-         <ToggleSwitch x:Name="DiscordSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Auf Discord anzeigen"/>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Auf Discord anzeigen'}"/><TextBlock Text="{local:Tr De='Dein Discord-Profil zeigt, was gerade läuft'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+         <ToggleSwitch x:Name="DiscordSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Auf Discord anzeigen'}"/>
         </Grid>
        </StackPanel>
       </Border>
 
       <StackPanel x:Name="DataSection" Spacing="10">
-       <TextBlock Text="Datenvolumen" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
+       <TextBlock Text="{local:Tr De='Datenvolumen'}" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
        <Border Background="#12FFFFFF" CornerRadius="20" Padding="18,6">
         <StackPanel>
          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-          <StackPanel VerticalAlignment="Center"><TextBlock Text="Bei getakteter Verbindung Daten sparen" TextWrapping="Wrap"/><TextBlock Text="Große Titel kommen dann mit höchstens 256 kbit/s vom Server" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-          <ToggleSwitch x:Name="SaveDataSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Bei getakteter Verbindung Daten sparen"/>
+          <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Bei getakteter Verbindung Daten sparen'}" TextWrapping="Wrap"/><TextBlock Text="{local:Tr De='Große Titel kommen dann mit höchstens 256 kbit/s vom Server'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+          <ToggleSwitch x:Name="SaveDataSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Bei getakteter Verbindung Daten sparen'}"/>
          </Grid>
          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-          <StackPanel VerticalAlignment="Center"><TextBlock Text="Offline nicht über getaktete Verbindung laden" TextWrapping="Wrap"/><TextBlock Text="Downloads warten, bis die Verbindung nicht mehr getaktet ist" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-          <ToggleSwitch x:Name="FreeOnlySwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Offline nicht über getaktete Verbindung laden"/>
+          <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Offline nicht über getaktete Verbindung laden'}" TextWrapping="Wrap"/><TextBlock Text="{local:Tr De='Downloads warten, bis die Verbindung nicht mehr getaktet ist'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+          <ToggleSwitch x:Name="FreeOnlySwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Offline nicht über getaktete Verbindung laden'}"/>
          </Grid>
         </StackPanel>
        </Border>
@@ -490,12 +498,12 @@
        <Border Background="#12FFFFFF" CornerRadius="20" Padding="18,6">
         <StackPanel>
          <Grid x:Name="LiveRow" ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-          <StackPanel VerticalAlignment="Center"><TextBlock Text="Live-Aktivität und Fernsteuerung"/><TextBlock Text="Downtify zeigt, was hier läuft, und kann die Wiedergabe steuern" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-          <ToggleSwitch x:Name="LiveSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Live-Aktivität und Fernsteuerung"/>
+          <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Live-Aktivität und Fernsteuerung'}"/><TextBlock Text="{local:Tr De='Downtify zeigt, was hier läuft, und kann die Wiedergabe steuern'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+          <ToggleSwitch x:Name="LiveSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Live-Aktivität und Fernsteuerung'}"/>
          </Grid>
          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-          <StackPanel VerticalAlignment="Center"><TextBlock Text="Gehörte Titel melden"/><TextBlock x:Name="ReportHint" Text="Für Verlauf und Statistik in Downtify" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-          <ToggleSwitch x:Name="ReportSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Gehörte Titel melden"/>
+          <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Gehörte Titel melden'}"/><TextBlock x:Name="ReportHint" Text="{local:Tr De='Für Verlauf und Statistik in Downtify'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+          <ToggleSwitch x:Name="ReportSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Gehörte Titel melden'}"/>
          </Grid>
         </StackPanel>
        </Border>
@@ -504,33 +512,33 @@
       <StackPanel x:Name="ServerAreas" Spacing="10"/>
 
       <StackPanel x:Name="CacheSection" Spacing="10">
-       <TextBlock Text="Zwischenspeicher" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
+       <TextBlock Text="{local:Tr De='Zwischenspeicher'}" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
        <Border Background="#12FFFFFF" CornerRadius="20" Padding="18,6,18,16">
         <StackPanel Spacing="10">
          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-          <StackPanel VerticalAlignment="Center"><TextBlock Text="Gehörte Songs behalten" TextWrapping="Wrap"/><TextBlock Text="Sie starten beim nächsten Mal sofort, ohne neu zu laden" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-          <ComboBox x:Name="CacheBox" Grid.Column="1" Width="190" VerticalAlignment="Center" SelectionChanged="SettingChanged" AutomationProperties.Name="Zwischenspeicher"/>
+          <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Gehörte Songs behalten'}" TextWrapping="Wrap"/><TextBlock Text="{local:Tr De='Sie starten beim nächsten Mal sofort, ohne neu zu laden'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+          <ComboBox x:Name="CacheBox" Grid.Column="1" Width="190" VerticalAlignment="Center" SelectionChanged="SettingChanged" AutomationProperties.Name="{local:Tr De='Zwischenspeicher'}"/>
          </Grid>
          <TextBlock x:Name="CacheText" Foreground="{StaticResource Muted}"/>
-         <Button x:Name="ClearCacheButton" Content="Zwischenspeicher leeren" Click="ClearCache"/>
+         <Button x:Name="ClearCacheButton" Content="{local:Tr De='Zwischenspeicher leeren'}" Click="ClearCache"/>
         </StackPanel>
        </Border>
       </StackPanel>
 
       <StackPanel x:Name="OfflineSection" Spacing="10">
-       <TextBlock Text="Offline-Speicher" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
+       <TextBlock Text="{local:Tr De='Offline-Speicher'}" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
        <Border Background="#12FFFFFF" CornerRadius="20" Padding="18,11,18,16">
         <StackPanel Spacing="10">
          <TextBlock x:Name="StorageText" Foreground="{StaticResource Muted}"/>
          <StackPanel Orientation="Horizontal" Spacing="10">
-          <Button Content="Ordner öffnen" Click="OpenOfflineFolder"/>
-          <Button x:Name="ClearOfflineButton" Content="Alle entfernen" Click="ClearOffline"/>
+          <Button Content="{local:Tr De='Ordner öffnen'}" Click="OpenOfflineFolder"/>
+          <Button x:Name="ClearOfflineButton" Content="{local:Tr De='Alle entfernen'}" Click="ClearOffline"/>
          </StackPanel>
         </StackPanel>
        </Border>
       </StackPanel>
 
-      <TextBlock Text="App und Konto" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
+      <TextBlock Text="{local:Tr De='App und Konto'}" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0"/>
       <Border Background="#12FFFFFF" CornerRadius="20" Padding="18,6">
        <StackPanel>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
@@ -538,22 +546,22 @@
          <Button x:Name="AccountButton" Grid.Column="1" VerticalAlignment="Center" Click="AccountAction"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Rückfragen vor dem Entfernen"/><TextBlock x:Name="AskHint" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-         <Button x:Name="AskAgainButton" Grid.Column="1" Content="Wieder einschalten" VerticalAlignment="Center" Click="AskAgain"/>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Rückfragen vor dem Entfernen'}"/><TextBlock x:Name="AskHint" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+         <Button x:Name="AskAgainButton" Grid.Column="1" Content="{local:Tr De='Wieder einschalten'}" VerticalAlignment="Center" Click="AskAgain"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Automatisch nach Updates suchen"/><TextBlock x:Name="SettingsVersion" Foreground="{StaticResource Muted}" FontSize="13"/></StackPanel>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Automatisch nach Updates suchen'}"/><TextBlock x:Name="SettingsVersion" Foreground="{StaticResource Muted}" FontSize="13"/></StackPanel>
          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
-          <Button x:Name="SettingsCheck" Content="Jetzt suchen" Visibility="Collapsed" VerticalAlignment="Center" Click="CheckUpdateClick"/>
-          <ToggleSwitch x:Name="AutoUpdateSwitch" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="Automatisch nach Updates suchen"/>
+          <Button x:Name="SettingsCheck" Content="{local:Tr De='Jetzt suchen'}" Visibility="Collapsed" VerticalAlignment="Center" Click="CheckUpdateClick"/>
+          <ToggleSwitch x:Name="AutoUpdateSwitch" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Automatisch nach Updates suchen'}"/>
          </StackPanel>
         </Grid>
        </StackPanel>
       </Border>
 
-      <TextBlock Text="Tastenkürzel" FontSize="18" FontWeight="SemiBold" Margin="0,8,0,0"/>
+      <TextBlock Text="{local:Tr De='Tastenkürzel'}" FontSize="18" FontWeight="SemiBold" Margin="0,8,0,0"/>
       <Border Background="#12FFFFFF" CornerRadius="20" Padding="18,12">
-      <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="24" Text="Leertaste: Wiedergabe oder Pause&#x0a;Strg + Pfeil rechts oder links: nächster oder voriger Titel&#x0a;Strg + F: Suche&#x0a;Strg + Komma: Einstellungen&#x0a;Esc, Alt + Pfeil links oder die Zurück-Taste der Maus: zurück"/>
+      <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="24" Text="{local:Tr De='Leertaste: Wiedergabe oder Pause&#x0a;Strg + Pfeil rechts oder links: nächster oder voriger Titel&#x0a;Strg + F: Suche&#x0a;Strg + Komma: Einstellungen&#x0a;Esc, Alt + Pfeil links oder die Zurück-Taste der Maus: zurück'}"/>
       </Border>
 
       <StackPanel x:Name="AboutArea" Margin="0,14,0,0"/>
@@ -566,19 +574,19 @@
    <Border x:Name="Alert" Grid.Row="2" Grid.ColumnSpan="2" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="20,0,20,14" MaxWidth="640" Background="#F226262E" BorderBrush="#2AFFFFFF" BorderThickness="1" CornerRadius="21" Padding="18,3,5,3">
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
      <TextBlock x:Name="Notice" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="#F5F5F7"/>
-     <Button x:Name="Dismiss" Grid.Column="1" Style="{StaticResource IconButton}" Width="34" Height="34" AutomationProperties.Name="Schließen" ToolTipService.ToolTip="Schließen" Click="DismissNotice"><FontIcon Glyph="&#xE711;" FontSize="12"/></Button>
+     <Button x:Name="Dismiss" Grid.Column="1" Style="{StaticResource IconButton}" Width="34" Height="34" AutomationProperties.Name="{local:Tr De='Schließen'}" ToolTipService.ToolTip="{local:Tr De='Schließen'}" Click="DismissNotice"><FontIcon Glyph="&#xE711;" FontSize="12"/></Button>
     </Grid>
    </Border>
    <Border x:Name="BarShell" Grid.Row="3" Grid.ColumnSpan="2" Margin="8" CornerRadius="20" Background="{StaticResource BarBrush}" BorderThickness="1" BorderBrush="#18FFFFFF" Padding="14,8,14,8" Tapped="BarTapped">
     <Grid x:Name="PlayerBar" ColumnDefinitions="*,1.5*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16">
      <Grid x:Name="NowBlock" Grid.RowSpan="2" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center" Background="Transparent" PointerWheelChanged="BarSwipe">
-      <Button x:Name="ExpandButton" Click="QueueView" AutomationProperties.Name="Großer Player" ToolTipService.ToolTip="Großer Player" Background="Transparent" BorderThickness="0" Padding="0" CornerRadius="12" PointerEntered="ShowExpandHint" PointerExited="HideExpandHint" GotFocus="ShowExpandHint" LostFocus="HideExpandHint" ContextRequested="CurrentContext">
+      <Button x:Name="ExpandButton" Click="QueueView" AutomationProperties.Name="{local:Tr De='Großer Player'}" ToolTipService.ToolTip="{local:Tr De='Großer Player'}" Background="Transparent" BorderThickness="0" Padding="0" CornerRadius="12" PointerEntered="ShowExpandHint" PointerExited="HideExpandHint" GotFocus="ShowExpandHint" LostFocus="HideExpandHint" ContextRequested="CurrentContext">
        <Border Background="#282737" CornerRadius="12" Width="58" Height="58"><Grid><FontIcon Glyph="&#xE8D6;" Foreground="{StaticResource Accent}"/><Image x:Name="Artwork" Stretch="UniformToFill"/><Grid x:Name="ExpandHint" Background="#8C000000" Opacity="0" IsHitTestVisible="False"><FontIcon x:Name="ExpandGlyph" Glyph="&#xE740;" FontSize="20" Foreground="White"/></Grid></Grid></Border>
       </Button>
       <StackPanel x:Name="NowText" Grid.Column="1" VerticalAlignment="Center" Spacing="1" Background="Transparent" ContextRequested="CurrentContext">
        <Grid ColumnDefinitions="Auto,*">
-        <PathIcon x:Name="NowSpark" Visibility="Collapsed" Data="M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z" Foreground="{StaticResource Accent}" Margin="0,0,6,0" VerticalAlignment="Center" AutomationProperties.Name="Vorschlag"/>
-        <local:LinkButton x:Name="SongTitle" Grid.Column="1" Content="Keine Wiedergabe" Style="{StaticResource Link}" FontSize="14" FontWeight="SemiBold" Foreground="#F5F5F7" Click="CurrentAlbum"/>
+        <PathIcon x:Name="NowSpark" Visibility="Collapsed" Data="M5,0 C5.4,3 7,4.6 10,5 C7,5.4 5.4,7 5,10 C4.6,7 3,5.4 0,5 C3,4.6 4.6,3 5,0 Z" Foreground="{StaticResource Accent}" Margin="0,0,6,0" VerticalAlignment="Center" AutomationProperties.Name="{local:Tr De='Vorschlag'}"/>
+        <local:LinkButton x:Name="SongTitle" Grid.Column="1" Content="{local:Tr De='Keine Wiedergabe'}" Style="{StaticResource Link}" FontSize="14" FontWeight="SemiBold" Foreground="#F5F5F7" Click="CurrentAlbum"/>
        </Grid>
        <local:LinkButton x:Name="NowArtist" Style="{StaticResource Link}" Click="CurrentArtist"/>
        <!-- Format und Herkunft teilen sich die dritte Zeile, damit der Künstlername die volle Breite hat. -->
@@ -587,16 +595,16 @@
         <local:LinkButton x:Name="NowSource" Grid.Column="1" Style="{StaticResource Link}" FontSize="12" Visibility="Collapsed" Click="OpenSource"/>
        </Grid>
       </StackPanel>
-      <local:StateButton x:Name="CurrentServer" Grid.Column="2" Dot="False" Visibility="Collapsed" Style="{StaticResource IconButton}" AutomationProperties.Name="Auf den Server laden" Click="LoadCurrent"/>
-      <local:StateButton x:Name="CurrentHeart" Grid.Column="3" Glyph="&#xEB51;" ActiveGlyph="&#xEB52;" Dot="False" Style="{StaticResource IconButton}" AutomationProperties.Name="Zu Favoriten hinzufügen" ToolTipService.ToolTip="Zu Favoriten hinzufügen" Click="LikeCurrent"/>
-      <Button x:Name="CurrentMore" Grid.Column="4" Style="{StaticResource IconButton}" AutomationProperties.Name="Titeloptionen" ToolTipService.ToolTip="Titeloptionen" Click="CurrentMenu"><FontIcon Glyph="&#xE712;" FontSize="16"/></Button>
+      <local:StateButton x:Name="CurrentServer" Grid.Column="2" Dot="False" Visibility="Collapsed" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Auf den Server laden'}" Click="LoadCurrent"/>
+      <local:StateButton x:Name="CurrentHeart" Grid.Column="3" Glyph="&#xEB51;" ActiveGlyph="&#xEB52;" Dot="False" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Zu Favoriten hinzufügen'}" ToolTipService.ToolTip="{local:Tr De='Zu Favoriten hinzufügen'}" Click="LikeCurrent"/>
+      <Button x:Name="CurrentMore" Grid.Column="4" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Titeloptionen'}" ToolTipService.ToolTip="{local:Tr De='Titeloptionen'}" Click="CurrentMenu"><FontIcon Glyph="&#xE712;" FontSize="16"/></Button>
      </Grid>
      <StackPanel x:Name="Transport" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
-      <local:StateButton x:Name="Shuffle" Glyph="&#xE8B1;" Style="{StaticResource IconButton}" AutomationProperties.Name="Zufallswiedergabe aus" ToolTipService.ToolTip="Zufallswiedergabe aus" Click="ShuffleClick"/>
-      <Button x:Name="PreviousButton" Click="Previous" Style="{StaticResource IconButton}" AutomationProperties.Name="Zurück" ToolTipService.ToolTip="Zurück"><FontIcon Glyph="&#xE892;"/></Button>
-      <Button x:Name="ToggleButton" Click="BarToggle" Style="{StaticResource IconButton}" Width="44" Height="44" CornerRadius="22" Background="{StaticResource Accent}" Foreground="#151127" AutomationProperties.Name="Wiedergabe oder Pause" ToolTipService.ToolTip="Wiedergabe oder Pause"><FontIcon x:Name="PlayIcon" Glyph="&#xF5B0;" Margin="2,0,0,0"/></Button>
-      <Button x:Name="NextButton" Click="Next" Style="{StaticResource IconButton}" AutomationProperties.Name="Weiter" ToolTipService.ToolTip="Weiter"><FontIcon Glyph="&#xE893;"/></Button>
-      <local:StateButton x:Name="Repeat" Glyph="&#xE8EE;" Style="{StaticResource IconButton}" AutomationProperties.Name="Wiederholung aus" ToolTipService.ToolTip="Wiederholung aus" Click="RepeatClick"/>
+      <local:StateButton x:Name="Shuffle" Glyph="&#xE8B1;" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Zufallswiedergabe aus'}" ToolTipService.ToolTip="{local:Tr De='Zufallswiedergabe aus'}" Click="ShuffleClick"/>
+      <Button x:Name="PreviousButton" Click="Previous" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Zurück'}" ToolTipService.ToolTip="{local:Tr De='Zurück'}"><FontIcon Glyph="&#xE892;"/></Button>
+      <Button x:Name="ToggleButton" Click="BarToggle" Style="{StaticResource IconButton}" Width="44" Height="44" CornerRadius="22" Background="{StaticResource Accent}" Foreground="#151127" AutomationProperties.Name="{local:Tr De='Wiedergabe oder Pause'}" ToolTipService.ToolTip="{local:Tr De='Wiedergabe oder Pause'}"><FontIcon x:Name="PlayIcon" Glyph="&#xF5B0;" Margin="2,0,0,0"/></Button>
+      <Button x:Name="NextButton" Click="Next" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Weiter'}" ToolTipService.ToolTip="{local:Tr De='Weiter'}"><FontIcon Glyph="&#xE893;"/></Button>
+      <local:StateButton x:Name="Repeat" Glyph="&#xE8EE;" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Wiederholung aus'}" ToolTipService.ToolTip="{local:Tr De='Wiederholung aus'}" Click="RepeatClick"/>
      </StackPanel>
      <Grid x:Name="ProgressBlock" Grid.Row="1" Grid.Column="1" ColumnDefinitions="44,*,44" ColumnSpacing="10">
       <TextBlock x:Name="Elapsed" Text="0:00" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Muted}"/>
@@ -604,14 +612,14 @@
       <TextBlock x:Name="Total" Grid.Column="2" Text="0:00" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Muted}"/>
      </Grid>
      <StackPanel x:Name="ExtraBlock" Grid.Column="2" Grid.RowSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-      <local:StateButton x:Name="QueueButton" Glyph="&#xE90B;" Style="{StaticResource IconButton}" AutomationProperties.Name="Warteschlange" ToolTipService.ToolTip="Warteschlange" Click="QueueView"/>
+      <local:StateButton x:Name="QueueButton" Glyph="&#xE90B;" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Warteschlange'}" ToolTipService.ToolTip="{local:Tr De='Warteschlange'}" Click="QueueView"/>
       <!-- Läuft die Musik woanders, steht der Name des Geräts gleich daneben. -->
-      <Button x:Name="DevicesButton" Style="{StaticResource IconButton}" AutomationProperties.Name="Geräte" ToolTipService.ToolTip="Geräte" Click="ShowDevices"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE977;" FontSize="17"/><TextBlock x:Name="DeviceLabel" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/></StackPanel></Button>
+      <Button x:Name="DevicesButton" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Geräte'}" ToolTipService.ToolTip="{local:Tr De='Geräte'}" Click="ShowDevices"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE977;" FontSize="17"/><TextBlock x:Name="DeviceLabel" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/></StackPanel></Button>
       <Grid HorizontalAlignment="Right" ColumnDefinitions="40,*" x:Name="SoundPanel" Width="174">
-       <Button x:Name="MuteButton" Click="Mute" Style="{StaticResource IconButton}" AutomationProperties.Name="Ton umschalten" ToolTipService.ToolTip="Ton umschalten"><FontIcon x:Name="Speaker" Glyph="&#xE767;" FontSize="17"/></Button>
-       <Slider Grid.Column="1" x:Name="Volume" HorizontalAlignment="Stretch" Minimum="0" Maximum="100" Value="70" ValueChanged="VolumeChanged" PointerWheelChanged="VolumeWheel" AutomationProperties.Name="Lautstärke" VerticalAlignment="Center"/>
+       <Button x:Name="MuteButton" Click="Mute" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Ton umschalten'}" ToolTipService.ToolTip="{local:Tr De='Ton umschalten'}"><FontIcon x:Name="Speaker" Glyph="&#xE767;" FontSize="17"/></Button>
+       <Slider Grid.Column="1" x:Name="Volume" HorizontalAlignment="Stretch" Minimum="0" Maximum="100" Value="70" ValueChanged="VolumeChanged" PointerWheelChanged="VolumeWheel" AutomationProperties.Name="{local:Tr De='Lautstärke'}" VerticalAlignment="Center"/>
        <!-- Steht an seiner Stelle, während die Leiste ein anderes Gerät zeigt; die eigene Lautstärke bleibt unberührt. -->
-       <Slider Grid.Column="1" x:Name="RemoteVolume" Visibility="Collapsed" HorizontalAlignment="Stretch" Minimum="0" Maximum="100" ValueChanged="RemoteVolumeChanged" PointerWheelChanged="VolumeWheel" AutomationProperties.Name="Lautstärke auf dem anderen Gerät" VerticalAlignment="Center"/>
+       <Slider Grid.Column="1" x:Name="RemoteVolume" Visibility="Collapsed" HorizontalAlignment="Stretch" Minimum="0" Maximum="100" ValueChanged="RemoteVolumeChanged" PointerWheelChanged="VolumeWheel" AutomationProperties.Name="{local:Tr De='Lautstärke auf dem anderen Gerät'}" VerticalAlignment="Center"/>
       </Grid>
      </StackPanel>
     </Grid>
@@ -620,7 +628,7 @@
    <!-- Musikvideo im Vollbild über allem. -->
   <Grid x:Name="FullVideo" Grid.RowSpan="2" Background="Black" Visibility="Collapsed">
    <MediaPlayerElement x:Name="FullFrame" AreTransportControlsEnabled="True" Stretch="Uniform" DoubleTapped="FullScreenTapped"/>
-   <Button x:Name="FullClose" Style="{StaticResource IconButton}" Width="44" Height="44" CornerRadius="22" Background="#99101014" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="20" Click="FullScreen" AutomationProperties.Name="Vollbild beenden" ToolTipService.ToolTip="Vollbild beenden (Esc)"><FontIcon Glyph="&#xE73F;" FontSize="16"/></Button>
+   <Button x:Name="FullClose" Style="{StaticResource IconButton}" Width="44" Height="44" CornerRadius="22" Background="#99101014" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="20" Click="FullScreen" AutomationProperties.Name="{local:Tr De='Vollbild beenden'}" ToolTipService.ToolTip="{local:Tr De='Vollbild beenden (Esc)'}"><FontIcon Glyph="&#xE73F;" FontSize="16"/></Button>
   </Grid>
  </Grid>
 </Window>

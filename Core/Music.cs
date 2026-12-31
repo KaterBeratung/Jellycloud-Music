@@ -34,7 +34,7 @@ public static class Music
         foreach (var t in tracks)
             foreach (var name in Involved(t))
                 if (!name.Equals(t.Credit, StringComparison.OrdinalIgnoreCase) && pages.TryGetValue(name, out var own) && !own.Contains(t)) own.Add(t);
-        return pages.Select(p => new Shelf(string.IsNullOrWhiteSpace(p.Key) ? "Unbekannt" : p.Key, $"{p.Value.Count} Titel",
+        return pages.Select(p => new Shelf(string.IsNullOrWhiteSpace(p.Key) ? Lang.T("Unbekannt") : p.Key, Lang.F("{0} Titel", p.Value.Count),
                 p.Value.OrderBy(t => t.Album).ThenBy(t => t.Disc ?? 1).ThenBy(t => t.TrackNumber).ToArray(), Portrait:true))
             .OrderBy(a => a.Name).ToArray();
     }
@@ -62,7 +62,7 @@ public static class Music
 
     public static Track EpisodeTrack(Show show, Episode e) =>
         new($"episode-{e.Id}",e.Title,show.Name,"Podcast",e.DurationSeconds ?? 0,
-            Codec:e.Filename is null ? "Laden" : "Podcast") {Podcast=e};
+            Codec:e.Filename is null ? Lang.T("Laden") : "Podcast") {Podcast=e};
 }
 
 public sealed record Line(double Seconds, string Words)

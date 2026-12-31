@@ -15,11 +15,11 @@ public sealed partial class MainWindow
         var sources = lists.Where(x => x.List!.Mine && x.Tracks.Length >= 3).Take(8)
             .Select(x => (Name: x.List!.Title, x.Tracks)).ToList();
         var favorites = Music.Resolve(likes.ToArray(), index);
-        if (favorites.Length >= 3) sources.Add((Name: "Favoriten", Tracks: favorites));
+        if (favorites.Length >= 3) sources.Add((Name: Lang.T("Favoriten"), Tracks: favorites));
         if (sources.Count == 0) yield break;
 
         var mixes = new StackPanel { Spacing = 10 };
-        mixes.Children.Add(SectionHeading("Mixe aus deinen Playlists"));
+        mixes.Children.Add(SectionHeading(Lang.T("Mixe aus deinen Playlists")));
         new PageKit(this, mixes, api, lifetime.Token).Rail("", sources.Select(s => MixTile(s.Name, s.Tracks)));
         yield return mixes;
     }
@@ -38,10 +38,10 @@ public sealed partial class MainWindow
             async () =>
             {
                 if (server is not { } api) return;
-                Message(Notice, "Mix wird zusammengestellt …");
+                Message(Notice, Lang.T("Mix wird zusammengestellt …"));
                 var rows = await MixRows(api, name, tracks);
                 if (api != server) return;
-                Message(Notice, rows.Length == 0 ? "Dazu wurde nichts Passendes gefunden." : "");
+                Message(Notice, rows.Length == 0 ? Lang.T("Dazu wurde nichts Passendes gefunden.") : "");
                 PlayEntries(rows, queue.Shuffle ? -1 : 0, title, () => Open(MixView(name, tracks)));
             },
             Line: ByLine(top, library: true), Art: tracks[0]);
@@ -71,14 +71,14 @@ public sealed partial class MainWindow
     private View MixView(string name, Track[] tracks) => new("Home", async kit =>
     {
         var title = "Mix · " + name;
-        kit.Title(title, "Titel, die zu dieser Playlist passen. Jeden Tag neu.", "FÜR DICH");
+        kit.Title(title, Lang.T("Titel, die zu dieser Playlist passen. Jeden Tag neu."), Lang.T("FÜR DICH"));
         var rows = await FindOnServer(await MixRows(kit.Api, name, tracks), kit.Ct);
-        if (rows.Length == 0) { kit.Note("Dazu wurde nichts Passendes gefunden. Der Server braucht dafür Internet.", true); return; }
+        if (rows.Length == 0) { kit.Note(Lang.T("Dazu wurde nichts Passendes gefunden. Der Server braucht dafür Internet."), true); return; }
         void Again() => Open(MixView(name, tracks));
         kit.Actions(
             kit.Play(() => PlayEntries(rows, 0, title, Again)),
             kit.Shuffle(() => { SetShuffle(true); PlayEntries(rows, -1, title, Again); }),
-            kit.Button("Als Playlist laden", () => Download(rows, title, playlist: title), Icons.ToServer));
+            kit.Button(Lang.T("Als Playlist laden"), () => Download(rows, title, playlist: title), Icons.ToServer));
         OnlineSongs(kit, rows, title, Again);
     });
 }

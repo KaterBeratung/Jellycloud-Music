@@ -12,33 +12,33 @@ public sealed partial class MainWindow
     {
         if (server is { LibraryOnly: false } && track.Podcast == null && track.Artist.Length > 0)
         {
-            var more = new MenuFlyoutSubItem { Text = "Ähnliches", Icon = new FontIcon { Glyph = "\uE93E" } };
-            more.Items.Add(MenuItem("Titel-Radio", () => TrackRadio(track)));
-            more.Items.Add(MenuItem("Künstler-Radio", () => ArtistRadio(track.Artist.Split(',', ';')[0].Trim(), track)));
-            more.Items.Add(MenuItem("Ähnliche Titel", () => { Open(SimilarPage(track.Artist.Split(',', ';')[0].Trim(), track.Title)); return Task.CompletedTask; }));
+            var more = new MenuFlyoutSubItem { Text = Lang.T("Ähnliches"), Icon = new FontIcon { Glyph = "\uE93E" } };
+            more.Items.Add(MenuItem(Lang.T("Titel-Radio"), () => TrackRadio(track)));
+            more.Items.Add(MenuItem(Lang.T("Künstler-Radio"), () => ArtistRadio(track.Artist.Split(',', ';')[0].Trim(), track)));
+            more.Items.Add(MenuItem(Lang.T("Ähnliche Titel"), () => { Open(SimilarPage(track.Artist.Split(',', ';')[0].Trim(), track.Title)); return Task.CompletedTask; }));
             items.Add(more);
-            items.Add(MenuItem("Kaufen", () => BuyLinks(track.Artist, track.Title, track.Album), "\uE7BF"));
+            items.Add(MenuItem(Lang.T("Kaufen"), () => BuyLinks(track.Artist, track.Title, track.Album), "\uE7BF"));
         }
         if (server == null || !track.InLibrary || track.LocalPath != null) return;
-        var file = new MenuFlyoutSubItem { Text = "Datei", Icon = new FontIcon { Glyph = "\uE8A5" } };
-        if (!server.IsSubsonic) file.Items.Add(MenuItem("Angaben bearbeiten", () => EditTags(track)));
-        file.Items.Add(MenuItem("Speichern unter", () => SaveAs(track)));
+        var file = new MenuFlyoutSubItem { Text = Lang.T("Datei"), Icon = new FontIcon { Glyph = "\uE8A5" } };
+        if (!server.IsSubsonic) file.Items.Add(MenuItem(Lang.T("Angaben bearbeiten"), () => EditTags(track)));
+        file.Items.Add(MenuItem(Lang.T("Speichern unter"), () => SaveAs(track)));
         if (track.File != null)
         {
             file.Items.Add(MenuItem("Details", () => SongDetails(track)));
-            file.Items.Add(MenuItem("Liedtext verschieben", () => ShiftLyrics(track)));
+            file.Items.Add(MenuItem(Lang.T("Liedtext verschieben"), () => ShiftLyrics(track)));
             if (server.Admin)
             {
                 if (track.Album.Length > 0)
                 {
-                    file.Items.Add(MenuItem("Album als Sampler führen", () => MarkCompilation(track, true)));
-                    file.Items.Add(MenuItem("Sampler-Markierung entfernen", () => MarkCompilation(track, false)));
+                    file.Items.Add(MenuItem(Lang.T("Album als Sampler führen"), () => MarkCompilation(track, true)));
+                    file.Items.Add(MenuItem(Lang.T("Sampler-Markierung entfernen"), () => MarkCompilation(track, false)));
                 }
-                file.Items.Add(MenuItem("Audio ersetzen", () => ReplaceAudio(track)));
-                file.Items.Add(MenuItem("Eigene Audiodatei hochladen", () => UploadReplacement(track)));
+                file.Items.Add(MenuItem(Lang.T("Audio ersetzen"), () => ReplaceAudio(track)));
+                file.Items.Add(MenuItem(Lang.T("Eigene Audiodatei hochladen"), () => UploadReplacement(track)));
             }
             file.Items.Add(new MenuFlyoutSeparator());
-            file.Items.Add(DangerItem("Vom Server löschen", () => DeleteFromServer([track])));
+            file.Items.Add(DangerItem(Lang.T("Vom Server löschen"), () => DeleteFromServer([track])));
         }
         items.Add(file);
     }
@@ -50,17 +50,17 @@ public sealed partial class MainWindow
         var files = library.Where(t => t.Key == track.Key && t.File != null).Select(t => t.File!).ToArray();
         if (files.Length == 0) return;
         await api.Post("api/library/compilation", new { files, compilation }, lifetime.Token);
-        Message(Notice, (compilation ? "Als Sampler markiert · " : "Markierung entfernt · ") + track.Album);
+        Message(Notice, (compilation ? Lang.T("Als Sampler markiert · ") : Lang.T("Markierung entfernt · ")) + track.Album);
         await RefreshLibrary();
     }
 
     private async Task EditTags(Track track)
     {
         if (server is not { } api) return;
-        var input = await Ask("Angaben bearbeiten", "Speichern",
-            new Input("Titel", track.Title), new Input("Künstler", track.Artist), new Input("Album", track.Album),
-            new Input("Albumkünstler", track.AlbumArtist ?? ""), new Input("Titelnummer", track.TrackNumber is > 0 ? track.TrackNumber.ToString()! : ""),
-            new Input("Erschienen (Jahr oder Datum)", track.ReleaseDate ?? ""), new Input("Genre", track.Genre ?? ""));
+        var input = await Ask(Lang.T("Angaben bearbeiten"), Lang.T("Speichern"),
+            new Input(Lang.T("Titel"), track.Title), new Input(Lang.T("Künstler"), track.Artist), new Input("Album", track.Album),
+            new Input(Lang.T("Albumkünstler"), track.AlbumArtist ?? ""), new Input(Lang.T("Titelnummer"), track.TrackNumber is > 0 ? track.TrackNumber.ToString()! : ""),
+            new Input(Lang.T("Erschienen (Jahr oder Datum)"), track.ReleaseDate ?? ""), new Input("Genre", track.Genre ?? ""));
         if (input == null) return;
         var changes = new Dictionary<string, object>();
         void Change(string name, string value, string before) { if (value != before) changes[name] = value; }
@@ -73,7 +73,7 @@ public sealed partial class MainWindow
         if (int.TryParse(input[4], out var number) && number != track.TrackNumber) changes["track_number"] = number;
         if (changes.Count == 0) return;
         await api.Patch("api/v1/tracks/" + Downtify.Q(track.Id) + "/metadata", new Dictionary<string, object> { ["changes"] = changes }, lifetime.Token);
-        Message(Notice, "Gespeichert · " + input[0]);
+        Message(Notice, Lang.T("Gespeichert · ") + input[0]);
         await RefreshLibrary();
     }
 
@@ -97,12 +97,12 @@ public sealed partial class MainWindow
         var name = string.Join("_", (track.Artist + " - " + track.Title).Split(Path.GetInvalidFileNameChars()));
         var picker = new FileSavePicker { SuggestedStartLocation = PickerLocationId.MusicLibrary, SuggestedFileName = name };
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-        picker.FileTypeChoices.Add("Audiodatei", [extension]);
+        picker.FileTypeChoices.Add(Lang.T("Audiodatei"), [extension]);
         if (await picker.PickSaveFileAsync() is not { } target) return;
-        Message(Notice, "Wird gespeichert · " + track.Title);
+        Message(Notice, Lang.T("Wird gespeichert · ") + track.Title);
         await using (var stream = File.Create(target.Path))
             await api.CopyAudio(track, stream, lifetime.Token, original: true);
-        Message(Notice, "Gespeichert · " + target.Name);
+        Message(Notice, Lang.T("Gespeichert · ") + target.Name);
     }
 
     private async Task SaveArchive(Shelf item)
@@ -112,13 +112,13 @@ public sealed partial class MainWindow
         if (files.Length == 0) return;
         var picker = new FileSavePicker { SuggestedStartLocation = PickerLocationId.Downloads, SuggestedFileName = string.Join("_", item.Name.Split(Path.GetInvalidFileNameChars())) };
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-        picker.FileTypeChoices.Add("ZIP-Archiv", [".zip"]);
+        picker.FileTypeChoices.Add(Lang.T("ZIP-Archiv"), [".zip"]);
         if (await picker.PickSaveFileAsync() is not { } target) return;
-        Message(Notice, "Archiv wird erstellt · " + item.Name);
+        Message(Notice, Lang.T("Archiv wird erstellt · ") + item.Name);
         var ticket = await api.Post("api/library/archive", new { files }, lifetime.Token);
         await using (var stream = File.Create(target.Path))
             await api.SaveTo("api/library/archive/" + Downtify.Q(ticket.Str("token")), stream, lifetime.Token);
-        Message(Notice, "Gespeichert · " + target.Name);
+        Message(Notice, Lang.T("Gespeichert · ") + target.Name);
     }
 
     private async Task SongDetails(Track track)
@@ -128,46 +128,46 @@ public sealed partial class MainWindow
         if (api.Admin)
         {
             var data = await api.Get("api/library/song-details?file=" + Downtify.Q(track.File!), lifetime.Token);
-            lines.Add("Pfad: " + data.Str("path", track.File!));
-            if (data.Num("size") > 0) lines.Add("Größe: " + JsonRead.Size(data.Num("size")));
-            if (data.When("modified") is { Length: > 0 } modified) lines.Add("Geändert: " + modified);
-            if (data.Str("provider") is { Length: > 0 } provider) lines.Add("Quelle: " + provider);
+            lines.Add(Lang.T("Pfad: ") + data.Str("path", track.File!));
+            if (data.Num("size") > 0) lines.Add(Lang.T("Größe: ") + JsonRead.Size(data.Num("size")));
+            if (data.When("modified") is { Length: > 0 } modified) lines.Add(Lang.T("Geändert: ") + modified);
+            if (data.Str("provider") is { Length: > 0 } provider) lines.Add(Lang.T("Quelle: ") + provider);
             foreach (var group in new[] { "tags", "ids" })
                 if (data.Obj(group) is { ValueKind: System.Text.Json.JsonValueKind.Object } values)
                     lines.AddRange(values.EnumerateObject().Where(p => p.Value.ToString().Length is > 0 and < 200)
                         .Select(p => p.Name + ": " + p.Value));
         }
-        else lines.Add("Datei: " + track.File);
+        else lines.Add(Lang.T("Datei: ") + track.File);
         var from = await Optional(api.Get("api/monitor/provenance?file=" + Downtify.Q(track.File!), lifetime.Token), lifetime.Token);
-        foreach (var watch in from.Items("watches")) lines.Add("Aus Beobachtung: " + watch.Str("name"));
+        foreach (var watch in from.Items("watches")) lines.Add(Lang.T("Aus Beobachtung: ") + watch.Str("name"));
         await Info(track.Title, string.Join("\n", lines));
     }
 
     private async Task ShiftLyrics(Track track)
     {
         if (server is not { } api || !await EnsureWeb()) return;
-        var value = await Prompt("Liedtext verschieben", "Sekunden (positiv: Text erscheint später)", "0.5", "Verschieben");
+        var value = await Prompt(Lang.T("Liedtext verschieben"), Lang.T("Sekunden (positiv: Text erscheint später)"), "0.5", Lang.T("Verschieben"));
         if (value == null || !double.TryParse(value.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds)) return;
         var offset = (int)Math.Round(seconds * 1000);
         if (offset == 0) return;
         await api.Post("api/library/lyrics/offset", new Dictionary<string, object> { ["file"] = track.File!, ["offset_ms"] = offset }, lifetime.Token);
-        Message(Notice, "Liedtext verschoben");
+        Message(Notice, Lang.T("Liedtext verschoben"));
         if (page == "Player" && playerTab == 1) DisplayPlayer();
     }
 
     private async Task ReplaceAudio(Track track)
     {
         if (server is not { } api || !await EnsureWeb(admin: true)) return;
-        Message(Notice, "Alternativen werden gesucht …");
+        Message(Notice, Lang.T("Alternativen werden gesucht …"));
         var data = await api.Get("api/library/replace/candidates?file=" + Downtify.Q(track.File!), lifetime.Token);
         Message(Notice);
         var found = data.Items("candidates").Select(c => (Id: c.Str("video_id", c.Str("song_id", c.Str("url"))),
             Label: c.Str("name", c.Str("title")) + " – " + string.Join(", ", c.Strings("artists")) + "  (" + Track.Clock(c.Num("duration")) + ")")).Where(c => c.Id.Length > 0).ToArray();
-        if (found.Length == 0) { await Info("Audio ersetzen", "Es wurde keine andere Quelle gefunden."); return; }
-        var input = await Ask("Audio ersetzen · " + track.Title, "Ersetzen", new Input("Neue Quelle", found[0].Id, Options: found));
+        if (found.Length == 0) { await Info(Lang.T("Audio ersetzen"), Lang.T("Es wurde keine andere Quelle gefunden.")); return; }
+        var input = await Ask(Lang.T("Audio ersetzen · ") + track.Title, Lang.T("Ersetzen"), new Input(Lang.T("Neue Quelle"), found[0].Id, Options: found));
         if (input == null) return;
         var result = await api.Post("api/library/replace", new Dictionary<string, object> { ["file"] = track.File!, ["video_id"] = input[0] }, lifetime.Token);
-        Message(Notice, result.Bool("waiting") ? "Wartet in der Wartungsschlange" : "Audio ersetzt · " + track.Title);
+        Message(Notice, result.Bool("waiting") ? Lang.T("Wartet in der Wartungsschlange") : Lang.T("Audio ersetzt · ") + track.Title);
     }
 
     private async Task UploadReplacement(Track track)
@@ -177,12 +177,12 @@ public sealed partial class MainWindow
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
         foreach (var ext in new[] { ".mp3", ".flac", ".m4a", ".ogg", ".opus", ".wav" }) picker.FileTypeFilter.Add(ext);
         if (await picker.PickSingleFileAsync() is not { } source) return;
-        if (!await Confirm("Audiodatei ersetzen?", track.Title + " bekommt den Ton aus „" + source.Name + "“.", "Ersetzen")) return;
+        if (!await Confirm(Lang.T("Audiodatei ersetzen?"), Lang.F("{0} bekommt den Ton aus „{1}“.", track.Title, source.Name), Lang.T("Ersetzen"))) return;
         var bytes = await File.ReadAllBytesAsync(source.Path, lifetime.Token);
-        Message(Notice, "Wird hochgeladen …");
+        Message(Notice, Lang.T("Wird hochgeladen …"));
         await api.Upload(System.Net.Http.HttpMethod.Post,
             "api/library/replace/upload?file=" + Downtify.Q(track.File!) + "&name=" + Downtify.Q(source.Name), bytes, "application/octet-stream", lifetime.Token);
-        Message(Notice, "Audio ersetzt · " + track.Title);
+        Message(Notice, Lang.T("Audio ersetzt · ") + track.Title);
     }
 
 }

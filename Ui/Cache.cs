@@ -10,7 +10,7 @@ namespace JellycloudMusic;
 public sealed partial class MainWindow
 {
     private static readonly (string Name, int Megabytes)[] CacheSizes =
-        [("Aus", 0), ("500 MB", 500), ("1 GB", 1024), ("2 GB", 2048), ("5 GB", 5120), ("10 GB", 10240)];
+        [(Lang.T("Aus"), 0), ("500 MB", 500), ("1 GB", 1024), ("2 GB", 2048), ("5 GB", 5120), ("10 GB", 10240)];
 
     private readonly AudioCache audioCache = new(Path.Combine(SessionStore.Folder, "Cache"));
     // Der Strom, der gerade beim Abspielen mitgeschrieben wird.
@@ -133,7 +133,7 @@ public sealed partial class MainWindow
     private void ShowCache()
     {
         var bytes = audioCache.Size();
-        CacheText.Text = "Belegt: " + (bytes == 0 ? "0 MB" : Bytes(bytes));
+        CacheText.Text = Lang.T("Belegt: ") + (bytes == 0 ? "0 MB" : Bytes(bytes));
         ClearCacheButton.IsEnabled = bytes > 0;
     }
 
@@ -144,6 +144,6 @@ public sealed partial class MainWindow
     {
         audioCache.Clear();
         ShowCache();
-        Message(Notice, "Zwischenspeicher geleert");
+        Message(Notice, Lang.T("Zwischenspeicher geleert"));
     }
 }

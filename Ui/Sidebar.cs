@@ -66,7 +66,7 @@ public sealed partial class MainWindow
         WatchLink.Visibility = V(open && server is { LibraryOnly: false });
         StatsLink.Visibility = ManageLink.Visibility = V(open && server is { IsSubsonic: false });
         MoreGlyph.Glyph = open ? "\uE70E" : "\uE70D";
-        Label(MoreNav, open ? "Weniger anzeigen" : "Beobachten, Statistik und Verwaltung anzeigen");
+        Label(MoreNav, open ? Lang.T("Weniger anzeigen") : Lang.T("Beobachten, Statistik und Verwaltung anzeigen"));
         OfflineLink.Visibility = V(server != null && (page == "Offline" || offline?.Any == true));
     }
 

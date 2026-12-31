@@ -53,8 +53,8 @@ public sealed partial class MainWindow
     private (string Label, Func<Task> Run)? BlockEntry(string? artist)
     {
         if (!CanBlock || string.IsNullOrWhiteSpace(artist)) return null;
-        return Blocked(artist) ? ("„" + artist + "“ wieder vorschlagen", () => UnblockArtist(artist))
-            : ("„" + artist + "“ nicht mehr vorschlagen", () => BlockArtist(artist));
+        return Blocked(artist) ? (Lang.F("„{0}“ wieder vorschlagen", artist), () => UnblockArtist(artist))
+            : (Lang.F("„{0}“ nicht mehr vorschlagen", artist), () => BlockArtist(artist));
     }
 
     private async Task BlockArtist(string name)
@@ -65,7 +65,7 @@ public sealed partial class MainWindow
         var key = Downtify.ArtistKey(name);
         SetBlocked([new(name, key), .. blockedArtists.Where(b => b.Key != key)]);
         DropSuggestions();
-        Message(Notice, name + " wird nicht mehr vorgeschlagen");
+        Message(Notice, name + Lang.T(" wird nicht mehr vorgeschlagen"));
     }
 
     private async Task UnblockArtist(string name)
@@ -77,7 +77,7 @@ public sealed partial class MainWindow
         if (api != server) return;
         SetBlocked(blockedArtists.Where(b => b.Key != key).ToArray());
         Redraw();
-        Message(Notice, name + " wird wieder vorgeschlagen");
+        Message(Notice, name + Lang.T(" wird wieder vorgeschlagen"));
     }
 
     // Was von selbst in der Warteschlange dazukam und noch nicht lief, geht mit.
@@ -99,12 +99,12 @@ public sealed partial class MainWindow
 
     private View BlockedView() => new("Settings", async kit =>
     {
-        kit.Title("Nicht mehr vorgeschlagen", "Diese Künstler fehlen in Vorschlägen aus dem Netz. In deiner Mediathek bleibt alles.");
+        kit.Title(Lang.T("Nicht mehr vorgeschlagen"), Lang.T("Diese Künstler fehlen in Vorschlägen aus dem Netz. In deiner Mediathek bleibt alles."));
         var list = await kit.Api.Blocked(kit.Ct);
         SetBlocked(list);
-        if (list.Length == 0) { kit.Note("Noch niemand. Den Eintrag findest du im Menü von Titeln und Künstlern aus dem Netz."); return; }
+        if (list.Length == 0) { kit.Note(Lang.T("Noch niemand. Den Eintrag findest du im Menü von Titeln und Künstlern aus dem Netz.")); return; }
         var card = kit.Card();
         foreach (var artist in list)
-            kit.Row(card, artist.Name, "", null, null, kit.Button("Wieder vorschlagen", () => UnblockArtist(artist.Name)));
+            kit.Row(card, artist.Name, "", null, null, kit.Button(Lang.T("Wieder vorschlagen"), () => UnblockArtist(artist.Name)));
     });
 }

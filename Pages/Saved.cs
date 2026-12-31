@@ -67,13 +67,13 @@ public sealed partial class MainWindow
 
     // ---------- Kacheln ----------
 
-    private Tile SavedTile(SavedLink link) => new(link.Name.Length > 0 ? link.Name : "Ohne Namen", OnlineLinks.Service(link.Url), link.Cover,
+    private Tile SavedTile(SavedLink link) => new(link.Name.Length > 0 ? link.Name : Lang.T("Ohne Namen"), OnlineLinks.Service(link.Url), link.Cover,
         () => { Open(LinkView(link.Url)); return Task.CompletedTask; }, () => PlayLink(link.Url, link.Name),
         Context:
         [
-            ("Abspielen", "\uE768", () => PlayLink(link.Url, link.Name)),
+            (Lang.T("Abspielen"), "\uE768", () => PlayLink(link.Url, link.Name)),
             (Icons.ServerText, Icons.ToServer, () => DownloadLink(link.Url, link.Name)),
-            ("Entfernen", "\uE74D", () => ChangeSaved(shelf => shelf.Remove(link.Url, lifetime.Token)))
+            (Lang.T("Entfernen"), "\uE74D", () => ChangeSaved(shelf => shelf.Remove(link.Url, lifetime.Token)))
         ]);
 
     private Tile PickedTile(PickedList list) => new(list.Name, list.Service, null,
@@ -81,7 +81,7 @@ public sealed partial class MainWindow
         Drawn: list,
         Context:
         [
-            ("Abspielen", "\uE768", () => PlayLink(list.Url, list.Name)),
+            (Lang.T("Abspielen"), "\uE768", () => PlayLink(list.Url, list.Name)),
             (Icons.ServerText, Icons.ToServer, () => DownloadLink(list.Url, list.Name))
         ]);
 
@@ -89,11 +89,11 @@ public sealed partial class MainWindow
     private async Task DownloadLink(string url, string name)
     {
         if (server is not { } api) return;
-        Message(Notice, "Wird geladen …");
+        Message(Notice, Lang.T("Wird geladen …"));
         var data = await api.Get("api/url/resolve?url=" + Downtify.Q(url), lifetime.Token);
         if (api != server) return;
         var rows = Entries(data.Items("tracks"));
-        Message(Notice, rows.Length == 0 ? "Unter diesem Link wurden keine Titel gefunden." : "");
+        Message(Notice, rows.Length == 0 ? Lang.T("Unter diesem Link wurden keine Titel gefunden.") : "");
         var (title, cover) = (data.Str("name", name), data.Str("cover_url"));
         if (data.Str("kind") == "album") await Download(rows, title, asAlbum: true);
         else await Download(rows, title, title, cover.Length > 0 ? cover : null, url);
@@ -106,18 +106,18 @@ public sealed partial class MainWindow
     {
         var links = Bookmarks?.Links.Where(l => OnlineLinks.Matches(query, l.Name, OnlineLinks.Service(l.Url))).ToArray() ?? [];
         UIElement[] actions = links.Length <= 8 ? [] :
-            [kit.Button($"Alle {links.Length} anzeigen", () => { Open(SavedView()); return Task.CompletedTask; })];
-        kit.Rail("Gemerkt", links.Select(SavedTile), actions);
+            [kit.Button(Lang.F("Alle {0} anzeigen", links.Length), () => { Open(SavedView()); return Task.CompletedTask; })];
+        kit.Rail(Lang.T("Gemerkt"), links.Select(SavedTile), actions);
     }
 
     private View SavedView() => new("Discover", async kit =>
     {
-        kit.Title("Gemerkt", "Playlists und Alben von Spotify, YouTube Music und Deezer");
+        kit.Title(Lang.T("Gemerkt"), Lang.T("Playlists und Alben von Spotify, YouTube Music und Deezer"));
         await RefreshSaved(kit.Ct);
         kit.Add(Live(part =>
         {
             if (Bookmarks is { Links.Length: > 0 } shelf) part.Wall(shelf.Links.Select(SavedTile));
-            else part.Note("Noch nichts gemerkt.");
+            else part.Note(Lang.T("Noch nichts gemerkt."));
         }));
     });
 
@@ -134,11 +134,11 @@ public sealed partial class MainWindow
             var kept = Bookmarks?.Has(link.Url) == true;
             var content = (StackPanel)button!.Content;
             content.Children[0] = Icons.Make(kept ? Icons.Bookmarked : Icons.Bookmark, 14);
-            ((TextBlock)content.Children[1]).Text = kept ? "Gemerkt" : "Merken";
-            Label(button, kept ? "Gemerkt" : "Merken");
-            ToolTipService.SetToolTip(button, kept ? "Aus „Gemerkt“ entfernen" : "Unter „Entdecken“ und in der Suche merken");
+            ((TextBlock)content.Children[1]).Text = kept ? Lang.T("Gemerkt") : Lang.T("Merken");
+            Label(button, kept ? Lang.T("Gemerkt") : Lang.T("Merken"));
+            ToolTipService.SetToolTip(button, kept ? Lang.T("Aus „Gemerkt“ entfernen") : Lang.T("Unter „Entdecken“ und in der Suche merken"));
         }
-        button = kit.Button("Merken", () => ChangeSaved(shelf => shelf.Has(link.Url)
+        button = kit.Button(Lang.T("Merken"), () => ChangeSaved(shelf => shelf.Has(link.Url)
             ? shelf.Remove(link.Url, lifetime.Token) : shelf.Add(link, lifetime.Token)), Icons.Bookmark);
         WhileShown(button, Show);
         Show();

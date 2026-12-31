@@ -34,8 +34,8 @@ public sealed partial class MainWindow
             }
             if (key.Length == 0)
             {
-                kit.Title(name, "Kein passender Künstler gefunden.", "KÜNSTLER");
-                kit.Actions(kit.Button("Nach „" + name + "“ suchen", () => { ShowSearch(name); return Task.CompletedTask; }, "\uE721", true));
+                kit.Title(name, Lang.T("Kein passender Künstler gefunden."), Lang.T("KÜNSTLER"));
+                kit.Actions(kit.Button(Lang.F("Nach „{0}“ suchen", name), () => { ShowSearch(name); return Task.CompletedTask; }, "\uE721", true));
                 return;
             }
             var data = await kit.Api.Get($"api/finder/artist?artist_id={Downtify.Q(key)}&lang=de", kit.Ct);
@@ -48,22 +48,22 @@ public sealed partial class MainWindow
             void Again() => Open(ArtistView(key, title));
             void Play(int start) => PlayEntries(top, start, title, Again);
 
-            kit.Add(Banner(title, string.Join("  ·  ", new[] { fans > 0 ? $"{fans:N0} Fans" : "", releases.Length > 0 ? releases.Length + " Veröffentlichungen" : "" }.Where(x => x.Length > 0)),
+            kit.Add(Banner(title, string.Join("  ·  ", new[] { fans > 0 ? Lang.F("{0:N0} Fans", fans) : "", releases.Length > 0 ? Lang.F("{0} Veröffentlichungen", releases.Length) : "" }.Where(x => x.Length > 0)),
                 Remote(cover, title)));
 
             var play = RoundPlay();
             play.IsEnabled = top.Length > 0;
             play.Click += (_, _) => Play(queue.Shuffle ? -1 : 0);
-            var shuffle = BigIcon("\uE8B1", "Zufällig abspielen", () => { SetShuffle(true); Play(-1); });
+            var shuffle = BigIcon("\uE8B1", Lang.T("Zufällig abspielen"), () => { SetShuffle(true); Play(-1); });
             shuffle.IsEnabled = top.Length > 1;
-            var watch = kit.Button("Beobachten", () => WatchArtist(title));
+            var watch = kit.Button(Lang.T("Beobachten"), () => WatchArtist(title));
             watch.Background = Ink(0, 0, 0, 0);
             watch.BorderBrush = Ink(255, 255, 255, 90);
             watch.BorderThickness = new Thickness(1);
             var extra = new List<(string, Func<Task>)>
             {
-                ("Künstler-Radio", () => ArtistRadio(title)),
-                ("Alles auf den Server laden", () => DownloadReleases(title, releases.Select(a => a.Str("url")).Where(u => u.Length > 0).ToArray()))
+                (Lang.T("Künstler-Radio"), () => ArtistRadio(title)),
+                (Lang.T("Alles auf den Server laden"), () => DownloadReleases(title, releases.Select(a => a.Str("url")).Where(u => u.Length > 0).ToArray()))
             };
             if (BlockEntry(title) is { } block) extra.Add(block);
             var actionRow = kit.Add(ActionRow(play, shuffle, watch, kit.Menu(extra.ToArray())));
@@ -73,7 +73,7 @@ public sealed partial class MainWindow
             WishAhead(top);
             if (top.Length > 0)
             {
-                kit.Heading("Beliebt");
+                kit.Heading(Lang.T("Beliebt"));
                 var lines = kit.Add(new StackPanel());
                 var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24, Margin = new Thickness(12, -4, 0, 0) };
                 var more = TextLink("");
@@ -81,11 +81,11 @@ public sealed partial class MainWindow
                 {
                     lines.Children.Clear();
                     TrackLines(kit, lines, top, 0, expanded ? top.Length : 5, title, Again);
-                    more.Content = expanded ? "Weniger anzeigen" : "Mehr anzeigen";
+                    more.Content = expanded ? Lang.T("Weniger anzeigen") : Lang.T("Mehr anzeigen");
                 }
                 more.Click += (_, _) => { expanded = !expanded; Fill(); };
                 if (top.Length > 5) links.Children.Add(more);
-                var all = TextLink("Alle Titel");
+                var all = TextLink(Lang.T("Alle Titel"));
                 all.Click += (_, _) => Open(ArtistSongsView(key, title, top));
                 links.Children.Add(all);
                 kit.Add(links);
@@ -93,12 +93,12 @@ public sealed partial class MainWindow
             }
 
             if (releases.Length > 0) Discography(kit, title, releases, filter, chosen => filter = chosen);
-            kit.Rail("Was anderen Fans gefällt", data.Items("related").Where(a => !Blocked(a.Str("name"))).Select(ArtistTile));
+            kit.Rail(Lang.T("Was anderen Fans gefällt"), data.Items("related").Where(a => !Blocked(a.Str("name"))).Select(ArtistTile));
 
             var bio = data.Str("bio").Trim();
             if (bio.Length > 0)
             {
-                kit.Heading("Informationen");
+                kit.Heading(Lang.T("Informationen"));
                 kit.Add(AboutCard(title, fans, bio, cover));
             }
         });
@@ -113,21 +113,21 @@ public sealed partial class MainWindow
             .DistinctBy(e => (e.Name.ToUpperInvariant(), e.Album.ToUpperInvariant())).ToArray(), kit.Ct);
         void Again() => Open(ArtistSongsView(id, name, top));
         var have = OnServerCount(rows);
-        kit.Title("Alle Titel", rows.Length + " Titel  ·  " + (have > 0 ? have + " auf deinem Server  ·  " : "") + "Beliebte zuerst", name.ToUpperInvariant());
+        kit.Title(Lang.T("Alle Titel"), Lang.F("{0} Titel", rows.Length) + "  ·  " + (have > 0 ? have + Lang.T(" auf deinem Server  ·  ") : "") + Lang.T("Beliebte zuerst"), name.ToUpperInvariant());
         var play = RoundPlay();
         play.IsEnabled = rows.Length > 0;
         play.Click += (_, _) => PlayEntries(rows, queue.Shuffle ? -1 : 0, name, Again);
-        var shuffle = BigIcon("\uE8B1", "Zufällig abspielen", () => { SetShuffle(true); PlayEntries(rows, -1, name, Again); });
+        var shuffle = BigIcon("\uE8B1", Lang.T("Zufällig abspielen"), () => { SetShuffle(true); PlayEntries(rows, -1, name, Again); });
         shuffle.IsEnabled = rows.Length > 1;
         var actionRow = kit.Add(ActionRow(play, shuffle));
-        Pin(name + " · Alle Titel", actionRow, rows.Length > 0 ? () => PlayEntries(rows, queue.Shuffle ? -1 : 0, name, Again) : null);
+        Pin(name + Lang.T(" · Alle Titel"), actionRow, rows.Length > 0 ? () => PlayEntries(rows, queue.Shuffle ? -1 : 0, name, Again) : null);
 
         WishAhead(rows);
         var lines = kit.Add(new StackPanel());
         TrackLines(kit, lines, rows, 0, Step, name, Again);
         if (rows.Length <= Step) return;
         var shown = Step;
-        var more = TextLink("Weitere Titel anzeigen");
+        var more = TextLink(Lang.T("Weitere Titel anzeigen"));
         more.Margin = new Thickness(12, 0, 0, 0);
         more.Click += (_, _) =>
         {
@@ -144,8 +144,8 @@ public sealed partial class MainWindow
     {
         var panel = new StackPanel { Spacing = 18, Margin = new Thickness(12, 14, 12, 0) };
         var records = albums.Count(a => a.Tracks.Any(item.Tracks.Contains));
-        var line = (item.Tracks.Length == 1 ? "1 Titel" : item.Tracks.Length + " Titel")
-            + (records == 0 ? "" : records == 1 ? "  ·  1 Album" : $"  ·  {records} Alben") + " in deiner Mediathek";
+        var line = (item.Tracks.Length == 1 ? Lang.T("1 Titel") : item.Tracks.Length + Lang.T(" Titel"))
+            + (records == 0 ? "" : records == 1 ? Lang.T("  ·  1 Album") : Lang.F("  ·  {0} Alben", records)) + Lang.T(" in deiner Mediathek");
 
         // Ein auf dem Server gespeichertes Foto geht vor. Sonst steht mit Verbindung zum Netz hier das Künstlerfoto,
         // ohne sie eines der eigenen Cover.
@@ -164,7 +164,7 @@ public sealed partial class MainWindow
             if (IsSource(SourceKey(item))) BarToggle(s, e);
             else PlayVisible(s, e);
         };
-        var shuffle = BigIcon("\uE8B1", "Zufällig abspielen", () => ShuffleVisible(this, new RoutedEventArgs()));
+        var shuffle = BigIcon("\uE8B1", Lang.T("Zufällig abspielen"), () => ShuffleVisible(this, new RoutedEventArgs()));
         shuffle.IsEnabled = item.Tracks.Length > 0;
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         foreach (var action in HeadActions(item)) actions.Children.Add(action);
@@ -231,7 +231,7 @@ public sealed partial class MainWindow
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 6 };
         text.Children.Add(new TextBlock
         {
-            Text = "KÜNSTLER", FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, CharacterSpacing = 115, Foreground = muted
+            Text = Lang.T("KÜNSTLER"), FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, CharacterSpacing = 115, Foreground = muted
         });
         text.Children.Add(title);
         if (line.Length > 0) text.Children.Add(new TextBlock { Text = line, FontSize = 14, Foreground = muted, TextWrapping = TextWrapping.Wrap });
@@ -264,7 +264,7 @@ public sealed partial class MainWindow
             Content = content, Width = 56, Height = 56, MinWidth = 0, Padding = new Thickness(0), BorderThickness = new Thickness(0),
             Background = (Brush)Application.Current.Resources["Accent"], Foreground = Ink(21, 17, 39)
         };
-        Label(button, "Abspielen");
+        Label(button, Lang.T("Abspielen"));
         return button;
     }
 
@@ -327,7 +327,7 @@ public sealed partial class MainWindow
             Padding = new Thickness(0), Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(10),
             VerticalAlignment = VerticalAlignment.Center
         };
-        Label(number, entry.Name + " abspielen");
+        Label(number, Lang.F("{0} abspielen", entry.Name));
         number.Click += (_, _) => Play();
         Place(number, 0);
         Place(Playable(kit.Cover(entry.Cover, entry.Name, 40), Play), 1);
@@ -388,7 +388,7 @@ public sealed partial class MainWindow
             menu.Items.Add(item);
         }
         AddFavoriteItem(menu, entry, 2);
-        Small("\uE712", "Titeloptionen", 7).Flyout = menu;
+        Small("\uE712", Lang.T("Titeloptionen"), 7).Flyout = menu;
 
         Hover.Whole(grid, Play);
         void Show(bool on) { foreach (var element in hidden) element.Opacity = on ? 1 : 0; over?.Invoke(on); heart.Over(on); }
@@ -417,20 +417,20 @@ public sealed partial class MainWindow
         // Was weder Single noch Sampler ist, zählt als Album, damit nichts fehlt.
         var groups = new (string Label, JsonElement[] Rows)[]
         {
-            ("Beliebt", releases.OrderByDescending(a => a.Num("fans")).Take(20).ToArray()),
-            ("Alben", releases.Where(a => a.Str("release_type") is not ("Single" or "EP" or "Compilation")).ToArray()),
-            ("Singles und EPs", releases.Where(a => a.Str("release_type") is "Single" or "EP").ToArray()),
-            ("Sampler", releases.Where(a => a.Str("release_type") == "Compilation").ToArray())
+            (Lang.T("Beliebt"), releases.OrderByDescending(a => a.Num("fans")).Take(20).ToArray()),
+            (Lang.T("Alben"), releases.Where(a => a.Str("release_type") is not ("Single" or "EP" or "Compilation")).ToArray()),
+            (Lang.T("Singles und EPs"), releases.Where(a => a.Str("release_type") is "Single" or "EP").ToArray()),
+            (Lang.T("Sampler"), releases.Where(a => a.Str("release_type") == "Compilation").ToArray())
         }.Where(g => g.Rows.Length > 0).ToArray();
         chosen = Math.Clamp(chosen, 0, groups.Length - 1);
 
-        var all = TextLink("Alle anzeigen");
+        var all = TextLink(Lang.T("Alle anzeigen"));
         all.Click += (_, _) =>
         {
-            var (label, rows) = chosen == 0 ? ("Diskografie", releases) : groups[chosen];
+            var (label, rows) = chosen == 0 ? (Lang.T("Diskografie"), releases) : groups[chosen];
             Open(ReleasesView(artist, label, rows));
         };
-        kit.Heading("Diskografie", all);
+        kit.Heading(Lang.T("Diskografie"), all);
         var chips = kit.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 });
         var shelf = kit.Add(new Grid());
 
@@ -474,9 +474,9 @@ public sealed partial class MainWindow
     private Grid AboutCard(string name, double fans, string bio, string cover)
     {
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 8 };
-        if (fans > 0) text.Children.Add(new TextBlock { Text = $"{fans:N0} Fans", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        if (fans > 0) text.Children.Add(new TextBlock { Text = Lang.F("{0:N0} Fans", fans), FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         text.Children.Add(new TextBlock { Text = bio, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(new TextBlock { Text = "Mehr lesen", FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = (Brush)Application.Current.Resources["Accent"] });
+        text.Children.Add(new TextBlock { Text = Lang.T("Mehr lesen"), FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = (Brush)Application.Current.Resources["Accent"] });
         var frame = new Border { Width = 148, Height = 148, CornerRadius = new CornerRadius(16), Background = Ink(30, 30, 38), Child = Remote(cover, name) };
         var content = new Grid { ColumnSpacing = 20 };
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -491,9 +491,9 @@ public sealed partial class MainWindow
             Padding = new Thickness(16), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(20),
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, "Über " + name);
-        card.Click += (_, _) => Run(() => ShowDialog("Über " + name,
-            Scrolling(new TextBlock { Text = bio, TextWrapping = TextWrapping.Wrap }, 440), null, "Schließen"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, Lang.T("Über ") + name);
+        card.Click += (_, _) => Run(() => ShowDialog(Lang.T("Über ") + name,
+            Scrolling(new TextBlock { Text = bio, TextWrapping = TextWrapping.Wrap }, 440), null, Lang.T("Schließen")));
         card.Press(1.008f, .995f);
         var column = new Grid();
         column.ColumnDefinitions.Add(new ColumnDefinition { MaxWidth = 780 });

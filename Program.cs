@@ -23,6 +23,7 @@ public static class Program
 
         CrashLog.Note($"Start{typeof(Program).Assembly.GetName().Version?.ToString(3)} · Windows {Environment.OSVersion.Version} · {Kind()}");
         Guard = StartGuard.Begin(SessionStore.Folder);
+        UseLanguage();
         if (Guard.Failures > 0)
         {
             CrashLog.Note($"Der vorige Start ist abgestürzt ({Guard.Failures} in Folge) · {StartGuard.SetAside(SessionStore.Folder)} Dateien beiseitegelegt");
@@ -38,6 +39,28 @@ public static class Program
     }
 
     internal static StartGuard Guard { get; private set; } = null!;
+
+    // Vor der ersten Beschriftung, auch vor dem Fenster von Windows nach einem Absturz.
+    private static void UseLanguage()
+    {
+        var choice = Lang.Auto;
+        try { choice = Settings.Load(Path.Combine(SessionStore.Folder, "settings.json")).Language; }
+        catch (Exception ex) { CrashLog.Error("Sprache", ex); }
+        Lang.Use(choice, System.Globalization.CultureInfo.CurrentUICulture);
+        // Auch die Texte, die Windows selbst in Bedienelemente schreibt (etwa im Kontextmenü eines Textfelds).
+        try
+        {
+            Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = Lang.Culture.Name;
+            // Die eingebauten Texte der Bedienelemente richten sich nach der Anzeigesprache des Prozesses.
+            SetProcessPreferredUILanguages(ByName, Lang.Culture.Name + "\0\0", out _);
+        }
+        catch (Exception ex) { CrashLog.Error("Sprache der Bedienelemente", ex); }
+    }
+
+    private const uint ByName = 0x8;
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool SetProcessPreferredUILanguages(uint flags, string languages, out uint count);
 
     internal static SingleInstance? Instance { get; private set; }
 
@@ -77,8 +100,8 @@ public static class Program
             if (!updates.IsInstalled) return;
             if (updates.CheckForUpdatesAsync().WaitAsync(TimeSpan.FromSeconds(8)).GetAwaiter().GetResult() is not { } found) return;
             const int YesNo = 0x4, Question = 0x20, Yes = 6;
-            if (MessageBox(IntPtr.Zero, $"Jellycloud Music ist beim letzten Start abgestürzt. Es gibt Version {found.TargetFullRelease.Version}.\n\n" +
-                "Jetzt aktualisieren? Das Laden kann eine Minute dauern, danach startet die App von selbst.", "Jellycloud Music", YesNo | Question) != Yes) return;
+            if (MessageBox(IntPtr.Zero, Lang.F("Jellycloud Music ist beim letzten Start abgestürzt. Es gibt Version {0}.\n\n", found.TargetFullRelease.Version) +
+                Lang.T("Jetzt aktualisieren? Das Laden kann eine Minute dauern, danach startet die App von selbst."), "Jellycloud Music", YesNo | Question) != Yes) return;
             updates.DownloadUpdatesAsync(found).GetAwaiter().GetResult();
             // Die neue Version fängt ohne die Marke an, sonst hielte sie diesen Start für einen weiteren Absturz.
             Guard.Stable();

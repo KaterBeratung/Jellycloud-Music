@@ -12,7 +12,7 @@ public sealed partial class MainWindow
     {
         var me = await Optional(kit.Api.Get("api/me", kit.Ct), kit.Ct);
         var server = await Optional(kit.Api.Get("api/server/info", kit.Ct), kit.Ct);
-        kit.Title("Verwaltung", $"{kit.Api.Current!.User}  ·  {server.Str("name", "Downtify")}  ·  Downtify {server.Str("version")}");
+        kit.Title(Lang.T("Verwaltung"), $"{kit.Api.Current!.User}  ·  {server.Str("name", "Downtify")}  ·  Downtify {server.Str("version")}");
 
         StackPanel Section(string title)
         {
@@ -23,84 +23,84 @@ public sealed partial class MainWindow
             kit.Row(card, title, subtitle, new FontIcon { Glyph = glyph, FontSize = 18, Width = 34 }, () => { Open(page()); return Task.CompletedTask; },
                 new FontIcon { Glyph = "\uE76C", FontSize = 12 });
 
-        var mine = Section("Mein Konto");
-        Link(mine, "\uE77B", "Konto und Anzeige", "Name, Passwort, Vorlieben, Speicherplatz", AccountView);
-        Link(mine, "\uE8EA", "Geräte und Apps", "Gekoppelte Geräte, neuer Kopplungscode, Subsonic-Zugang", DevicesView);
-        Link(mine, "\uE93E", "ListenBrainz", "Gehörtes übertragen und Empfehlungen beziehen", ListenBrainzView);
+        var mine = Section(Lang.T("Mein Konto"));
+        Link(mine, "\uE77B", Lang.T("Konto und Anzeige"), Lang.T("Name, Passwort, Vorlieben, Speicherplatz"), AccountView);
+        Link(mine, "\uE8EA", Lang.T("Geräte und Apps"), Lang.T("Gekoppelte Geräte, neuer Kopplungscode, Subsonic-Zugang"), DevicesView);
+        Link(mine, "\uE93E", "ListenBrainz", Lang.T("Gehörtes übertragen und Empfehlungen beziehen"), ListenBrainzView);
 
         if (!kit.Api.SignedIn)
         {
-            kit.Heading("Anmeldung");
+            kit.Heading(Lang.T("Anmeldung"));
             Unlocked(kit);
             return;
         }
         if (!kit.Api.Admin) return;
-        var library = Section("Bibliothek");
-        Link(library, "\uE74D", "Papierkorb", "Gelöschtes wiederherstellen", TrashView);
-        Link(library, "\uE90F", "Wartung und Doktor", "Prüfen, reparieren, Duplikate und defekte Dateien", MaintenanceView);
-        Link(library, "\uE8D2", "Werkzeuge", "Cover, Lautheit, Qualität verbessern, Ordner übernehmen", ToolsView);
-        Link(library, "\uE8A7", "Sicherungen", "Sichern und wiederherstellen", BackupsView);
+        var library = Section(Lang.T("Bibliothek"));
+        Link(library, "\uE74D", Lang.T("Papierkorb"), Lang.T("Gelöschtes wiederherstellen"), TrashView);
+        Link(library, "\uE90F", Lang.T("Wartung und Doktor"), Lang.T("Prüfen, reparieren, Duplikate und defekte Dateien"), MaintenanceView);
+        Link(library, "\uE8D2", Lang.T("Werkzeuge"), Lang.T("Cover, Lautheit, Qualität verbessern, Ordner übernehmen"), ToolsView);
+        Link(library, "\uE8A7", Lang.T("Sicherungen"), Lang.T("Sichern und wiederherstellen"), BackupsView);
         var system = Section("Server");
-        Link(system, "\uE713", "Server-Einstellungen", "Downloads, Quellen, Dateien, Tags, Navidrome", SettingsGroupsView);
-        Link(system, "\uE716", "Benutzer", "Konten, Rollen und Speichergrenzen", UsersView);
-        Link(system, "\uE81C", "Aktivität", "Wer hört gerade was, und was passiert ist", ActivityView);
-        Link(system, "\uE753", "YouTube und yt-dlp", "Downloader aktualisieren und Cookies hinterlegen", YoutubeView);
-        Link(system, "\uEA8F", "Benachrichtigungen", "Discord, ntfy, Gotify und Webhooks", NotificationsView);
-        Link(system, "\uEC05", "Radio", "Sender des Servers", RadioView);
-        Link(system, "\uE7F4", "System", "Name, Port, Version, Diagnose", SystemView);
+        Link(system, "\uE713", Lang.T("Server-Einstellungen"), Lang.T("Downloads, Quellen, Dateien, Tags, Navidrome"), SettingsGroupsView);
+        Link(system, "\uE716", Lang.T("Benutzer"), Lang.T("Konten, Rollen und Speichergrenzen"), UsersView);
+        Link(system, "\uE81C", Lang.T("Aktivität"), Lang.T("Wer hört gerade was, und was passiert ist"), ActivityView);
+        Link(system, "\uE753", Lang.T("YouTube und yt-dlp"), Lang.T("Downloader aktualisieren und Cookies hinterlegen"), YoutubeView);
+        Link(system, "\uEA8F", Lang.T("Benachrichtigungen"), Lang.T("Discord, ntfy, Gotify und Webhooks"), NotificationsView);
+        Link(system, "\uEC05", "Radio", Lang.T("Sender des Servers"), RadioView);
+        Link(system, "\uE7F4", "System", Lang.T("Name, Port, Version, Diagnose"), SystemView);
     });
 
     private View AccountView() => new("Manage", async kit =>
     {
-        kit.Title("Konto und Anzeige");
+        kit.Title(Lang.T("Konto und Anzeige"));
         var me = await kit.Api.Get("api/me", kit.Ct);
         var user = me.Obj("user");
         var storage = await Optional(kit.Api.Get("api/me/storage", kit.Ct), kit.Ct);
         var card = kit.Card();
-        kit.Fact(card, "Benutzer", user.Str("username", kit.Api.Current!.User));
-        kit.Fact(card, "Rolle", user.Str("role") == "admin" ? "Administrator" : "Benutzer");
-        kit.Fact(card, "Letzte Anmeldung", user.When("last_login_at"));
+        kit.Fact(card, Lang.T("Benutzer"), user.Str("username", kit.Api.Current!.User));
+        kit.Fact(card, Lang.T("Rolle"), user.Str("role") == "admin" ? "Administrator" : Lang.T("Benutzer"));
+        kit.Fact(card, Lang.T("Letzte Anmeldung"), user.When("last_login_at"));
         if (storage.ValueKind == JsonValueKind.Object)
         {
             var limit = storage.Num("limit");
-            kit.Fact(card, "Speicher belegt", JsonRead.Size(storage.Num("used")) + (limit > 0 ? " von " + JsonRead.Size(limit) : " (unbegrenzt)"));
+            kit.Fact(card, Lang.T("Speicher belegt"), JsonRead.Size(storage.Num("used")) + (limit > 0 ? Lang.T(" von ") + JsonRead.Size(limit) : Lang.T(" (unbegrenzt)")));
             if (limit > 0) kit.Bar(card, storage.Num("used") / limit * 100);
         }
         if (!Unlocked(kit)) return;
 
         kit.Actions(
-            kit.Button("Name ändern", async () =>
+            kit.Button(Lang.T("Name ändern"), async () =>
             {
-                var name = await Prompt("Benutzername ändern", "Neuer Name", kit.Api.Current!.User);
+                var name = await Prompt(Lang.T("Benutzername ändern"), Lang.T("Neuer Name"), kit.Api.Current!.User);
                 if (name == null) return;
                 await kit.Api.Patch("api/me", new { username = name }, kit.Ct);
-                await Info("Name geändert", "Bitte melde dich beim nächsten Start mit dem neuen Namen an.");
+                await Info(Lang.T("Name geändert"), Lang.T("Bitte melde dich beim nächsten Start mit dem neuen Namen an."));
                 await kit.Reload();
             }, "\uE70F"),
-            kit.Button("Passwort ändern", async () =>
+            kit.Button(Lang.T("Passwort ändern"), async () =>
             {
-                var input = await Ask("Passwort ändern", "Ändern", new Input("Aktuelles Passwort", Secret: true),
-                    new Input("Neues Passwort (mindestens 8 Zeichen)", Secret: true), new Input("Neues Passwort wiederholen", Secret: true));
+                var input = await Ask(Lang.T("Passwort ändern"), Lang.T("Ändern"), new Input(Lang.T("Aktuelles Passwort"), Secret: true),
+                    new Input(Lang.T("Neues Passwort (mindestens 8 Zeichen)"), Secret: true), new Input(Lang.T("Neues Passwort wiederholen"), Secret: true));
                 if (input == null) return;
-                if (input[1] != input[2]) { Message(Notice, "Die neuen Passwörter stimmen nicht überein."); return; }
+                if (input[1] != input[2]) { Message(Notice, Lang.T("Die neuen Passwörter stimmen nicht überein.")); return; }
                 await kit.Api.Put("api/me/password", new Dictionary<string, object> { ["current_password"] = input[0], ["new_password"] = input[1] }, kit.Ct);
-                Message(Notice, "Passwort geändert");
+                Message(Notice, Lang.T("Passwort geändert"));
             }, "\uE72E"),
-            kit.Button("Überall abmelden", async () =>
+            kit.Button(Lang.T("Überall abmelden"), async () =>
             {
-                if (!await ConfirmDelete("Überall abmelden?", "Alle Browser und gekoppelten Geräte werden abgemeldet, auch diese App.", "Abmelden")) return;
+                if (!await ConfirmDelete(Lang.T("Überall abmelden?"), Lang.T("Alle Browser und gekoppelten Geräte werden abgemeldet, auch diese App."), Lang.T("Abmelden"))) return;
                 await kit.Api.Post("api/me/sign-out-everywhere", null, kit.Ct);
                 Logout(this, new RoutedEventArgs());
             }, "\uF3B1"));
 
-        kit.Heading("Anzeige in Downtify");
+        kit.Heading(Lang.T("Anzeige in Downtify"));
         var preferences = await kit.Api.Get("api/me/preferences", kit.Ct);
         var box = kit.Card();
         foreach (var (key, label, help) in new[]
         {
-            ("show_lyrics", "Songtexte im Player anzeigen", ""), ("play_videos", "Musikvideos abspielen", "In der Weboberfläche"),
-            ("normalize_volume", "Lautstärke angleichen", "In der Weboberfläche"), ("search_albums", "Alben in Suchergebnissen anzeigen", ""),
-            ("show_public_playlists", "Öffentliche Playlists anzeigen", "")
+            ("show_lyrics", Lang.T("Songtexte im Player anzeigen"), ""), ("play_videos", Lang.T("Musikvideos abspielen"), Lang.T("In der Weboberfläche")),
+            ("normalize_volume", Lang.T("Lautstärke angleichen"), Lang.T("In der Weboberfläche")), ("search_albums", Lang.T("Alben in Suchergebnissen anzeigen"), ""),
+            ("show_public_playlists", Lang.T("Öffentliche Playlists anzeigen"), "")
         })
             kit.Toggle(box, label, help, preferences.Bool(key, true),
                 value => kit.Api.Put("api/me/preferences", new Dictionary<string, object> { [key] = value }, kit.Ct));
@@ -108,45 +108,45 @@ public sealed partial class MainWindow
 
     private View DevicesView() => new("Manage", async kit =>
     {
-        kit.Title("Geräte und Apps");
+        kit.Title(Lang.T("Geräte und Apps"));
         if (!Unlocked(kit)) return;
         kit.Actions(
-            kit.Button("Gerät koppeln", async () =>
+            kit.Button(Lang.T("Gerät koppeln"), async () =>
             {
                 var pairing = await kit.Api.Post("api/auth/pairing", null, kit.Ct);
-                await Info("Kopplungscode", pairing.Str("code") + "\n\nGib diesen Code in der anderen App ein. Er gilt 5 Minuten.");
+                await Info(Lang.T("Kopplungscode"), pairing.Str("code") + Lang.T("\n\nGib diesen Code in der anderen App ein. Er gilt 5 Minuten."));
                 await kit.Reload();
             }, "\uE710", true),
-            kit.Button("Subsonic-Zugang erstellen", async () =>
+            kit.Button(Lang.T("Subsonic-Zugang erstellen"), async () =>
             {
-                var name = await Prompt("Subsonic-Zugang", "Name der App", "Meine App", "Erstellen");
+                var name = await Prompt(Lang.T("Subsonic-Zugang"), Lang.T("Name der App"), Lang.T("Meine App"), Lang.T("Erstellen"));
                 if (name == null) return;
                 var result = await kit.Api.Post("api/auth/subsonic", new { name }, kit.Ct);
-                await Info("Zugangsdaten", $"Server: {kit.Api.Current!.Address}\nBenutzer: {result.Str("username")}\nPasswort: {result.Str("password")}\n\nDas Passwort wird nur jetzt angezeigt.");
+                await Info(Lang.T("Zugangsdaten"), Lang.F("Server: {0}\nBenutzer: {1}\nPasswort: {2}\n\nDas Passwort wird nur jetzt angezeigt.", kit.Api.Current!.Address, result.Str("username"), result.Str("password")));
                 await kit.Reload();
             }, "\uE8D7"));
         var subsonic = await Optional(kit.Api.Get("api/auth/subsonic", kit.Ct), kit.Ct);
         if (subsonic.ValueKind == JsonValueKind.Object && !subsonic.Bool("enabled", true))
-            kit.Note("Die Subsonic-API ist in den Server-Einstellungen ausgeschaltet.");
+            kit.Note(Lang.T("Die Subsonic-API ist in den Server-Einstellungen ausgeschaltet."));
         var devices = (await kit.Api.Get("api/auth/devices", kit.Ct)).Items();
-        kit.Heading("Angemeldete Geräte");
-        if (devices.Length == 0) { kit.Note("Keine Geräte gekoppelt."); return; }
+        kit.Heading(Lang.T("Angemeldete Geräte"));
+        if (devices.Length == 0) { kit.Note(Lang.T("Keine Geräte gekoppelt.")); return; }
         var card = kit.Card();
         foreach (var device in devices)
         {
             var id = device.Str("id");
-            var name = device.Str("name", "Gerät");
-            kit.Row(card, name, string.Join("  ·  ", new[] { device.Str("platform"), device.Str("username"), "zuletzt " + device.When("last_seen_at") }.Where(x => x.Length > 0)),
+            var name = device.Str("name", Lang.T("Gerät"));
+            kit.Row(card, name, string.Join("  ·  ", new[] { device.Str("platform"), device.Str("username"), Lang.T("zuletzt ") + device.When("last_seen_at") }.Where(x => x.Length > 0)),
                 new FontIcon { Glyph = "\uE8EA", FontSize = 18, Width = 34 }, null,
-                kit.Menu(("Umbenennen", async () =>
+                kit.Menu((Lang.T("Umbenennen"), async () =>
                 {
-                    var next = await Prompt("Gerät umbenennen", "Name", name);
+                    var next = await Prompt(Lang.T("Gerät umbenennen"), "Name", name);
                     if (next == null) return;
                     await kit.Api.Patch("api/auth/devices/" + Downtify.Q(id), new { name = next }, kit.Ct);
                     await kit.Reload();
-                }), ("Abmelden", async () =>
+                }), (Lang.T("Abmelden"), async () =>
                 {
-                    if (!await ConfirmDelete("Gerät abmelden?", name, "Abmelden")) return;
+                    if (!await ConfirmDelete(Lang.T("Gerät abmelden?"), name, Lang.T("Abmelden"))) return;
                     await kit.Api.Delete("api/auth/devices/" + Downtify.Q(id), kit.Ct);
                     await kit.Reload();
                 })));
@@ -155,30 +155,30 @@ public sealed partial class MainWindow
 
     private View ListenBrainzView() => new("Manage", async kit =>
     {
-        kit.Title("ListenBrainz", "Gehörtes übertragen und Empfehlungen als Playlists beziehen");
+        kit.Title("ListenBrainz", Lang.T("Gehörtes übertragen und Empfehlungen als Playlists beziehen"));
         if (!Unlocked(kit)) return;
         var data = await kit.Api.Get("api/me/listenbrainz", kit.Ct);
         var card = kit.Card();
         var set = data.Bool("token_set");
-        kit.Row(card, set ? "Verbunden" + (data.Str("user_name") is { Length: > 0 } user ? " als " + user : "") : "Nicht verbunden",
-            set ? $"Token {data.Str("token_hint")}  ·  {data.Int("sent")} übertragen, {data.Int("pending")} warten" : "Hinterlege dein User-Token von listenbrainz.org.",
-            null, null, kit.Button(set ? "Token ändern" : "Verbinden", async () =>
+        kit.Row(card, set ? Lang.T("Verbunden") + (data.Str("user_name") is { Length: > 0 } user ? Lang.T(" als ") + user : "") : Lang.T("Nicht verbunden"),
+            set ? Lang.F("Token {0}  ·  {1} übertragen, {2} warten", data.Str("token_hint"), data.Int("sent"), data.Int("pending")) : Lang.T("Hinterlege dein User-Token von listenbrainz.org."),
+            null, null, kit.Button(set ? Lang.T("Token ändern") : Lang.T("Verbinden"), async () =>
             {
-                var input = await Ask("ListenBrainz", "Speichern", new Input("User-Token", Secret: true),
-                    new Input("Server (leer: " + data.Str("default_server", "listenbrainz.org") + ")", data.Str("server")));
+                var input = await Ask("ListenBrainz", Lang.T("Speichern"), new Input(Lang.T("User-Token"), Secret: true),
+                    new Input(Lang.T("Server (leer: ") + data.Str("default_server", "listenbrainz.org") + ")", data.Str("server")));
                 if (input == null || input[0].Length == 0) return;
                 var body = new Dictionary<string, object> { ["token"] = input[0] };
                 if (input[1].Length > 0) body["server"] = input[1];
                 await kit.Api.Put("api/me/listenbrainz/token", body, kit.Ct);
                 await kit.Reload();
             }, primary: !set));
-        if (data.Str("last_error") is { Length: > 0 } error) kit.Note("Letzter Fehler: " + error, true);
+        if (data.Str("last_error") is { Length: > 0 } error) kit.Note(Lang.T("Letzter Fehler: ") + error, true);
         if (!set) return;
-        kit.Toggle(card, "Gehörtes übertragen", "", data.Bool("enabled"),
+        kit.Toggle(card, Lang.T("Gehörtes übertragen"), "", data.Bool("enabled"),
             value => kit.Api.Patch("api/me/listenbrainz", new { enabled = value }, kit.Ct));
-        kit.Toggle(card, "Navidrome überträgt selbst", "Dann meldet Downtify nichts doppelt", data.Bool("navidrome_sends"),
+        kit.Toggle(card, Lang.T("Navidrome überträgt selbst"), Lang.T("Dann meldet Downtify nichts doppelt"), data.Bool("navidrome_sends"),
             value => kit.Api.Patch("api/me/listenbrainz", new Dictionary<string, object> { ["navidrome_sends"] = value }, kit.Ct));
-        kit.Actions(kit.Button("Trennen", async () =>
+        kit.Actions(kit.Button(Lang.T("Trennen"), async () =>
         {
             await kit.Api.Put("api/me/listenbrainz/token", new { token = "" }, kit.Ct);
             await kit.Reload();
@@ -186,29 +186,29 @@ public sealed partial class MainWindow
         var discovery = await Optional(kit.Api.Get("api/me/listenbrainz/discovery", kit.Ct), kit.Ct);
         var lists = discovery.Items("playlists");
         if (lists.Length == 0) return;
-        kit.Heading("Empfehlungs-Playlists");
+        kit.Heading(Lang.T("Empfehlungs-Playlists"));
         var box = kit.Card();
         foreach (var list in lists)
         {
             var watch = list.Obj("watch");
             var url = list.Str("url");
             var name = list.Str("name");
-            kit.Row(box, name, watch.ValueKind == JsonValueKind.Object ? "Wird beobachtet" : "Noch nicht geladen", null,
+            kit.Row(box, name, watch.ValueKind == JsonValueKind.Object ? Lang.T("Wird beobachtet") : Lang.T("Noch nicht geladen"), null,
                 () => { Open(LinkView(url)); return Task.CompletedTask; },
-                watch.ValueKind == JsonValueKind.Object ? null : kit.Button("Beobachten", async () => { await AddWatch(url, "playlist", name); await kit.Reload(); }),
+                watch.ValueKind == JsonValueKind.Object ? null : kit.Button(Lang.T("Beobachten"), async () => { await AddWatch(url, "playlist", name); await kit.Reload(); }),
                 watch.ValueKind != JsonValueKind.Object ? null : kit.Menu(
-                    ("Alles behalten", () => kit.Api.Patch("api/me/listenbrainz/discovery/" + watch.Int("id"), new { mode = "keep" }, kit.Ct)),
-                    ("Nur Favoriten behalten", () => kit.Api.Patch("api/me/listenbrainz/discovery/" + watch.Int("id"), new { mode = "unless_kept" }, kit.Ct)),
-                    ("Gehörtes behalten", () => kit.Api.Patch("api/me/listenbrainz/discovery/" + watch.Int("id"), new { mode = "unless_played" }, kit.Ct))));
+                    (Lang.T("Alles behalten"), () => kit.Api.Patch("api/me/listenbrainz/discovery/" + watch.Int("id"), new { mode = "keep" }, kit.Ct)),
+                    (Lang.T("Nur Favoriten behalten"), () => kit.Api.Patch("api/me/listenbrainz/discovery/" + watch.Int("id"), new { mode = "unless_kept" }, kit.Ct)),
+                    (Lang.T("Gehörtes behalten"), () => kit.Api.Patch("api/me/listenbrainz/discovery/" + watch.Int("id"), new { mode = "unless_played" }, kit.Ct))));
         }
     });
 
-    private static string Quota(double? bytes) => bytes is null ? "unbegrenzt" : JsonRead.Size(bytes.Value);
+    private static string Quota(double? bytes) => bytes is null ? Lang.T("unbegrenzt") : JsonRead.Size(bytes.Value);
 
     // Eingabe in GB; leer heißt unbegrenzt.
     private async Task<(bool Ok, long? Bytes)> AskQuota(string title)
     {
-        var input = await Ask(title, "Speichern", new Input("Grenze in GB (leer = unbegrenzt)"));
+        var input = await Ask(title, Lang.T("Speichern"), new Input(Lang.T("Grenze in GB (leer = unbegrenzt)")));
         if (input == null) return (false, null);
         if (input[0].Length == 0) return (true, null);
         return double.TryParse(input[0].Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var gb) && gb >= 0
@@ -217,23 +217,23 @@ public sealed partial class MainWindow
 
     private View UsersView() => new("Manage", async kit =>
     {
-        kit.Title("Benutzer");
+        kit.Title(Lang.T("Benutzer"));
         if (!Unlocked(kit, admin: true)) return;
         var users = (await kit.Api.Get("api/users", kit.Ct)).Items();
         var stats = (await Optional(kit.Api.Get("api/users/stats", kit.Ct), kit.Ct)).Items("users");
         var storage = await Optional(kit.Api.Get("api/users/storage", kit.Ct), kit.Ct);
         kit.Actions(
-            kit.Button("Benutzer anlegen", async () =>
+            kit.Button(Lang.T("Benutzer anlegen"), async () =>
             {
-                var input = await Ask("Benutzer anlegen", "Anlegen", new Input("Name"), new Input("Passwort (mindestens 8 Zeichen)", Secret: true),
-                    new Input("Rolle", "user", Options: [("user", "Benutzer"), ("admin", "Administrator")]));
+                var input = await Ask(Lang.T("Benutzer anlegen"), Lang.T("Anlegen"), new Input("Name"), new Input(Lang.T("Passwort (mindestens 8 Zeichen)"), Secret: true),
+                    new Input(Lang.T("Rolle"), "user", Options: [("user", Lang.T("Benutzer")), ("admin", "Administrator")]));
                 if (input == null || input[0].Length == 0) return;
                 await kit.Api.Post("api/users", new { username = input[0], password = input[1], role = input[2] }, kit.Ct);
                 await kit.Reload();
             }, "\uE8FA", true),
-            kit.Button("Standardgrenze", async () =>
+            kit.Button(Lang.T("Standardgrenze"), async () =>
             {
-                var (ok, bytes) = await AskQuota("Speichergrenze für neue Benutzer");
+                var (ok, bytes) = await AskQuota(Lang.T("Speichergrenze für neue Benutzer"));
                 if (!ok) return;
                 await kit.Api.Put("api/users/storage/default", new Dictionary<string, object?> { ["quota_bytes"] = bytes }, kit.Ct);
                 await kit.Reload();
@@ -246,10 +246,10 @@ public sealed partial class MainWindow
             var admin = user.Str("role") == "admin";
             var figures = stats.FirstOrDefault(s => s.Int("id") == id);
             var space = storage.Items("users").FirstOrDefault(s => s.Int("id") == id);
-            var info = admin ? "Administrator" : "Benutzer";
+            var info = admin ? "Administrator" : Lang.T("Benutzer");
             if (figures.ValueKind == JsonValueKind.Object)
-                info += $"  ·  {figures.Int("tracks")} Titel  ·  {JsonRead.Size(figures.Num("bytes"))}  ·  {figures.Int("playlists")} Playlists";
-            if (space.ValueKind == JsonValueKind.Object && space.Num("limit") > 0) info += "  ·  Grenze " + JsonRead.Size(space.Num("limit"));
+                info += Lang.F("  ·  {0} Titel  ·  {1}  ·  {2} Playlists", figures.Int("tracks"), JsonRead.Size(figures.Num("bytes")), figures.Int("playlists"));
+            if (space.ValueKind == JsonValueKind.Object && space.Num("limit") > 0) info += Lang.T("  ·  Grenze ") + JsonRead.Size(space.Num("limit"));
             async Task Change(object body)
             {
                 await kit.Api.Patch("api/users/" + id, body, kit.Ct);
@@ -257,28 +257,28 @@ public sealed partial class MainWindow
             }
             var more = new List<(string, Func<Task>)>
             {
-                ("Umbenennen", async () =>
+                (Lang.T("Umbenennen"), async () =>
                 {
-                    var next = await Prompt("Benutzer umbenennen", "Name", name);
+                    var next = await Prompt(Lang.T("Benutzer umbenennen"), "Name", name);
                     if (next != null) await Change(new { username = next });
                 }),
-                ("Neues Passwort", async () =>
+                (Lang.T("Neues Passwort"), async () =>
                 {
-                    var input = await Ask("Passwort für " + name, "Speichern", new Input("Neues Passwort", Secret: true));
+                    var input = await Ask(Lang.T("Passwort für ") + name, Lang.T("Speichern"), new Input(Lang.T("Neues Passwort"), Secret: true));
                     if (input is [{ Length: > 0 } password]) await Change(new { password });
                 }),
-                (admin ? "Zum Benutzer machen" : "Zum Administrator machen", () => Change(new { role = admin ? "user" : "admin" })),
-                ("Speichergrenze", async () =>
+                (admin ? Lang.T("Zum Benutzer machen") : Lang.T("Zum Administrator machen"), () => Change(new { role = admin ? "user" : "admin" })),
+                (Lang.T("Speichergrenze"), async () =>
                 {
-                    var (ok, bytes) = await AskQuota("Speichergrenze für " + name);
+                    var (ok, bytes) = await AskQuota(Lang.T("Speichergrenze für ") + name);
                     if (!ok) return;
                     await kit.Api.Put($"api/users/{id}/storage", new Dictionary<string, object?> { ["quota_bytes"] = bytes }, kit.Ct);
                     await kit.Reload();
                 }),
-                ("Standardgrenze verwenden", async () => { await kit.Api.Post($"api/users/{id}/storage/reset", null, kit.Ct); await kit.Reload(); }),
-                ("Löschen", async () =>
+                (Lang.T("Standardgrenze verwenden"), async () => { await kit.Api.Post($"api/users/{id}/storage/reset", null, kit.Ct); await kit.Reload(); }),
+                (Lang.T("Löschen"), async () =>
                 {
-                    if (!await ConfirmDelete("Benutzer löschen?", name)) return;
+                    if (!await ConfirmDelete(Lang.T("Benutzer löschen?"), name)) return;
                     await kit.Api.Delete("api/users/" + id, kit.Ct);
                     await kit.Reload();
                 })
@@ -291,52 +291,52 @@ public sealed partial class MainWindow
 
     private static readonly (string Value, string Label)[] ActivityKinds =
     [
-        ("", "Alles"), ("login", "Anmeldungen"), ("login_failed", "Fehlgeschlagene Anmeldungen"), ("logout", "Abmeldungen"),
-        ("playback", "Abgespielte Titel"), ("download", "Downloads"), ("like", "Likes"), ("unlike", "Likes entfernt"), ("delete", "Gelöschte Dateien"),
-        ("audio_replaced", "Audio ersetzt"), ("album_compilation", "Markierte Sampler"), ("lyrics_offset", "Liedtext-Timing"),
-        ("library_hidden", "Ausgeblendet"), ("library_shown", "Eingeblendet"), ("device_paired", "Apps gekoppelt"), ("device_unpaired", "Apps entkoppelt"),
-        ("user_created", "Benutzer hinzugefügt"), ("user_updated", "Benutzer geändert"), ("user_deleted", "Benutzer gelöscht"),
-        ("password_changed", "Passwörter geändert"), ("settings_changed", "Einstellungen geändert")
+        ("", Lang.T("Alles")), ("login", Lang.T("Anmeldungen")), ("login_failed", Lang.T("Fehlgeschlagene Anmeldungen")), ("logout", Lang.T("Abmeldungen")),
+        ("playback", Lang.T("Abgespielte Titel")), ("download", "Downloads"), ("like", "Likes"), ("unlike", Lang.T("Likes entfernt")), ("delete", Lang.T("Gelöschte Dateien")),
+        ("audio_replaced", Lang.T("Audio ersetzt")), ("album_compilation", Lang.T("Markierte Sampler")), ("lyrics_offset", Lang.T("Liedtext-Timing")),
+        ("library_hidden", Lang.T("Ausgeblendet")), ("library_shown", Lang.T("Eingeblendet")), ("device_paired", Lang.T("Apps gekoppelt")), ("device_unpaired", Lang.T("Apps entkoppelt")),
+        ("user_created", Lang.T("Benutzer hinzugefügt")), ("user_updated", Lang.T("Benutzer geändert")), ("user_deleted", Lang.T("Benutzer gelöscht")),
+        ("password_changed", Lang.T("Passwörter geändert")), ("settings_changed", Lang.T("Einstellungen geändert"))
     ];
 
     private static string Did(string kind, string what) => kind switch
     {
-        "login" => "hat sich angemeldet", "login_failed" => "konnte sich nicht anmelden (falsches Passwort)", "logout" => "hat sich abgemeldet",
-        "playback" => $"hat {what} abgespielt", "download" => $"hat {what} heruntergeladen", "like" => $"gefällt {what}",
-        "unlike" => $"hat den Like für {what} entfernt", "delete" => $"hat {what} gelöscht", "audio_replaced" => $"hat das Audio von {what} ersetzt",
-        "album_compilation" => $"hat die Sampler-Markierung von {what} geändert", "lyrics_offset" => $"hat das Liedtext-Timing von {what} angepasst",
-        "library_hidden" => $"hat {what} ausgeblendet", "library_shown" => $"hat {what} eingeblendet", "device_paired" => $"hat {what} gekoppelt",
-        "device_unpaired" => $"hat die Kopplung von {what} aufgehoben", "user_created" => $"hat den Benutzer {what} angelegt",
-        "user_updated" => $"hat den Benutzer {what} geändert", "user_deleted" => $"hat den Benutzer {what} gelöscht",
-        "password_changed" => $"hat das Passwort von {what} geändert", "settings_changed" => $"hat Einstellungen geändert: {what}",
+        "login" => Lang.T("hat sich angemeldet"), "login_failed" => Lang.T("konnte sich nicht anmelden (falsches Passwort)"), "logout" => Lang.T("hat sich abgemeldet"),
+        "playback" => Lang.F("hat {0} abgespielt", what), "download" => Lang.F("hat {0} heruntergeladen", what), "like" => Lang.F("gefällt {0}", what),
+        "unlike" => Lang.F("hat den Like für {0} entfernt", what), "delete" => Lang.F("hat {0} gelöscht", what), "audio_replaced" => Lang.F("hat das Audio von {0} ersetzt", what),
+        "album_compilation" => Lang.F("hat die Sampler-Markierung von {0} geändert", what), "lyrics_offset" => Lang.F("hat das Liedtext-Timing von {0} angepasst", what),
+        "library_hidden" => Lang.F("hat {0} ausgeblendet", what), "library_shown" => Lang.F("hat {0} eingeblendet", what), "device_paired" => Lang.F("hat {0} gekoppelt", what),
+        "device_unpaired" => Lang.F("hat die Kopplung von {0} aufgehoben", what), "user_created" => Lang.F("hat den Benutzer {0} angelegt", what),
+        "user_updated" => Lang.F("hat den Benutzer {0} geändert", what), "user_deleted" => Lang.F("hat den Benutzer {0} gelöscht", what),
+        "password_changed" => Lang.F("hat das Passwort von {0} geändert", what), "settings_changed" => Lang.F("hat Einstellungen geändert: {0}", what),
         _ => (kind + " " + what).Trim()
     };
 
     private View ActivityView() => new("Manage", async kit =>
     {
-        kit.Title("Aktivität");
+        kit.Title(Lang.T("Aktivität"));
         if (!Unlocked(kit, admin: true)) return;
         var now = (await kit.Api.Get("api/activity/now", kit.Ct)).Items();
         if (now.Length > 0)
         {
-            kit.Heading("Gerade");
+            kit.Heading(Lang.T("Gerade"));
             var card = kit.Card();
             foreach (var entry in now)
             {
                 var track = entry.Obj("track");
-                kit.LinkedRow(card, track.Str("title"), Under(Names(track.Str("artist")), $"{entry.Str("username")}  ·  {entry.Str("client")}" + (entry.Bool("paused") ? "  ·  pausiert" : ""), library: true),
+                kit.LinkedRow(card, track.Str("title"), Under(Names(track.Str("artist")), $"{entry.Str("username")}  ·  {entry.Str("client")}" + (entry.Bool("paused") ? Lang.T("  ·  pausiert") : ""), library: true),
                     kit.Cover(index.GetValueOrDefault(track.Str("track_id")), track.Str("title"), 44));
             }
         }
         var entries = (await kit.Api.Get("api/activity?limit=150" + (activityKind.Length > 0 ? "&kind=" + activityKind : ""), kit.Ct)).Items("entries");
-        kit.Heading("Verlauf");
-        kit.Choice(kit.Card(), "Anzeigen", "", ActivityKinds, activityKind, async value => { activityKind = value; await kit.Reload(); });
-        if (entries.Length == 0) kit.Note("Noch keine Einträge.");
+        kit.Heading(Lang.T("Verlauf"));
+        kit.Choice(kit.Card(), Lang.T("Anzeigen"), "", ActivityKinds, activityKind, async value => { activityKind = value; await kit.Reload(); });
+        if (entries.Length == 0) kit.Note(Lang.T("Noch keine Einträge."));
         else
         {
             var log = kit.Card();
             foreach (var entry in entries)
-                kit.Row(log, (entry.Str("username", "Jemand") + " " + Did(entry.Str("kind"), entry.Str("summary"))).Trim(),
+                kit.Row(log, (entry.Str("username", Lang.T("Jemand")) + " " + Did(entry.Str("kind"), entry.Str("summary"))).Trim(),
                     string.Join("  ·  ", new[] { entry.When("at"), entry.Str("client"), entry.Str("ip") }.Where(x => x.Length > 0)));
         }
         kit.Every(20);
@@ -350,33 +350,33 @@ public sealed partial class MainWindow
         var port = await Optional(kit.Api.Get("api/server/port", kit.Ct), kit.Ct);
         var update = await Optional(kit.Api.Get("api/check_update", kit.Ct), kit.Ct);
         var card = kit.Card();
-        kit.Field(card, "Servername", "So erscheint der Server in Apps", info.Str("name"), name => kit.Api.Patch("api/server", new { name }, kit.Ct));
+        kit.Field(card, Lang.T("Servername"), Lang.T("So erscheint der Server in Apps"), info.Str("name"), name => kit.Api.Patch("api/server", new { name }, kit.Ct));
         if (port.ValueKind == JsonValueKind.Object)
-            kit.Row(card, "Port", port.Str("locked_by") is { Length: > 0 } locked ? "Festgelegt durch " + locked : "Gilt nach einem Neustart",
-                null, null, kit.Value(port.Str("port")), kit.Button("Ändern", async () =>
+            kit.Row(card, "Port", port.Str("locked_by") is { Length: > 0 } locked ? Lang.T("Festgelegt durch ") + locked : Lang.T("Gilt nach einem Neustart"),
+                null, null, kit.Value(port.Str("port")), kit.Button(Lang.T("Ändern"), async () =>
                 {
-                    var value = await Prompt("Port ändern", "Neuer Port", port.Str("port"));
+                    var value = await Prompt(Lang.T("Port ändern"), Lang.T("Neuer Port"), port.Str("port"));
                     if (value == null || !int.TryParse(value, out var number)) return;
-                    if (!await Confirm("Port ändern?", $"Danach ist der Server unter Port {number} erreichbar. Du musst dich hier mit der neuen Adresse neu anmelden.", "Ändern")) return;
+                    if (!await Confirm(Lang.T("Port ändern?"), Lang.F("Danach ist der Server unter Port {0} erreichbar. Du musst dich hier mit der neuen Adresse neu anmelden.", number), Lang.T("Ändern"))) return;
                     await kit.Api.Put("api/server/port", new { port = number, restart = port.Bool("can_restart") }, kit.Ct);
                     await kit.Reload();
                 }, enabled: port.Str("locked_by").Length == 0));
         kit.Fact(card, "Version", info.Str("version"));
-        if (update.Bool("update_available")) kit.Fact(card, "Neue Version verfügbar", update.Str("latest_version"));
+        if (update.Bool("update_available")) kit.Fact(card, Lang.T("Neue Version verfügbar"), update.Str("latest_version"));
         kit.Actions(
-            kit.Button("Diagnose speichern", async () =>
+            kit.Button(Lang.T("Diagnose speichern"), async () =>
             {
                 var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = "downtify-diagnose" };
                 WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-                picker.FileTypeChoices.Add("Textdatei", [".txt"]);
+                picker.FileTypeChoices.Add(Lang.T("Textdatei"), [".txt"]);
                 if (await picker.PickSaveFileAsync() is not { } file) return;
                 await using (var stream = File.Create(file.Path))
                     await kit.Api.SaveTo("api/diagnostics/export", stream, kit.Ct);
-                Message(Notice, "Gespeichert · " + file.Name);
+                Message(Notice, Lang.T("Gespeichert · ") + file.Name);
             }, "\uE9D9"),
-            kit.Button("Alle Sitzungen beenden", async () =>
+            kit.Button(Lang.T("Alle Sitzungen beenden"), async () =>
             {
-                if (!await ConfirmDelete("Alle Sitzungen beenden?", "Jeder Benutzer und jedes Gerät muss sich neu anmelden, auch diese App.", "Beenden")) return;
+                if (!await ConfirmDelete(Lang.T("Alle Sitzungen beenden?"), Lang.T("Jeder Benutzer und jedes Gerät muss sich neu anmelden, auch diese App."), Lang.T("Beenden"))) return;
                 await kit.Api.Post("api/auth/revoke-all", null, kit.Ct);
                 Logout(this, new RoutedEventArgs());
             }, "\uE72E"));

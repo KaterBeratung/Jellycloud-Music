@@ -41,7 +41,7 @@ public sealed partial class QueueTemplates : DataTemplateSelector
 // ähnlichen Titel.
 public sealed partial class MainWindow
 {
-    private const string AutoplayNote = "Ähnliche Titel werden weiter abgespielt";
+    private static string AutoplayNote => Lang.T("Ähnliche Titel werden weiter abgespielt");
     private const double NowHeight = 68, SongHeight = 60;
 
     private readonly ObservableCollection<QueueRow> queueRows = new();
@@ -299,18 +299,18 @@ public sealed partial class MainWindow
             case QueueKind.RepeatNote:
                 var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Height = 44 };
                 line.Children.Add(new FontIcon { Glyph = "\uE8EE", FontSize = 13, Foreground = MutedBrush() });
-                line.Children.Add(new TextBlock { Text = $"{queue.Items.Count(t => !t.Auto)} Titel wiederholen …", VerticalAlignment = VerticalAlignment.Center, Foreground = MutedBrush() });
+                line.Children.Add(new TextBlock { Text = Lang.F("{0} Titel wiederholen …", queue.Items.Count(t => !t.Auto)), VerticalAlignment = VerticalAlignment.Center, Foreground = MutedBrush() });
                 host.Child = line;
                 break;
             case QueueKind.AutoTitle:
-                var title = SectionTitle("∞  Endlos weiterspielen", AutoplayNote);
+                var title = SectionTitle(Lang.T("∞  Endlos weiterspielen"), AutoplayNote);
                 title.Padding = new Thickness(8, 8, 8, 6);
                 host.Child = title;
                 break;
             case QueueKind.There:
                 var from = mirror is { } there && sentThere.Source is { Length: > 0 } sent
-                    && sentThere.Songs == Ids(Device.QueueOf(there.Session).Songs) ? "Von " + sent : null;
-                var up = SectionTitle("Wiedergabe fortsetzen", from);
+                    && sentThere.Songs == Ids(Device.QueueOf(there.Session).Songs) ? Lang.T("Von ") + sent : null;
+                var up = SectionTitle(Lang.T("Wiedergabe fortsetzen"), from);
                 up.Padding = from == null ? new Thickness(8, 14, 8, 8) : new Thickness(8, 6, 8, 4);
                 up.Height = 52;
                 host.Child = up;
@@ -319,7 +319,7 @@ public sealed partial class MainWindow
                 var note = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Height = 60 };
                 var looking = Searching && mirror == null;
                 if (looking) note.Children.Add(new ProgressRing { IsActive = true, Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center });
-                note.Children.Add(new TextBlock { Text = looking ?"Ähnliche Titel werden gesucht …" : "Danach kommt nichts mehr", VerticalAlignment = VerticalAlignment.Center, Foreground = MutedBrush() });
+                note.Children.Add(new TextBlock { Text = looking ?Lang.T("Ähnliche Titel werden gesucht …") : Lang.T("Danach kommt nichts mehr"), VerticalAlignment = VerticalAlignment.Center, Foreground = MutedBrush() });
                 host.Child = note;
                 break;
             case QueueKind.Room:
@@ -343,9 +343,9 @@ public sealed partial class MainWindow
         var grid = new Grid { Tag = "history", Padding = new Thickness(8, 6, 0, 4) };
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(new TextBlock { Text = "Verlauf", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        var clear = new PillButton { Content = "Entfernen", Style = (Style)Application.Current.Resources["Pill"], Height = 32, MinHeight = 0, Padding = new Thickness(14, 0, 14, 0) };
-        Label(clear, "Verlauf entfernen");
+        grid.Children.Add(new TextBlock { Text = Lang.T("Verlauf"), FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        var clear = new PillButton { Content = Lang.T("Entfernen"), Style = (Style)Application.Current.Resources["Pill"], Height = 32, MinHeight = 0, Padding = new Thickness(14, 0, 14, 0) };
+        Label(clear, Lang.T("Verlauf entfernen"));
         clear.Click += (_, _) => ClearHistory();
         Grid.SetColumn(clear, 1);
         grid.Children.Add(clear);
@@ -356,10 +356,10 @@ public sealed partial class MainWindow
     {
         if (queue.Current is not { } current) return;
         var (own, auto) = (queue.UpcomingOwn.Length, queue.UpcomingAuto.Length);
-        var note = own == 0 && auto > 0 ? AutoplayNote : queue.Source is { Length: > 0 } source ? "Von " + source : null;
-        inlineHeading?.Show(current, "Wiedergabe fortsetzen", note);
-        if (inAutoplay && own > 0 && auto > 0) pinnedHeading?.Show(current, "∞  Endlos weiterspielen", AutoplayNote);
-        else pinnedHeading?.Show(current, "Wiedergabe fortsetzen", note);
+        var note = own == 0 && auto > 0 ? AutoplayNote : queue.Source is { Length: > 0 } source ? Lang.T("Von ") + source : null;
+        inlineHeading?.Show(current, Lang.T("Wiedergabe fortsetzen"), note);
+        if (inAutoplay && own > 0 && auto > 0) pinnedHeading?.Show(current, Lang.T("∞  Endlos weiterspielen"), AutoplayNote);
+        else pinnedHeading?.Show(current, Lang.T("Wiedergabe fortsetzen"), note);
     }
 
     // Steht die Überschrift der Liste oberhalb des Randes, übernimmt die stehende.
@@ -432,11 +432,11 @@ public sealed partial class MainWindow
             option.Click += (_, _) => action();
             menu.Items.Add(option);
         }
-        if (row.Movable) Item("Aus der Warteschlange entfernen", () => RemoveQueued(t));
+        if (row.Movable) Item(Lang.T("Aus der Warteschlange entfernen"), () => RemoveQueued(t));
         if (t.Stream is { } entry && server is { LibraryOnly: false }) menu.Items.Add(ServerItem(entry, false));
-        if (t.Podcast == null && t.Artist.Length > 0) Item("Link zum Teilen kopieren", () => Run(() => ShareTrack(t)));
-        if (FindAlbum(t) != null) Item("Zum Album", () => OpenAlbum(t));
-        Item("Zum Künstler", () => OpenArtist(t));
+        if (t.Podcast == null && t.Artist.Length > 0) Item(Lang.T("Link zum Teilen kopieren"), () => Run(() => ShareTrack(t)));
+        if (FindAlbum(t) != null) Item(Lang.T("Zum Album"), () => OpenAlbum(t));
+        Item(Lang.T("Zum Künstler"), () => OpenArtist(t));
         if (ShowInPlaylist(t) is { } shown) menu.Items.Add(shown);
         menu.ShowAt(container);
     }
@@ -502,12 +502,12 @@ public sealed partial class MainWindow
             var radio = current.Id == "radio:live";
             var mixed = window.queue.Shuffle;
             var smart = window.queue.Smart && SmartFits(current);
-            Set(shuffle, mixed, smart ? "Smarte Wiedergabe an" : mixed ? "Zufallswiedergabe an" : "Zufallswiedergabe aus");
+            Set(shuffle, mixed, smart ? Lang.T("Smarte Wiedergabe an") : mixed ? Lang.T("Zufallswiedergabe an") : Lang.T("Zufallswiedergabe aus"));
             spark.Visibility = V(smart);
             repeatIcon.Glyph = window.repeatMode == 2 ? "\uE8ED" : "\uE8EE";
-            Set(repeat, window.repeatMode != 0, window.repeatMode switch { 1 => "Warteschlange wird wiederholt", 2 => "Titel wird wiederholt", _ => "Wiederholung aus" });
-            Set(autoplay, window.settings.KeepPlaying, window.settings.KeepPlaying ? "Endlos weiterspielen an" : "Endlos weiterspielen aus");
-            Set(similar, false, "Ähnliche Titel");
+            Set(repeat, window.repeatMode != 0, window.repeatMode switch { 1 => Lang.T("Warteschlange wird wiederholt"), 2 => Lang.T("Titel wird wiederholt"), _ => Lang.T("Wiederholung aus") });
+            Set(autoplay, window.settings.KeepPlaying, window.settings.KeepPlaying ? Lang.T("Endlos weiterspielen an") : Lang.T("Endlos weiterspielen aus"));
+            Set(similar, false, Lang.T("Ähnliche Titel"));
             shuffle.IsEnabled = repeat.IsEnabled = !radio;
             similar.IsEnabled = window.server != null && Suggestible(current);
             title.Text = heading;

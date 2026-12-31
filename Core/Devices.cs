@@ -20,7 +20,7 @@ public sealed record RemoteSong(string Id, string Title, string Artist = "", str
         track.CoverUrl is { } cover && cover.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? cover : null);
 
     // Nur zum Anzeigen, etwa im großen Player: auch für Titel, die sich hier nicht abspielen lassen.
-    public Track Display() => new(Id, Title.Length > 0 ? Title : "Unbekannter Titel", Artist, Album, Duration) { CoverUrl = Cover };
+    public Track Display() => new(Id, Title.Length > 0 ? Title : Lang.T("Unbekannter Titel"), Artist, Album, Duration) { CoverUrl = Cover };
 
     // So geht er an den Server.
     public Dictionary<string, object> Item()
@@ -268,7 +268,7 @@ public sealed partial class Downtify
     public async Task<PlayerSession[]> Players(string player, CancellationToken ct) =>
         (await AsDevice(HttpMethod.Get, "api/playback/sessions?player=" + Q(player), null, ct)).Items()
             .Where(s => !s.Bool("current") && !s.Str("id").EndsWith(":" + player, StringComparison.Ordinal))
-            .Select(s => new PlayerSession(s.Str("id"), s.Str("client", "Gerät"), RemoteSong.From(s.Obj("track")),
+            .Select(s => new PlayerSession(s.Str("id"), s.Str("client", Lang.T("Gerät")), RemoteSong.From(s.Obj("track")),
                 s.Num("position"), s.Bool("paused"), s.Has("volume") ? Math.Clamp(s.Num("volume"), 0, 1) : null,
                 s.Obj("queue").Items("items").Select(RemoteSong.From).ToArray(), s.Obj("queue").Int("index", -1)))
             .Where(s => s.Id.Length > 0).ToArray();

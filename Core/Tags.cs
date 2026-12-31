@@ -14,7 +14,7 @@ public sealed partial class Downtify
     public static string CurrentTag(IEnumerable<Track> tracks, Func<Track, string?> value)
     {
         var values = tracks.Select(t => value(t) ?? "").Distinct().Take(2).ToArray();
-        return values.Length > 1 ? "Verschieden" : values.FirstOrDefault() ?? "";
+        return values.Length > 1 ? Lang.T("Verschieden") : values.FirstOrDefault() ?? "";
     }
 
     // Ein leeres Feld lässt die Angabe, wie sie ist.
@@ -38,14 +38,14 @@ public sealed partial class Downtify
                     if (result.Bool("ok")) written++;
                     else errors.Add(result.Str("error") switch
                     {
-                        "Audio file is read-only" => "Die Datei ist schreibgeschützt.",
-                        "" => "Der Server hat den Titel nicht geändert.",
+                        "Audio file is read-only" => Lang.T("Die Datei ist schreibgeschützt."),
+                        "" => Lang.T("Der Server hat den Titel nicht geändert."),
                         var other => "Server: " + other
                     });
             }
             catch (Exception ex) when (!ct.IsCancellationRequested && ex is ApiException or HttpRequestException or OperationCanceledException or IOException or JsonException)
             {
-                errors.Add(ex is ApiException ? ex.Message : "Der Server ist nicht erreichbar.");
+                errors.Add(ex is ApiException ? ex.Message : Lang.T("Der Server ist nicht erreichbar."));
                 break;
             }
             progress?.Invoke(done += batch.Length);

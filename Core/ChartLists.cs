@@ -9,7 +9,7 @@ public sealed record ChartCountry(string Code, string Name, string? Deezer, stri
 // Eine Top-Liste eines Dienstes; ohne Land die weltweite.
 public sealed record ChartList(string Service, int Count, ChartCountry? Country, string Url)
 {
-    public string Name => $"Top {Count} {Country?.Name ?? "Global"}";
+    public string Name => $"Top {Count} {(Country == null ? "Global" : Lang.T(Country.Name))}";
 }
 
 // Die Top-Listen zum Land aus der Windows-Region, dieselbe Regel wie auf dem iPhone. Die Länder stehen in

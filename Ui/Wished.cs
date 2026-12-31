@@ -61,8 +61,8 @@ public sealed partial class MainWindow
         button.Opacity = possible ? 1 : 0;
         button.IsEnabled = possible;
         Label(button, track.Stream != null && InStock(track) == null
-            ? liked ? "Als Favorit vorgemerkt · Vormerkung entfernen" : "Zu Favoriten hinzufügen · lädt den Titel auf den Server"
-            : liked ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen");
+            ? liked ? Lang.T("Als Favorit vorgemerkt · Vormerkung entfernen") : Lang.T("Zu Favoriten hinzufügen · lädt den Titel auf den Server")
+            : liked ? Lang.T("Aus Favoriten entfernen") : Lang.T("Zu Favoriten hinzufügen"));
     }
 
     private void ToggleHeart(Track track)
@@ -75,7 +75,7 @@ public sealed partial class MainWindow
             // Nur die Vormerkung geht; ein laufender Download läuft weiter.
             Unwish(entry);
             if (own != null && likes.Contains(own.Id)) ToggleLike(own);
-            else Message(Notice, "Vormerkung entfernt · " + entry.Name);
+            else Message(Notice, Lang.T("Vormerkung entfernt · ") + entry.Name);
         }
         else if (own != null) ToggleLike(own);
         else Run(() => Want(entry));
@@ -98,7 +98,7 @@ public sealed partial class MainWindow
         }
         if (Sending(entry))
         {
-            if (Wished(entry)) Message(Notice, "Wird auf den Server geladen und dann als Favorit gemerkt · " + entry.Name);
+            if (Wished(entry)) Message(Notice, Lang.T("Wird auf den Server geladen und dann als Favorit gemerkt · ") + entry.Name);
         }
         else { ShowLoads(); await AwaitArrivals(); }
     }
@@ -109,7 +109,7 @@ public sealed partial class MainWindow
         if (posting.Contains(key)) return;
         if (Wishes?.Open(DateTime.UtcNow).FirstOrDefault(e => WishBook.KeyOf(e) == key) is not { } entry || Known(entry) != null) return;
         Unwish(entry);
-        Message(Notice, "Nicht geladen, deshalb kein Favorit · " + entry.Name);
+        Message(Notice, Lang.T("Nicht geladen, deshalb kein Favorit · ") + entry.Name);
     }
 
     // Was inzwischen in der Mediathek liegt, wird Favorit; die Vormerkung ist damit erledigt.
@@ -140,7 +140,7 @@ public sealed partial class MainWindow
                         // Inzwischen zurückgenommen: am Server wieder austragen.
                         if (!Wished(entry)) { await api.Like(own.Id, false, lifetime.Token); continue; }
                         likes.Insert(0, own.Id);
-                        Message(Notice, "Zu Favoriten hinzugefügt · " + own.Title);
+                        Message(Notice, Lang.T("Zu Favoriten hinzugefügt · ") + own.Title);
                     }
                     Unwish(entry);
                     changed = true;
@@ -242,7 +242,7 @@ public sealed partial class MainWindow
     private void AddFavoriteItem(MenuFlyout menu, CatalogEntry entry, int at)
     {
         var item = new MenuFlyoutItem();
-        void Paint() => item.Text = Liked(entry.ToTrack()) ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen";
+        void Paint() => item.Text = Liked(entry.ToTrack()) ? Lang.T("Aus Favoriten entfernen") : Lang.T("Zu Favoriten hinzufügen");
         Paint();
         menu.Opening += (_, _) => Paint();
         item.Click += (_, _) => ToggleHeart(entry.ToTrack());

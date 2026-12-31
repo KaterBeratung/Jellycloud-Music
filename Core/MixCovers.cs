@@ -61,7 +61,7 @@ public static partial class MixCovers
     public static MixStyle Chart(string service, ChartCountry? country, int count)
     {
         var look = ChartLook.Of(service, country != null, count);
-        return new(country?.Name ?? "Global", look.Light, look.Dark, 0xFFFFFF, country == null ? MixMotif.Globe : MixMotif.Flag)
+        return new(country == null ? "Global" : Lang.T(country.Name), look.Light, look.Dark, 0xFFFFFF, country == null ? MixMotif.Globe : MixMotif.Flag)
         { Chart = look, Flag = country?.Flag ?? [] };
     }
 
@@ -72,7 +72,7 @@ public static partial class MixCovers
     {
         if (name == "Top 100 Global") return Chart("Deezer", null, 100);
         if (name.StartsWith("Top 100 ", StringComparison.Ordinal)
-            && ChartLists.Countries.Values.FirstOrDefault(c => c.Deezer != null && c.Name == name[8..]) is { } country)
+            && ChartLists.Countries.Values.FirstOrDefault(c => c.Deezer != null && (c.Name == name[8..] || Lang.InBoth(c.Name) == name[8..])) is { } country)
             return Chart("Deezer", country, 100);
         var mix = GenrePlaylist().Match(name);
         return mix.Success && string.IsNullOrEmpty(ownCover) ? Genre(mix.Groups[1].Value) : null;

@@ -29,7 +29,7 @@ public sealed partial class MainWindow
         queue.Insert(t,next);
         sought=default;
         if(queue.Current==null && mirror is not { Active: true })StartTrack(queue.Pick(0));
-        else { Message(Notice,(next?"Als Nächstes · ":"Zur Warteschlange hinzugefügt · ")+t.Title); UpdatePlayer(); RefreshQueue(); }
+        else { Message(Notice,(next?Lang.T("Als Nächstes · "):Lang.T("Zur Warteschlange hinzugefügt · "))+t.Title); UpdatePlayer(); RefreshQueue(); }
     }
     private void AddQueue(Track[] tracks,bool next)
     {
@@ -40,7 +40,7 @@ public sealed partial class MainWindow
         else
         {
             UpdatePlayer();
-            Message(Notice,(next?"Als Nächstes · ":"Zur Warteschlange hinzugefügt · ")+(tracks.Length==1?tracks[0].Title:tracks.Length+" Titel"));
+            Message(Notice,(next?Lang.T("Als Nächstes · "):Lang.T("Zur Warteschlange hinzugefügt · "))+(tracks.Length==1?tracks[0].Title:tracks.Length+Lang.T(" Titel")));
         }
         RefreshQueue();
     }
@@ -91,11 +91,12 @@ public sealed partial class MainWindow
         // Läuft die Musik auf einem anderen Gerät, zeigt derselbe Player deren Titel.
         var there=mirror;
         if((there==null ? queue.Current : mirrorTrack ?? there.Session.Track.Display()) is not { } t)return;
-        // Was diese App nicht kennt, hat weder Album noch Liedtext noch Ähnliche.
+        // Was diese App nicht kennt, hat weder Liedtext noch Ähnliche; Künstler und Album gehen über den Namen.
         var known=there==null || mirrorTrack!=null;
         BigTitle.Content=t.Title;
         BigArtist.Content=t.Artist;
-        BigTitle.IsHitTestVisible=BigArtist.IsHitTestVisible=BigTitle.IsTabStop=BigArtist.IsTabStop=known;
+        BigTitle.IsHitTestVisible=BigTitle.IsTabStop=known || Unmatched is {Album.Length:>0};
+        BigArtist.IsHitTestVisible=BigArtist.IsTabStop=known || Unmatched!=null;
         ShowSuggested();
         BigQuality.Visibility=V(there==null && BigQualityText.Text.Length>0);
         if(there!=null) BigSpark.Visibility=Visibility.Collapsed;
@@ -141,9 +142,9 @@ public sealed partial class MainWindow
     // Aus, Zufall, smart, aus.
     private void ShuffleClick(object sender,RoutedEventArgs e)
     {
-        if(!queue.Shuffle) { SetShuffle(true); Message(Notice,"Zufallswiedergabe an"); }
-        else if(!queue.Smart && SmartFits(queue.Current)) { Message(Notice,"Smarte Wiedergabe: Passende Titel kommen dazu"); SetSmart(true); }
-        else { SetShuffle(false); Message(Notice,"Zufallswiedergabe aus"); }
+        if(!queue.Shuffle) { SetShuffle(true); Message(Notice,Lang.T("Zufallswiedergabe an")); }
+        else if(!queue.Smart && SmartFits(queue.Current)) { Message(Notice,Lang.T("Smarte Wiedergabe: Passende Titel kommen dazu")); SetSmart(true); }
+        else { SetShuffle(false); Message(Notice,Lang.T("Zufallswiedergabe aus")); }
         if(page=="Player")DisplayPlayer();
     }
     private void RepeatClick(object sender,RoutedEventArgs e)
@@ -153,7 +154,7 @@ public sealed partial class MainWindow
         settings.Repeat=repeatMode;
         SaveSettings();
         RepeatChanged();
-        Message(Notice,repeatMode switch {1=>"Warteschlange wiederholen",2=>"Titel wiederholen",_=>"Wiederholung aus"});
+        Message(Notice,repeatMode switch {1=>Lang.T("Warteschlange wiederholen"),2=>Lang.T("Titel wiederholen"),_=>Lang.T("Wiederholung aus")});
     }
 
     private void BeginReport()

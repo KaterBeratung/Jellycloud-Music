@@ -39,19 +39,19 @@ public sealed partial class MainWindow
         ShowCover(Backdrop, albums.FirstOrDefault()?.Art ?? library.FirstOrDefault());
         ShowForYou();
         Fill(HomeRecent, [index, server, .. recent.Select(t => t.Id)],
-            () => CoverRow("Zuletzt gehört", recent.Select(t => new Shelf(t.Title, t.Artist, [t])), "Recent"));
+            () => CoverRow(Lang.T("Zuletzt gehört"), recent.Select(t => new Shelf(t.Title, t.Artist, [t])), "Recent"));
         // Wie die Seite „Zuletzt hinzugefügt“: albums steht schon mit dem Neuesten vorn. Eigene Dateien haben kein
         // Datum, da gäbe es kein „zuletzt“. Verglichen werden die gezeigten Titel selbst: Ändert sich anderswo etwas,
         // bleibt die Reihe stehen, wie sie ist.
         var added = albums.FirstOrDefault()?.Tracks.Any(t => t.Added > 0) == true ? albums.Take(24).ToArray() : [];
-        Fill(HomeAdded, [server, .. added.SelectMany(a => a.Tracks)], () => CoverRow("Zuletzt hinzugefügt", added, "Added"));
+        Fill(HomeAdded, [server, .. added.SelectMany(a => a.Tracks)], () => CoverRow(Lang.T("Zuletzt hinzugefügt"), added, "Added"));
         // lists ist schon sortiert: angeheftete vorn, dann die eigenen.
-        Fill(HomeLists, [lists, server], () => CoverRow("Deine Playlists", lists.Where(l => l.Tracks.Length > 0), "Lists"));
+        Fill(HomeLists, [lists, server], () => CoverRow(Lang.T("Deine Playlists"), lists.Where(l => l.Tracks.Length > 0), "Lists"));
         // Was erst beim Blättern zu sehen ist, entsteht gleich danach, damit die Seite sofort steht.
         Later(ShowStations);
         Later(() => Fill(HomeBlends, [lists, server, offlineMode, Liked()], HomeBlendRows));
         Later(() => Fill(HomeLiked, [albums, server, Liked()],
-            () => CoverRow("Aus deinen Favoriten", Music.LikedAlbums(albums, likes, index), "Likes")));
+            () => CoverRow(Lang.T("Aus deinen Favoriten"), Music.LikedAlbums(albums, likes, index), "Likes")));
         Later(ShowFallback);
         RefreshMixes();
 
@@ -75,11 +75,11 @@ public sealed partial class MainWindow
         {
             if (library.Length == 0)
             {
-                yield return new TextBlock { Text = "Deine Mediathek ist leer.", FontSize = 22, Margin = new Thickness(0, 24, 0, 0) };
+                yield return new TextBlock { Text = Lang.T("Deine Mediathek ist leer."), FontSize = 22, Margin = new Thickness(0, 24, 0, 0) };
                 if (server is not { LibraryOnly: false }) yield break;
                 var discover = new PillButton
                 {
-                    Content = "Musik entdecken und laden", Style = (Style)Application.Current.Resources["Pill"],
+                    Content = Lang.T("Musik entdecken und laden"), Style = (Style)Application.Current.Resources["Pill"],
                     HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(22, 0, 22, 0)
                 };
                 discover.Click += (_, _) => Go("View", remember: true, view: DiscoverView());
@@ -87,8 +87,8 @@ public sealed partial class MainWindow
             }
             else if (nothing)
             {
-                var row = albums.Length > 0 ? CoverRow("Deine Alben", albums, "Albums")
-                    : CoverRow("Deine Titel", library.Take(24).Select(t => new Shelf(t.Title, t.Artist, [t])), "Tracks");
+                var row = albums.Length > 0 ? CoverRow(Lang.T("Deine Alben"), albums, "Albums")
+                    : CoverRow(Lang.T("Deine Titel"), library.Take(24).Select(t => new Shelf(t.Title, t.Artist, [t])), "Tracks");
                 foreach (var element in row) yield return element;
             }
         }

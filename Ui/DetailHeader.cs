@@ -26,7 +26,7 @@ public sealed partial class MainWindow
         var muted = (Brush)Application.Current.Resources["Muted"];
         text.Children.Add(new TextBlock
         {
-            Text = item.List != null ? "PLAYLIST" : item.Podcast != null ? "PODCAST" : item.Portrait ? "KÜNSTLER" : mixed is { IsRadio: true } ? "RADIO" : mixed?.Kind == MixKind.Genre ? "GENRE-MIX" : item.Mix != null ? "FÜR DICH GEMIXT" : "ALBUM",
+            Text = item.List != null ? "PLAYLIST" : item.Podcast != null ? "PODCAST" : item.Portrait ? Lang.T("KÜNSTLER") : mixed is { IsRadio: true } ? "RADIO" : mixed?.Kind == MixKind.Genre ? Lang.T("GENRE-MIX") : item.Mix != null ? Lang.T("FÜR DICH GEMIXT") : "ALBUM",
             FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, CharacterSpacing = 115, Foreground = muted
         });
         text.Children.Add(new TextBlock
@@ -47,14 +47,14 @@ public sealed partial class MainWindow
             text.Children.Add(link);
         }
         else if (item.List is { } list)
-            text.Children.Add(new TextBlock { Text = list.Owner ?? (list.Mine ? server?.Current?.User ?? "Diese Sitzung" : "Geteilt"), Foreground = muted });
+            text.Children.Add(new TextBlock { Text = list.Owner ?? (list.Mine ? server?.Current?.User ?? Lang.T("Diese Sitzung") : Lang.T("Geteilt")), Foreground = muted });
         else if (item.Podcast is { Author.Length: > 0 } show)
             text.Children.Add(new TextBlock { Text = show.Author, Foreground = muted });
         var seconds = item.Tracks.Sum(t => t.Duration);
-        var count = item.Tracks.Length == 1 ? "1 TITEL" : item.Tracks.Length + " TITEL";
+        var count = item.Tracks.Length == 1 ? Lang.T("1 TITEL") : item.Tracks.Length + Lang.T(" TITEL");
         if (seconds > 0) count += "  (" + Track.Clock(seconds) + ")";
         if (mixed != null) count = mixed.Rhythm.ToUpper() + "  ·  " + count;
-        if (item.List is { Visibility: not "private" } open) count += open.Visibility == "public" ? "  ·  ÖFFENTLICH" : "  ·  GETEILT";
+        if (item.List is { Visibility: not "private" } open) count += open.Visibility == "public" ? Lang.T("  ·  ÖFFENTLICH") : Lang.T("  ·  GETEILT");
         if (item.List == null && item.Mix == null && item.Art?.ReleaseDate is { Length: >= 4 } released) count += "  ·  " + released[..4];
         text.Children.Add(new TextBlock
         {
@@ -73,14 +73,14 @@ public sealed partial class MainWindow
             if (IsSource(SourceKey(item))) BarToggle(s, e);
             else PlayVisible(s, e);
         };
-        var shuffle = BigIcon("\uE8B1", "Zufällig abspielen", () => ShuffleVisible(this, new RoutedEventArgs()));
+        var shuffle = BigIcon("\uE8B1", Lang.T("Zufällig abspielen"), () => ShuffleVisible(this, new RoutedEventArgs()));
         shuffle.IsEnabled = item.Tracks.Length > 0;
         var keep = IsAlbumOrList(item) && server != null && offline != null && item.Tracks.Length > 0;
         line.Children.Add(keep ? ActionRow(play, SaveButton(item), shuffle) : ActionRow(play, shuffle));
         if (item.Mix != null && CanSavePlaylist(item.Tracks))
-            line.Children.Add(new PageKit(this, panel, server, lifetime.Token).Button("Als Playlist speichern", () => SavePlaylist(item.Name, item.Tracks), "\uE710"));
+            line.Children.Add(new PageKit(this, panel, server, lifetime.Token).Button(Lang.T("Als Playlist speichern"), () => SavePlaylist(item.Name, item.Tracks), "\uE710"));
         if (item.Mix != null && server is { LibraryOnly: false } && item.Tracks.Any(t => t.Stream != null))
-            line.Children.Add(new PageKit(this, panel, server, lifetime.Token).Button("Neue Songs als Playlist laden", () => DownloadFresh(item), Icons.ToServer));
+            line.Children.Add(new PageKit(this, panel, server, lifetime.Token).Button(Lang.T("Neue Songs als Playlist laden"), () => DownloadFresh(item), Icons.ToServer));
         // Links nur Abspielen und Shuffle, rechts wenige Symbole. Alles Weitere steckt unter „Mehr“.
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right };
         foreach (var action in HeadActions(item)) actions.Children.Add(action);
@@ -139,7 +139,7 @@ public sealed partial class MainWindow
         };
         sort.Resources["ButtonBackgroundPointerOver"] = Ink(255, 255, 255, 48);
         sort.Resources["ButtonBackgroundPressed"] = Ink(255, 255, 255, 38);
-        Label(sort, "Sortieren");
+        Label(sort, Lang.T("Sortieren"));
         Grid.SetColumn(sort, 1);
         row.Children.Add(sort);
         // Schmal bleibt nur das Zeichen, damit das Filterfeld Platz hat.
@@ -151,11 +151,11 @@ public sealed partial class MainWindow
     {
         var filter = headFilter = new TextBox
         {
-            PlaceholderText = search ? "Suchen" : "Nach Titel, Künstler oder Album filtern",
+            PlaceholderText = search ? Lang.T("Suchen") : Lang.T("Nach Titel, Künstler oder Album filtern"),
             Padding = new Thickness(16, 10, 16, 8), MinHeight = 40, Text = Search.Text
         }.Capsule();
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, search ? "In dieser Liste suchen" : "In dieser Liste filtern");
-        if (search) ToolTipService.SetToolTip(filter, "Titel, Künstler oder Album (Strg+F)");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, search ? Lang.T("In dieser Liste suchen") : Lang.T("In dieser Liste filtern"));
+        if (search) ToolTipService.SetToolTip(filter, Lang.T("Titel, Künstler oder Album (Strg+F)"));
         filter.TextChanged += (_, _) =>
         {
             if (Search.Text == filter.Text) return;
@@ -200,7 +200,7 @@ public sealed partial class MainWindow
             var mark = new FontIcon { Glyph = all ? "\uE73E" : Icons.ToPc, FontSize = 22 };
             if (all) mark.Foreground = (Brush)Application.Current.Resources["Accent"];
             button.Content = busy ? Icons.Ring(22) : mark;
-            Label(button, busy ? "Wird auf diesem PC gespeichert …" : all ? "Alles auf diesem PC gespeichert" : Icons.PcText);
+            Label(button, busy ? Lang.T("Wird auf diesem PC gespeichert …") : all ? Lang.T("Alles auf diesem PC gespeichert") : Icons.PcText);
         });
         return button;
     }
@@ -214,7 +214,7 @@ public sealed partial class MainWindow
         {
             var (all, busy) = Kept(item);
             content.Children[0] = busy ? Icons.Ring(18) : all ? SavedMark(18) : Icons.Make(Icons.ToPc, 18);
-            Label(button, busy ? "Wird auf diesem PC gespeichert …" : all ? "Auf diesem PC gespeichert" : Icons.PcText);
+            Label(button, busy ? Lang.T("Wird auf diesem PC gespeichert …") : all ? Lang.T("Auf diesem PC gespeichert") : Icons.PcText);
         });
         return button;
     }
@@ -223,21 +223,21 @@ public sealed partial class MainWindow
     {
         if (item.List is { } list)
         {
-            if (list.Writable) yield return Action("\uE710", "Hinzufügen", button => Run(() => AddSongs(list), button));
-            if (list is { Mine: true, Liked: false }) yield return Action("\uE70F", "Bearbeiten", button => Run(() => EditList(list), button));
-            if (Linked(list)) yield return Action("\uE72C", "Neue Titel", button => Run(() => CheckSource(list), button));
+            if (list.Writable) yield return Action("\uE710", Lang.T("Hinzufügen"), button => Run(() => AddSongs(list), button));
+            if (list is { Mine: true, Liked: false }) yield return Action("\uE70F", Lang.T("Bearbeiten"), button => Run(() => EditList(list), button));
+            if (Linked(list)) yield return Action("\uE72C", Lang.T("Neue Titel"), button => Run(() => CheckSource(list), button));
             if (server is { IsSubsonic: false } && !list.Mine && !list.Liked)
-                yield return Action(list.Followed ? "\uE73E" : "\uE8FA", list.Followed ? "Gefolgt" : "Folgen", button => Run(() => FollowList(list), button));
-            if (ShareEntries(item).Any()) yield return Action("\uE72D", "Teilen", button => ShareMenu(item, button));
+                yield return Action(list.Followed ? "\uE73E" : "\uE8FA", list.Followed ? Lang.T("Gefolgt") : Lang.T("Folgen"), button => Run(() => FollowList(list), button));
+            if (ShareEntries(item).Any()) yield return Action("\uE72D", Lang.T("Teilen"), button => ShareMenu(item, button));
         }
         else if (item.Podcast is { } show)
-            yield return Action("\uE713", "Verwalten", _ => Open(PodcastView(show.Id)));
+            yield return Action("\uE713", Lang.T("Verwalten"), _ => Open(PodcastView(show.Id)));
         else if (item.Mix == null && server is { LibraryOnly: false })
         {
             if (item.Portrait)
             {
                 yield return Action("\uE774", "Online", _ => Open(ArtistView(null, item.Name)));
-                yield return Action("\uE7B3", "Beobachten", _ => Run(() => WatchArtist(item.Name)));
+                yield return Action("\uE7B3", Lang.T("Beobachten"), _ => Run(() => WatchArtist(item.Name)));
             }
             else
                 yield return Action("\uE774", "Online", _ => Run(() => FindAlbumOnline(item)));
@@ -245,8 +245,8 @@ public sealed partial class MainWindow
         if (server != null && offline != null && item.Podcast == null && item.Tracks.Length > 0 && !IsAlbumOrList(item))
             yield return OfflineAction(item);
         if (OwnServer && item is { List: null, Podcast: null, Mix: null, Portrait: false } && Downtify.Deletable(item.Tracks).Length > 0)
-            yield return Action("\uE762", "Auswählen", _ => StartSelection());
-        yield return Action("\uE712", "Mehr", button => ShelfMenu(item, button));
+            yield return Action("\uE762", Lang.T("Auswählen"), _ => StartSelection());
+        yield return Action("\uE712", Lang.T("Mehr"), button => ShelfMenu(item, button));
     }
 
     // Bei Playlists ein Mosaik aus den ersten vier Alben, sonst ein einzelnes Cover.

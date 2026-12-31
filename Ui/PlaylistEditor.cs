@@ -51,8 +51,8 @@ public sealed partial class MainWindow
         // Ein eigenes Bild gibt es nur bei selbst angelegten Playlists auf dem Server.
         if (api is { IsSubsonic: false } && list.Manual)
         {
-            var choose = new Button { Content = "Bild wählen" };
-            var clear = new Button { Content = "Bild entfernen", Visibility = V(list.Cover is { Length: > 0 }) };
+            var choose = new Button { Content = Lang.T("Bild wählen") };
+            var clear = new Button { Content = Lang.T("Bild entfernen"), Visibility = V(list.Cover is { Length: > 0 }) };
             choose.Click += async (_, _) =>
             {
                 try
@@ -68,7 +68,7 @@ public sealed partial class MainWindow
                     clear.Visibility = Visibility.Visible;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
-                { Message(Notice, "Das Bild konnte nicht gelesen werden."); }
+                { Message(Notice, Lang.T("Das Bild konnte nicht gelesen werden.")); }
             };
             clear.Click += (_, _) =>
             {
@@ -92,13 +92,13 @@ public sealed partial class MainWindow
             var occurrence = seen.GetValueOrDefault(id);
             seen[id] = occurrence + 1;
             var track = index.GetValueOrDefault(id);
-            return new EditRow(id, occurrence, track?.Title ?? "Nicht verfügbarer Titel", track?.Artist ?? "");
+            return new EditRow(id, occurrence, track?.Title ?? Lang.T("Nicht verfügbarer Titel"), track?.Artist ?? "");
         }).ToArray();
         var rows = editRows = new ObservableCollection<EditRow>(original);
         if (list.Manual && original.Length > 0)
         {
             var songs = new StackPanel { Spacing = 6 };
-            songs.Children.Add(new TextBlock { Text = "Titel · zum Sortieren ziehen", FontSize = 12, Foreground = muted });
+            songs.Children.Add(new TextBlock { Text = Lang.T("Titel · zum Sortieren ziehen"), FontSize = 12, Foreground = muted });
             songs.Children.Add(new ListView
             {
                 ItemsSource = rows, ItemTemplate = (DataTemplate)Root.Resources["EditRow"], Height = Math.Min(312, original.Length * 56),
@@ -109,13 +109,13 @@ public sealed partial class MainWindow
         else if (!list.Manual)
             panel.Children.Add(new TextBlock
             {
-                Text = api is { IsSubsonic: true } ? "Diese Playlist füllt der Server selbst, du kannst sie nur umbenennen."
-                    : "Diese Playlist kommt von einem Link. Die Titel bestimmt die Quelle, du kannst sie nur umbenennen.",
+                Text = api is { IsSubsonic: true } ? Lang.T("Diese Playlist füllt der Server selbst, du kannst sie nur umbenennen.")
+                    : Lang.T("Diese Playlist kommt von einem Link. Die Titel bestimmt die Quelle, du kannst sie nur umbenennen."),
                 Foreground = muted, TextWrapping = TextWrapping.Wrap
             });
 
         var content = Scrolling(panel, Math.Max(260, Root.ActualHeight - 280));
-        var save = await ShowDialog("Playlist bearbeiten", content, "Speichern");
+        var save = await ShowDialog(Lang.T("Playlist bearbeiten"), content, Lang.T("Speichern"));
         editRows = null;
         if (!save || api != server) return;
 
@@ -123,7 +123,7 @@ public sealed partial class MainWindow
         if (title.Length == 0) title = list.Title;
         var rename = title != list.Title;
         if (rename && playlists.Any(p => p.Name != list.Name && p.Title.Equals(title, StringComparison.OrdinalIgnoreCase)))
-        { Message(Notice, "Es gibt schon eine Playlist mit diesem Namen."); return; }
+        { Message(Notice, Lang.T("Es gibt schon eine Playlist mit diesem Namen.")); return; }
 
         var removed = list.Manual ? original.Where(r => !rows.Contains(r)).ToArray() : [];
         var order = list.Manual ? rows.Select(r => r.Id).ToArray() : list.TrackIds;
@@ -168,7 +168,7 @@ public sealed partial class MainWindow
             covers.Clear();
             pictures.Clear();
         }
-        await PlaylistsChanged("Playlist gespeichert");
+        await PlaylistsChanged(Lang.T("Playlist gespeichert"));
     }
 
     // Das eigene Bild der Playlist, sonst das Mosaik aus ihren Covern.

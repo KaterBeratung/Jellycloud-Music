@@ -75,7 +75,7 @@ public static class ShareLinks
         {
             string text;
             try { text = await web.GetStringAsync(query, ct); }
-            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested) { throw new HttpRequestException("Deezer antwortet nicht.", ex); }
+            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested) { throw new HttpRequestException(Lang.T("Deezer antwortet nicht."), ex); }
             var document = JsonDocument.Parse(text);
             // Bei zu vielen Anfragen bremst Deezer: kurz warten und noch einmal.
             if (!again || document.RootElement.Obj("error").Int("code") != 4) return document;

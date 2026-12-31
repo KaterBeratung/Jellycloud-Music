@@ -236,7 +236,7 @@ public sealed partial class MainWindow
         var tracks = mix.Songs.Select(s => s.Id != null ? index.GetValueOrDefault(s.Id)
                 : s.Row is { } row && server is { LibraryOnly: false } && new CatalogEntry(row) is var entry && !Blocked(entry) ? StreamTrack(entry) : null)
             .OfType<Track>().Select(t => t with { }).ToArray();
-        return tracks.Length == 0 ? null : new Shelf(mix.Name, mix.Subtitle, tracks, Mix: mix.Id);
+        return tracks.Length == 0 ? null : new Shelf(mix.Title, mix.Subtitle, tracks, Mix: mix.Id);
     }
 
     private Shelf? FindMix(string id) => FindMixData(id) is { } mix ? MixShelf(mix) : null;
@@ -286,17 +286,17 @@ public sealed partial class MainWindow
     {
         if (server is not { CanEdit: true } api) return;
         var ids = tracks.Select(OnServer).OfType<Track>().Select(t => t.Id).Distinct().ToArray();
-        if (ids.Length == 0) { Message(Notice, "Keiner dieser Titel liegt auf deinem Server."); return; }
+        if (ids.Length == 0) { Message(Notice, Lang.T("Keiner dieser Titel liegt auf deinem Server.")); return; }
         var name = await api.SaveAsPlaylist(Dated(title), ids, playlists, lifetime.Token);
         if (api != server) return;
-        await PlaylistsChanged($"„{name}“ gespeichert · {ids.Length} Titel");
+        await PlaylistsChanged(Lang.F("„{0}“ gespeichert · {1} Titel", name, ids.Length));
     }
 
     // Nur die Titel, die noch nicht auf dem Server liegen.
     private async Task DownloadFresh(Shelf item)
     {
         var rows = item.Tracks.Select(t => t.Stream).OfType<CatalogEntry>().ToArray();
-        if (rows.Length == 0) { Message(Notice, "Alle Titel dieses Mixes sind schon in deiner Mediathek."); return; }
+        if (rows.Length == 0) { Message(Notice, Lang.T("Alle Titel dieses Mixes sind schon in deiner Mediathek.")); return; }
         var name = Dated(item.Name);
         await Download(rows, name, name);
     }
@@ -312,7 +312,7 @@ public sealed partial class MainWindow
             () => Open(TopView(chart, Nav)),
             () => Run(() => PlayRows(api => TopRows(api, chart.Url, lifetime.Token), chart.Name, () => TopView(chart, Nav)))))));
 
-        host.Children.Add(CardRow("Genre-Mixe", GenreCards(() => Nav)));
+        host.Children.Add(CardRow(Lang.T("Genre-Mixe"), GenreCards(() => Nav)));
     }
 
     // Die festen und die eigenen Genres, dahinter das Plus. nav: der Reiter, der beim Öffnen leuchtet.
@@ -330,10 +330,10 @@ public sealed partial class MainWindow
                 {
                     e.Handled = true;
                     var menu = new MenuFlyout();
-                    menu.Items.Add(Entry("Genre entfernen", "\uE74D", () => RemoveGenre(genre)));
+                    menu.Items.Add(Entry(Lang.T("Genre entfernen"), "\uE74D", () => RemoveGenre(genre)));
                     menu.ShowAt(card);
                 };
-                ToolTipService.SetToolTip(card, "Rechtsklick: Genre entfernen");
+                ToolTipService.SetToolTip(card, Lang.T("Rechtsklick: Genre entfernen"));
             }
             return (FrameworkElement)card;
         }).ToList();
@@ -342,8 +342,8 @@ public sealed partial class MainWindow
             Width = CardCover, Height = CardCover, Background = Ink(255, 255, 255, 22),
             Child = new FontIcon { Glyph = "\uE710", FontSize = 34 }
         };
-        var add = CardShell(plus, false, "Genre hinzufügen", () => Run(AddGenre), null, "Genre hinzufügen");
-        ToolTipService.SetToolTip(add, "Genre hinzufügen");
+        var add = CardShell(plus, false, Lang.T("Genre hinzufügen"), () => Run(AddGenre), null, Lang.T("Genre hinzufügen"));
+        ToolTipService.SetToolTip(add, Lang.T("Genre hinzufügen"));
         cards.Add(add);
         return cards;
     }
@@ -359,9 +359,9 @@ public sealed partial class MainWindow
 
     private async Task AddGenre()
     {
-        var name = (await Prompt("Genre hinzufügen", "Genre", action: "Hinzufügen", placeholder: "z. B. Hardstyle"))?.Trim();
+        var name = (await Prompt(Lang.T("Genre hinzufügen"), "Genre", action: Lang.T("Hinzufügen"), placeholder: Lang.T("z. B. Hardstyle")))?.Trim();
         if (string.IsNullOrEmpty(name)) return;
-        if (Genres.Concat(settings.Genres).Contains(name, StringComparer.OrdinalIgnoreCase)) { Message(Notice, "Dieses Genre gibt es schon."); return; }
+        if (Genres.Concat(settings.Genres).Contains(name, StringComparer.OrdinalIgnoreCase)) { Message(Notice, Lang.T("Dieses Genre gibt es schon.")); return; }
         settings.Genres.Add(name);
         SaveSettings();
         RedrawGenres();
@@ -383,10 +383,10 @@ public sealed partial class MainWindow
     private async Task PlayRows(Func<Downtify, Task<CatalogEntry[]>> load, string name, Func<View> reopen)
     {
         if (server is not { } api) return;
-        Message(Notice, "Wird geladen …");
+        Message(Notice, Lang.T("Wird geladen …"));
         var rows = await FindOnServer(await load(api), lifetime.Token);
         if (api != server) return;
-        Message(Notice, rows.Length == 0 ? "Dazu wurde nichts gefunden." : "");
+        Message(Notice, rows.Length == 0 ? Lang.T("Dazu wurde nichts gefunden.") : "");
         PlayEntries(rows, queue.Shuffle ? -1 : 0, name, () => Open(reopen()));
     }
 
@@ -396,16 +396,16 @@ public sealed partial class MainWindow
     private View TopView(ChartList chart, string nav) => new(nav, async kit =>
     {
         var (name, url) = (chart.Name, chart.Url);
-        kit.Hero("TOP 100", name, "Die Charts von Deezer", MixCovers.Chart(chart));
+        kit.Hero("TOP 100", name, Lang.T("Die Charts von Deezer"), MixCovers.Chart(chart));
         var data = await kit.Api.Get("api/url/resolve?url=" + Downtify.Q(url), kit.Ct);
         var cover = data.Str("cover_url");
         var rows = await FindOnServer(Entries(data.Items("tracks")), kit.Ct);
-        if (rows.Length == 0) { kit.Note("Die Liste ist gerade nicht erreichbar.", true); return; }
+        if (rows.Length == 0) { kit.Note(Lang.T("Die Liste ist gerade nicht erreichbar."), true); return; }
         void Again() => Open(TopView(chart, nav));
         kit.Actions(
             kit.Play(() => PlayEntries(rows, 0, name, Again)),
             kit.Shuffle(() => { SetShuffle(true); PlayEntries(rows, -1, name, Again); }),
-            kit.Button("Als Playlist laden", () => Download(rows, name, name, cover.Length > 0 ? cover : null, url), Icons.ToServer));
+            kit.Button(Lang.T("Als Playlist laden"), () => Download(rows, name, name, cover.Length > 0 ? cover : null, url), Icons.ToServer));
         OnlineSongs(kit, rows, name, Again, numbered: true);
     });
 
@@ -425,29 +425,29 @@ public sealed partial class MainWindow
     private View GenreView(string genre, string nav) => new(nav, async kit =>
     {
         var name = genre + "-Mix";
-        kit.Hero("GENRE-MIX", name, "Aus Playlists bei Deezer. Jeden Tag neu gemischt.", MixCovers.Genre(genre));
+        kit.Hero(Lang.T("GENRE-MIX"), name, Lang.T("Aus Playlists bei Deezer. Jeden Tag neu gemischt."), MixCovers.Genre(genre));
         var rows = await FindOnServer(await GenreRows(kit.Api, genre, kit.Ct), kit.Ct);
-        if (rows.Length == 0) { kit.Note("Zu „" + genre + "“ wurde nichts Passendes gefunden.", true); return; }
+        if (rows.Length == 0) { kit.Note(Lang.F("Zu „{0}“ wurde nichts Passendes gefunden.", genre), true); return; }
         void Again() => Open(GenreView(genre, nav));
         kit.Actions(
             kit.Play(() => PlayEntries(rows, 0, name, Again)),
             kit.Shuffle(() => { SetShuffle(true); PlayEntries(rows, -1, name, Again); }),
-            kit.Button("Als Playlist laden", () => Download(rows, Dated(name), Dated(name)), Icons.ToServer));
+            kit.Button(Lang.T("Als Playlist laden"), () => Download(rows, Dated(name), Dated(name)), Icons.ToServer));
         OnlineSongs(kit, rows, name, Again);
     });
 
     // ---------- Zeigen ----------
 
-    private void ShowForYou() => Fill(ForYou, [index, server, .. ForYouMixes()], () => MixSections(("Für dich gemixt", ForYouMixes())));
+    private void ShowForYou() => Fill(ForYou, [index, server, .. ForYouMixes()], () => MixSections((Lang.T("Für dich gemixt"), ForYouMixes())));
 
     private void ShowStations() => Fill(HomeStations, [index, server, .. RadioMixes(), null, .. OwnGenreMixes()],
-        () => MixSections(("Radios für dich", RadioMixes()), ("Deine Genre-Mixe", OwnGenreMixes())));
+        () => MixSections((Lang.T("Radios für dich"), RadioMixes()), (Lang.T("Deine Genre-Mixe"), OwnGenreMixes())));
 
     // In der Playlist-Übersicht stehen dieselben Reihen unter den eigenen Playlists.
     private StackPanel? ListsFooter()
     {
         var panel = new StackPanel { Spacing = 26, Margin = new Thickness(12, 18, 12, 24) };
-        foreach (var section in MixSections(("Für dich gemixt", ForYouMixes()), ("Radios für dich", RadioMixes()), ("Deine Genre-Mixe", OwnGenreMixes())))
+        foreach (var section in MixSections((Lang.T("Für dich gemixt"), ForYouMixes()), (Lang.T("Radios für dich"), RadioMixes()), (Lang.T("Deine Genre-Mixe"), OwnGenreMixes())))
             panel.Children.Add(section);
         AddCharts(panel);
         return panel.Children.Count == 0 ? null : panel;

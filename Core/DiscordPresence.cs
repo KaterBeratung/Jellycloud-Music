@@ -168,7 +168,7 @@ public sealed class DiscordPresence : IDisposable
             Dictionary<string, object> activity = new()
             {
                 ["type"] = 2,
-                ["details"] = status.Title.Length > 0 ? status.Title : "Ohne Titel",
+                ["details"] = status.Title.Length > 0 ? status.Title : Lang.T("Ohne Titel"),
                 ["timestamps"] = times,
                 ["assets"] = assets,
                 ["instance"] = false

@@ -8,7 +8,7 @@ namespace JellycloudMusic;
 // Alles, was nicht auf dem Server liegt: entdecken, suchen, sofort anhören und direkt laden.
 public sealed partial class MainWindow
 {
-    private const string Legal = "Nur für Inhalte, die du herunterladen darfst.";
+    private static string Legal => Lang.T("Nur für Inhalte, die du herunterladen darfst.");
 
     private static CatalogEntry[] Entries(IEnumerable<JsonElement> rows) =>
         rows.Where(r => r.ValueKind == JsonValueKind.Object).Select(r => new CatalogEntry(r)).ToArray();
@@ -31,8 +31,8 @@ public sealed partial class MainWindow
         string? link = null, bool asAlbum = false)
     {
         if (server is not { } api || rows.Length == 0) return;
-        if (api.LibraryOnly) throw new InvalidDataException("Dieser Server erlaubt nur die eigene Mediathek.");
-        if (rows.Length > 1 && !await Confirm($"{rows.Length} Titel auf den Server laden?", what + "\n\n" + Legal, "Laden")) return;
+        if (api.LibraryOnly) throw new InvalidDataException(Lang.T("Dieser Server erlaubt nur die eigene Mediathek."));
+        if (rows.Length > 1 && !await Confirm(Lang.F("{0} Titel auf den Server laden?", rows.Length), what + "\n\n" + Legal, Lang.T("Laden"))) return;
         var body = new Dictionary<string, object?>
         {
             ["songs"] = rows.Select(r => r.Data).ToArray(), ["skip_if_in_library"] = true,
@@ -45,8 +45,8 @@ public sealed partial class MainWindow
         var count = result.Int("count", rows.Length);
         if (count > 0) Sent(rows);
         Message(Notice, count > 0
-            ? (count == 1 ? "Wird auf den Server geladen · " + what : $"{count} Titel werden auf den Server geladen · " + what) + " · Fortschritt unter „Downloads“"
-            : "Das ist schon alles in deiner Mediathek.");
+            ? (count == 1 ? Lang.T("Wird auf den Server geladen · ") + what : Lang.F("{0} Titel werden auf den Server geladen · ", count) + what) + Lang.T(" · Fortschritt unter „Downloads“")
+            : Lang.T("Das ist schon alles in deiner Mediathek."));
     }
 
     private async Task BuyLinks(string artist, string title, string album = "")
@@ -56,8 +56,8 @@ public sealed partial class MainWindow
         var panel = new StackPanel { Spacing = 4 };
         foreach (var (name, address) in Links(data.Obj("links")))
             panel.Children.Add(new HyperlinkButton { Content = name, NavigateUri = address });
-        if (panel.Children.Count == 0) panel.Children.Add(new TextBlock { Text = "Keine Angebote gefunden." });
-        await ShowDialog("Kaufen · " + title, Scrolling(panel, 420), null, "Schließen");
+        if (panel.Children.Count == 0) panel.Children.Add(new TextBlock { Text = Lang.T("Keine Angebote gefunden.") });
+        await ShowDialog(Lang.T("Kaufen · ") + title, Scrolling(panel, 420), null, Lang.T("Schließen"));
     }
 
     // Verweise kommen als Liste oder als Zuordnung Name → Adresse.
@@ -109,12 +109,12 @@ public sealed partial class MainWindow
 
     private (string, Func<Task>)[] EntryMenu(CatalogEntry entry) =>
     [
-        ("Als Nächstes spielen", () => { AddQueue(StreamTrack(entry), true); return Task.CompletedTask; }),
-        ("In die Warteschlange", () => { AddQueue(StreamTrack(entry), false); return Task.CompletedTask; }),
-        ("Link zum Teilen kopieren", () => ShareTrack(entry.ToTrack())),
-        ("Zum Künstler", () => { Open(ArtistView(null, entry.By.Split(',')[0].Trim())); return Task.CompletedTask; }),
-        ("Ähnliche Titel", () => { Open(SimilarPage(entry.By.Split(',')[0].Trim(), entry.Name)); return Task.CompletedTask; }),
-        ("Kaufen", () => BuyLinks(entry.By, entry.Name, entry.Album)),
+        (Lang.T("Als Nächstes spielen"), () => { AddQueue(StreamTrack(entry), true); return Task.CompletedTask; }),
+        (Lang.T("In die Warteschlange"), () => { AddQueue(StreamTrack(entry), false); return Task.CompletedTask; }),
+        (Lang.T("Link zum Teilen kopieren"), () => ShareTrack(entry.ToTrack())),
+        (Lang.T("Zum Künstler"), () => { Open(ArtistView(null, entry.By.Split(',')[0].Trim())); return Task.CompletedTask; }),
+        (Lang.T("Ähnliche Titel"), () => { Open(SimilarPage(entry.By.Split(',')[0].Trim(), entry.Name)); return Task.CompletedTask; }),
+        (Lang.T("Kaufen"), () => BuyLinks(entry.By, entry.Name, entry.Album)),
         .. BlockEntry(Names(entry).FirstOrDefault()) is { } block ? [block] : Array.Empty<(string, Func<Task>)>()
     ];
 
@@ -122,13 +122,13 @@ public sealed partial class MainWindow
     private void ReleaseRail(PageKit kit, string artist, string title, JsonElement[] releases)
     {
         UIElement[] actions = releases.Length <= 8 ? [] :
-            [kit.Button($"Alle {releases.Length} anzeigen", () => { Open(ReleasesView(artist, title, releases)); return Task.CompletedTask; })];
+            [kit.Button(Lang.F("Alle {0} anzeigen", releases.Length), () => { Open(ReleasesView(artist, title, releases)); return Task.CompletedTask; })];
         kit.Rail(title, releases.Select(AlbumTile), actions);
     }
 
     private View ReleasesView(string artist, string title, JsonElement[] releases) => new("Discover", kit =>
     {
-        kit.Title(title, releases.Length + " Veröffentlichungen", artist.ToUpperInvariant());
+        kit.Title(title, Lang.F("{0} Veröffentlichungen", releases.Length), artist.ToUpperInvariant());
         kit.Wall(releases.Select(AlbumTile));
         return Task.CompletedTask;
     });
@@ -160,7 +160,7 @@ public sealed partial class MainWindow
         var id = artist.Str("deezer_id", artist.Str("source") == "youtube" ? "" : artist.Str("artist_id"));
         var fans = artist.Num("fans");
         var because = artist.Strings("because");
-        return new Tile(name, because.Length > 0 ? "Weil du " + because[0] + " hörst" : fans > 0 ? $"{fans:N0} Fans" : "Künstler",
+        return new Tile(name, because.Length > 0 ? Lang.F("Weil du {0} hörst", because[0]) : fans > 0 ? Lang.F("{0:N0} Fans", fans) : Lang.T("Künstler"),
             artist.Str("cover_url", artist.Str("picture_url")),
             () => { Open(ArtistView(id.Length > 0 && id.All(char.IsDigit) ? id : null, name)); return Task.CompletedTask; }, Round: true,
             OnServer: FindArtist(name) != null,
@@ -180,7 +180,7 @@ public sealed partial class MainWindow
     private async Task PlayLink(string url, string name)
     {
         if (server is not { } api) return;
-        Message(Notice, "Wird geladen …");
+        Message(Notice, Lang.T("Wird geladen …"));
         var data = await api.Get("api/url/resolve?url=" + Downtify.Q(url), lifetime.Token);
         if (api != server) return;
         var rows = await FindOnServer(Entries(data.Items("tracks")), lifetime.Token);
@@ -198,11 +198,11 @@ public sealed partial class MainWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var box = new TextBox
         {
-            PlaceholderText = "Songs, Alben, Künstler oder einen Spotify-, YouTube-, Deezer- oder SoundCloud-Link einfügen",
+            PlaceholderText = Lang.T("Songs, Alben, Künstler oder einen Spotify-, YouTube-, Deezer- oder SoundCloud-Link einfügen"),
             Text = query, Padding = new Thickness(18, 11, 18, 9)
         }.Capsule();
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "Online suchen");
-        var search = new PillButton { Content = "Suchen", Style = (Style)Application.Current.Resources["Pill"], Padding = new Thickness(20, 0, 20, 0) };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, Lang.T("Online suchen"));
+        var search = new PillButton { Content = Lang.T("Suchen"), Style = (Style)Application.Current.Resources["Pill"], Padding = new Thickness(20, 0, 20, 0) };
         void Start() { if (box.Text.Trim().Length > 0) OpenOnline(box.Text.Trim()); }
         box.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; Start(); } };
         search.Click += (_, _) => Start();
@@ -222,7 +222,7 @@ public sealed partial class MainWindow
 
     private View DiscoverView() => new("Discover", async kit =>
     {
-        kit.Title("Entdecken", "Charts und Empfehlungen. Alles hier kannst du sofort hören oder auf deinen Server laden.");
+        kit.Title(Lang.T("Entdecken"), Lang.T("Charts und Empfehlungen. Alles hier kannst du sofort hören oder auf deinen Server laden."));
         kit.Add((FrameworkElement)OnlineBox(""));
         var profile = artists.Select(a => new { name = a.Name, tracks = a.Tracks.Length, liked = a.Tracks.Count(t => likes.Contains(t.Id)) }).ToArray();
         var savedTask = RefreshSaved(kit.Ct);
@@ -237,34 +237,34 @@ public sealed partial class MainWindow
         var tracks = await FindOnServer(Entries(chart.Items("tracks")), kit.Ct);
         if (tracks.Length > 0)
         {
-            kit.Heading("Aktuelle Charts",
-                kit.Button("Abspielen", () => { PlayEntries(tracks, queue.Shuffle ? -1 : 0, "Charts", () => Open(DiscoverView())); return Task.CompletedTask; }, "\uF5B0", true),
-                kit.Button("Alle zeigen", () => { Open(ChartView(tracks)); return Task.CompletedTask; }));
+            kit.Heading(Lang.T("Aktuelle Charts"),
+                kit.Button(Lang.T("Abspielen"), () => { PlayEntries(tracks, queue.Shuffle ? -1 : 0, "Charts", () => Open(DiscoverView())); return Task.CompletedTask; }, "\uF5B0", true),
+                kit.Button(Lang.T("Alle zeigen"), () => { Open(ChartView(tracks)); return Task.CompletedTask; }));
             OnlineSongs(kit, tracks.Take(8).ToArray(), "Charts", () => Open(DiscoverView()), numbered: true, ahead: 1);
         }
-        else kit.Note("Die Charts sind gerade nicht erreichbar. Der Server braucht dafür Internet.", true);
+        else kit.Note(Lang.T("Die Charts sind gerade nicht erreichbar. Der Server braucht dafür Internet."), true);
         // Die „Für dich“-Reihen brauchen am längsten: Ihr Platz steht schon, alles darunter wartet nicht auf sie.
         var own = new StackPanel { Spacing = 14, Visibility = Visibility.Collapsed };
         kit.Add(own);
         foreach (var row in OnlineLinks.Rows)
         {
-            if (row.Title == "Nach Genre") GenreShelf(kit);
+            if (row.Title == Lang.T("Nach Genre")) GenreShelf(kit);
             var tiles = row.Lists.Select(PickedTile);
             // Die Charts von Deezer stehen bei den Top-Listen ganz vorn.
-            if (row.Title == "Top-Listen") tiles = Charts.Select(ChartTile).Concat(tiles);
+            if (row.Title == Lang.T("Top-Listen")) tiles = Charts.Select(ChartTile).Concat(tiles);
             kit.Rail(row.Title, tiles);
         }
-        kit.Rail("Beliebte Playlists", chart.Items("playlists").Select(PlaylistTile));
-        kit.Rail("Beliebte Alben", chart.Items("albums").Select(AlbumTile));
-        kit.Rail("Beliebte Künstler", chart.Items("artists").Select(ArtistTile));
+        kit.Rail(Lang.T("Beliebte Playlists"), chart.Items("playlists").Select(PlaylistTile));
+        kit.Rail(Lang.T("Beliebte Alben"), chart.Items("albums").Select(AlbumTile));
+        kit.Rail(Lang.T("Beliebte Künstler"), chart.Items("artists").Select(ArtistTile));
         if (peopleTask == null || moreTask == null) return;
         var forYou = new PageKit(this, own, kit.Api, kit.Ct);
         var people = await peopleTask;
-        forYou.Rail("Für dich: Künstler", people.Items("artists").Select(ArtistTile));
+        forYou.Rail(Lang.T("Für dich: Künstler"), people.Items("artists").Select(ArtistTile));
         own.Visibility = V(own.Children.Count > 0);
         var more = await moreTask;
-        forYou.Rail("Für dich: Ähnliche Alben", more.Items("albums").Select(AlbumTile));
-        forYou.Rail("Mehr von deinen Künstlern", more.Items("more_albums").Select(AlbumTile));
+        forYou.Rail(Lang.T("Für dich: Ähnliche Alben"), more.Items("albums").Select(AlbumTile));
+        forYou.Rail(Lang.T("Mehr von deinen Künstlern"), more.Items("more_albums").Select(AlbumTile));
         own.Visibility = V(own.Children.Count > 0);
     });
 
@@ -278,7 +278,7 @@ public sealed partial class MainWindow
     // Die Genre-Mixe mit dem Plus. Kommt ein Genre dazu oder geht eines, baut sich nur diese Reihe neu.
     private void GenreShelf(PageKit kit)
     {
-        kit.Heading("Genre-Mixe");
+        kit.Heading(Lang.T("Genre-Mixe"));
         var shelf = kit.Add(new StackPanel());
         void Draw()
         {
@@ -299,25 +299,25 @@ public sealed partial class MainWindow
 
     private View ChartView(CatalogEntry[] tracks) => new("Discover", kit =>
     {
-        kit.Title("Aktuelle Charts", tracks.Length + " Titel");
+        kit.Title(Lang.T("Aktuelle Charts"), Lang.F("{0} Titel", tracks.Length));
         kit.Actions(
             kit.Play(() => PlayEntries(tracks, 0, "Charts", () => Open(ChartView(tracks)))),
             kit.Shuffle(() => { SetShuffle(true); PlayEntries(tracks, -1, "Charts", () => Open(ChartView(tracks))); }),
-            kit.Button("Alle laden", () => Download(tracks, "Aktuelle Charts"), Icons.ToServer));
+            kit.Button(Lang.T("Alle laden"), () => Download(tracks, Lang.T("Aktuelle Charts")), Icons.ToServer));
         OnlineSongs(kit, tracks, "Charts", () => Open(ChartView(tracks)), numbered: true);
         return Task.CompletedTask;
     });
 
     private View SimilarPage(string artist, string title) => new("Discover", async kit =>
     {
-        kit.Title("Ähnlich wie " + title).Children.Add(ByLine([artist], size: 14));
+        kit.Title(Lang.T("Ähnlich wie ") + title).Children.Add(ByLine([artist], size: 14));
         var data = await kit.Api.Get($"api/similar/tracks?artist={Downtify.Q(artist)}&track={Downtify.Q(title)}&limit=30", kit.Ct);
         var rows = await FindOnServer(Allowed(Entries(data.Items("tracks"))), kit.Ct);
-        if (rows.Length == 0) { kit.Note("Keine ähnlichen Titel gefunden."); return; }
+        if (rows.Length == 0) { kit.Note(Lang.T("Keine ähnlichen Titel gefunden.")); return; }
         kit.Actions(
-            kit.Play(() => PlayEntries(rows, 0, "Ähnlich wie " + title, () => Open(SimilarPage(artist, title)))),
-            kit.Button("Alle laden", () => Download(rows, "Ähnlich wie " + title), Icons.ToServer));
-        OnlineSongs(kit, rows, "Ähnlich wie " + title, () => Open(SimilarPage(artist, title)));
+            kit.Play(() => PlayEntries(rows, 0, Lang.T("Ähnlich wie ") + title, () => Open(SimilarPage(artist, title)))),
+            kit.Button(Lang.T("Alle laden"), () => Download(rows, Lang.T("Ähnlich wie ") + title), Icons.ToServer));
+        OnlineSongs(kit, rows, Lang.T("Ähnlich wie ") + title, () => Open(SimilarPage(artist, title)));
     });
 
     // ---------- Playlists bei Deezer ----------
@@ -331,7 +331,7 @@ public sealed partial class MainWindow
 
     private Tile DeezerTile(DeezerPlaylist list)
     {
-        var count = list.Tracks == 1 ? "1 Titel" : list.Tracks + " Titel";
+        var count = list.Tracks == 1 ? Lang.T("1 Titel") : list.Tracks + Lang.T(" Titel");
         return new Tile(list.Name, list.Owner.Length > 0 ? count + " · " + list.Owner : count, list.Cover,
             () => { Open(LinkView(list.Url)); return Task.CompletedTask; }, async () => await PlayLink(list.Url, list.Name));
     }
@@ -345,45 +345,45 @@ public sealed partial class MainWindow
         var data = await kit.Api.Get("api/url/resolve?url=" + Downtify.Q(url), kit.Ct);
         await savedTask;
         var kind = data.Str("kind");
-        var name = data.Str("name", "Ohne Namen");
+        var name = data.Str("name", Lang.T("Ohne Namen"));
         var cover = data.Str("cover_url");
         var rows = await FindOnServer(Entries(data.Items("tracks")), kit.Ct);
         var releases = data.Items("albums");
         if (kind == "artist")
         {
-            kit.Hero("KÜNSTLER", name, data.Str("subtitle"), cover, true,
-                kit.Button("Beobachten", () => AddWatch(url, "artist", name), "\uE7B3", true),
-                kit.Button("Alle Veröffentlichungen laden", () => DownloadReleases(name, releases.Select(a => a.Str("url")).ToArray()), Icons.ToServer, enabled: releases.Length > 0));
+            kit.Hero(Lang.T("KÜNSTLER"), name, data.Str("subtitle"), cover, true,
+                kit.Button(Lang.T("Beobachten"), () => AddWatch(url, "artist", name), "\uE7B3", true),
+                kit.Button(Lang.T("Alle Veröffentlichungen laden"), () => DownloadReleases(name, releases.Select(a => a.Str("url")).ToArray()), Icons.ToServer, enabled: releases.Length > 0));
             var top = await Optional(kit.Api.Get("api/artists/top_songs/url?url=" + Downtify.Q(url), kit.Ct), kit.Ct);
             var songs = await FindOnServer(Entries(top.Items("songs")), kit.Ct);
             if (songs.Length > 0)
             {
-                kit.Heading("Beliebte Titel", kit.Button("Abspielen", () => { PlayEntries(songs, 0, name, () => Open(LinkView(url))); return Task.CompletedTask; }, "\uF5B0", true));
+                kit.Heading(Lang.T("Beliebte Titel"), kit.Button(Lang.T("Abspielen"), () => { PlayEntries(songs, 0, name, () => Open(LinkView(url))); return Task.CompletedTask; }, "\uF5B0", true));
                 OnlineSongs(kit, songs, name, () => Open(LinkView(url)));
             }
-            ReleaseRail(kit, name, "Veröffentlichungen", releases);
+            ReleaseRail(kit, name, Lang.T("Veröffentlichungen"), releases);
             return;
         }
-        var label = kind switch { "album" => "ALBUM", "playlist" => "PLAYLIST", _ => "TITEL" };
-        var owned = OnServerCount(rows) is var have && have > 0 ? have + " auf deinem Server" : "";
-        var subtitle = string.Join(" · ", new[] { data.Str("subtitle"), data.Str("year"), rows.Length == 1 ? "1 Titel" : rows.Length + " Titel", owned }.Where(x => x.Length > 0));
+        var label = kind switch { "album" => "ALBUM", "playlist" => "PLAYLIST", _ => Lang.T("TITEL") };
+        var owned = OnServerCount(rows) is var have && have > 0 ? have + Lang.T(" auf deinem Server") : "";
+        var subtitle = string.Join(" · ", new[] { data.Str("subtitle"), data.Str("year"), rows.Length == 1 ? Lang.T("1 Titel") : rows.Length + Lang.T(" Titel"), owned }.Where(x => x.Length > 0));
         var actions = new List<UIElement>
         {
             kit.Play(() => PlayEntries(rows, queue.Shuffle ? -1 : 0, name, () => Open(LinkView(url))), rows.Length > 0),
             kit.Shuffle(() => { SetShuffle(true); PlayEntries(rows, -1, name, () => Open(LinkView(url))); }, rows.Length > 1),
-            kit.Button(kind == "track" ? "Laden" : "Alles laden",
+            kit.Button(kind == "track" ? Lang.T("Laden") : Lang.T("Alles laden"),
                 () => kind == "playlist" ? Download(rows, name, name, cover.Length > 0 ? cover : null, url) : Download(rows, name, asAlbum: kind == "album"),
                 Icons.ToServer, enabled: rows.Length > 0)
         };
-        if (kind == "playlist") actions.Add(kit.Button("Beobachten", () => AddWatch(url, "playlist", name), "\uE7B3"));
+        if (kind == "playlist") actions.Add(kit.Button(Lang.T("Beobachten"), () => AddWatch(url, "playlist", name), "\uE7B3"));
         if (kind is "playlist" or "album" && Bookmarks != null && OnlineLinks.Normalize(url) is { } link)
             actions.Add(SaveButton(kit, new(link, name, cover.Length > 0 ? cover : rows.FirstOrDefault()?.Cover ?? "")));
         // Bei Alben und Titeln steht vorn der Künstler, bei Playlists nur, wer sie angelegt hat.
         var by = kind == "playlist" ? [] : Names(data.Str("subtitle"));
         var head = kit.Hero(label, name, by.Length > 0 ? "" : subtitle, cover.Length > 0 ? cover : rows.FirstOrDefault()?.Cover, false, actions.ToArray());
         if (by.Length > 0)
-            head.Children.Insert(2, ByLine(by, rest: string.Join(" · ", new[] { data.Str("year"), rows.Length == 1 ? "1 Titel" : rows.Length + " Titel", owned }.Where(x => x.Length > 0)), size: 14));
-        if (rows.Length == 0) kit.Note("Unter diesem Link wurden keine Titel gefunden.");
+            head.Children.Insert(2, ByLine(by, rest: string.Join(" · ", new[] { data.Str("year"), rows.Length == 1 ? Lang.T("1 Titel") : rows.Length + Lang.T(" Titel"), owned }.Where(x => x.Length > 0)), size: 14));
+        if (rows.Length == 0) kit.Note(Lang.T("Unter diesem Link wurden keine Titel gefunden."));
         OnlineSongs(kit, rows, name, () => Open(LinkView(url)), numbered: rows.Length > 1);
     });
 
@@ -391,11 +391,11 @@ public sealed partial class MainWindow
     private async Task DownloadReleases(string artist, string[] urls)
     {
         if (server is not { } api || urls.Length == 0) return;
-        if (!await Confirm($"{urls.Length} Veröffentlichungen laden?", "Alle Alben und Singles von " + artist + " kommen auf den Server. Schon vorhandene Titel werden übersprungen.\n\n" + Legal, "Laden")) return;
+        if (!await Confirm(Lang.F("{0} Veröffentlichungen laden?", urls.Length), Lang.T("Alle Alben und Singles von ") + artist + Lang.T(" kommen auf den Server. Schon vorhandene Titel werden übersprungen.\n\n") + Legal, Lang.T("Laden"))) return;
         int count = 0, failed = 0;
         for (var i = 0; i < urls.Length; i++)
         {
-            Message(Notice, $"Wird vorbereitet · {i + 1} von {urls.Length}");
+            Message(Notice, Lang.F("Wird vorbereitet · {0} von {1}", i + 1, urls.Length));
             try
             {
                 var data = await api.Get("api/url/resolve?url=" + Downtify.Q(urls[i]), lifetime.Token);
@@ -409,7 +409,7 @@ public sealed partial class MainWindow
             catch (ApiException) { failed++; }
             if (api != server) return;
         }
-        Message(Notice, $"{count} Titel werden auf den Server geladen" + (failed > 0 ? $" · {failed} Veröffentlichungen nicht erreichbar" : ""));
+        Message(Notice, Lang.F("{0} Titel werden auf den Server geladen", count) + (failed > 0 ? Lang.F(" · {0} Veröffentlichungen nicht erreichbar", failed) : ""));
     }
 
     private Task FindAlbumOnline(Shelf item) => FindAlbumOnline(item.Subtitle, item.Name);

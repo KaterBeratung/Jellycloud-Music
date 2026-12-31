@@ -12,7 +12,7 @@ public static class Fade
         double.IsFinite(seconds) ? Math.Clamp(Math.Round(seconds / Step, MidpointRounding.AwayFromZero) * Step, 0, Longest) : 0;
 
     public static string Label(double seconds) =>
-        seconds <= 0 ? "Aus" : seconds.ToString("0.#", CultureInfo.GetCultureInfo("de-DE")) + " s";
+        seconds <= 0 ? Lang.T("Aus") : seconds.ToString("0.#", Lang.Culture) + " s";
 
     // Titel, die kürzer als die doppelte Blende sind, wechseln wie bisher.
     public static bool Fits(double fade, double duration) => fade > 0 && duration >= 2 * fade;

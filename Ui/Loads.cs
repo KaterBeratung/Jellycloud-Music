@@ -95,7 +95,7 @@ public sealed partial class MainWindow
         {
             var (there, busy) = (Arrived(entry), Sending(entry));
             button.Content = there ? ServerMark() : busy ? Icons.Ring() : Icons.Make(Icons.ToServer, size);
-            Label(button, there ? "Auf deinem Server" : busy ? "Wird auf den Server geladen …" : Icons.ServerText);
+            Label(button, there ? Lang.T("Auf deinem Server") : busy ? Lang.T("Wird auf den Server geladen …") : Icons.ServerText);
             button.Opacity = !quiet || over || there || busy ? 1 : 0;
         }
         button.Click += (_, _) => { if (!Arrived(entry) && !Sending(entry)) Run(() => Download([entry], entry.Name), button); };

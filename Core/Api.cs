@@ -29,7 +29,7 @@ public sealed partial class Downtify
         var cookie = response.Headers.TryGetValues("Set-Cookie", out var values)
             ? values.Select(v => Regex.Match(v, "^downtify_session=([^;]+)")).FirstOrDefault(m => m.Success)?.Groups[1].Value
             : null;
-        if (string.IsNullOrEmpty(cookie)) throw new ApiException(HttpStatusCode.Unauthorized, "Der Server hat keine Sitzung ausgestellt.");
+        if (string.IsNullOrEmpty(cookie)) throw new ApiException(HttpStatusCode.Unauthorized, Lang.T("Der Server hat keine Sitzung ausgestellt."));
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
         Current = Current! with { Web = cookie, Role = body.Obj("user").Str("role") };
     }
@@ -166,39 +166,39 @@ public sealed partial class Downtify
         if (status == HttpStatusCode.Unauthorized)
         {
             // Nur die Web-Sitzung ist abgelaufen, die App bleibt angemeldet.
-            if (session) { ForgetWeb(); throw new ApiException(status, "Die Anmeldung für die Verwaltung ist abgelaufen."); }
+            if (session) { ForgetWeb(); throw new ApiException(status, Lang.T("Die Anmeldung für die Verwaltung ist abgelaufen.")); }
             if (response.RequestMessage?.RequestUri?.AbsolutePath.EndsWith("/api/auth/login") == true)
-                throw new ApiException(status, "Benutzername oder Passwort ist falsch.");
-            throw new HttpRequestException("Abgemeldet", null, status);
+                throw new ApiException(status, Lang.T("Benutzername oder Passwort ist falsch."));
+            throw new HttpRequestException(Lang.T("Abgemeldet"), null, status);
         }
         throw new ApiException(status, Explain(status, code, detail), code);
     }
 
     private static string Explain(HttpStatusCode status, string? code, string? detail) => code switch
     {
-        "trash_not_configured" => "Der Papierkorb ist auf dem Server nicht eingerichtet.",
-        "admin_required" => "Das darf nur ein Administrator.",
-        "track_is_playing" => "Der Titel wird gerade abgespielt.",
-        "trash_confirmation_required" => "Auf diesem Server wird über den Papierkorb gelöscht.",
-        "preview_busy" => "Der Papierkorb ist gerade beschäftigt.",
-        "item_not_found" => "Ein Titel ist auf dem Server nicht mehr vorhanden.",
-        "unsupported_collection" => "Titel aus diesem Ordner nimmt der Papierkorb nicht an.",
-        "operation_already_pending" => "Für diese Titel läuft schon ein Vorgang.",
-        "library_task_active" => "Gerade läuft eine andere Aufgabe in der Mediathek.",
-        "wanted_busy" => "Es läuft bereits eine Suche oder ein Download.",
-        "confirmation_expired" or "confirmation_invalid" => "Die Bestätigung ist abgelaufen. Bitte noch einmal.",
-        "file_changed" => "Die Datei hat sich inzwischen geändert.",
-        "formats_none" => "Für diese Formate gibt es nichts umzuwandeln. MP3 ist das Zielformat.",
-        "dedupe_rescan" => "Bitte zuerst die Gesundheitsprüfung noch einmal starten.",
-        "doctor_busy" => "Es läuft bereits eine Prüfung.",
-        "navidrome_off" or "navidrome_not_configured" => "Navidrome ist auf dem Server nicht eingerichtet.",
+        "trash_not_configured" => Lang.T("Der Papierkorb ist auf dem Server nicht eingerichtet."),
+        "admin_required" => Lang.T("Das darf nur ein Administrator."),
+        "track_is_playing" => Lang.T("Der Titel wird gerade abgespielt."),
+        "trash_confirmation_required" => Lang.T("Auf diesem Server wird über den Papierkorb gelöscht."),
+        "preview_busy" => Lang.T("Der Papierkorb ist gerade beschäftigt."),
+        "item_not_found" => Lang.T("Ein Titel ist auf dem Server nicht mehr vorhanden."),
+        "unsupported_collection" => Lang.T("Titel aus diesem Ordner nimmt der Papierkorb nicht an."),
+        "operation_already_pending" => Lang.T("Für diese Titel läuft schon ein Vorgang."),
+        "library_task_active" => Lang.T("Gerade läuft eine andere Aufgabe in der Mediathek."),
+        "wanted_busy" => Lang.T("Es läuft bereits eine Suche oder ein Download."),
+        "confirmation_expired" or "confirmation_invalid" => Lang.T("Die Bestätigung ist abgelaufen. Bitte noch einmal."),
+        "file_changed" => Lang.T("Die Datei hat sich inzwischen geändert."),
+        "formats_none" => Lang.T("Für diese Formate gibt es nichts umzuwandeln. MP3 ist das Zielformat."),
+        "dedupe_rescan" => Lang.T("Bitte zuerst die Gesundheitsprüfung noch einmal starten."),
+        "doctor_busy" => Lang.T("Es läuft bereits eine Prüfung."),
+        "navidrome_off" or "navidrome_not_configured" => Lang.T("Navidrome ist auf dem Server nicht eingerichtet."),
         _ => status switch
         {
-            HttpStatusCode.Forbidden => detail == "This needs an admin" ? "Das darf nur ein Administrator."
-                : detail == "This needs a signed-in browser" ? "Dafür bitte mit Passwort anmelden." : "Dafür fehlen die Rechte." ,
-            HttpStatusCode.TooManyRequests => "Zu viele Versuche. Bitte warte einen Moment.",
-            (HttpStatusCode)507 => "Dein Speicherkontingent auf dem Server ist voll.",
-            _ => string.IsNullOrWhiteSpace(detail ?? code) ? $"Der Server antwortet mit HTTP {(int)status}." : "Server: " + (detail ?? code)
+            HttpStatusCode.Forbidden => detail == "This needs an admin" ? Lang.T("Das darf nur ein Administrator.")
+                : detail == "This needs a signed-in browser" ? Lang.T("Dafür bitte mit Passwort anmelden.") : Lang.T("Dafür fehlen die Rechte.") ,
+            HttpStatusCode.TooManyRequests => Lang.T("Zu viele Versuche. Bitte warte einen Moment."),
+            (HttpStatusCode)507 => Lang.T("Dein Speicherkontingent auf dem Server ist voll."),
+            _ => string.IsNullOrWhiteSpace(detail ?? code) ? Lang.F("Der Server antwortet mit HTTP {0}.", (int)status) : "Server: " + (detail ?? code)
         }
     };
 }

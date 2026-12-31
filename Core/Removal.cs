@@ -43,7 +43,7 @@ public sealed partial class Downtify
         }
         var confirmation = state.Obj("preview").Str("confirmation");
         if (confirmation.Length == 0)
-            return new([], 0, batch.Select(t => (t, "Der Papierkorb ist gerade beschäftigt.")).ToArray());
+            return new([], 0, batch.Select(t => (t, Lang.T("Der Papierkorb ist gerade beschäftigt."))).ToArray());
         await Post("api/v1/library/trash/confirm", new { confirmation }, ct);
         return new(batch, 0, []);
     });
@@ -63,9 +63,9 @@ public sealed partial class Downtify
             else if (result.Bool("released")) { gone.Add(track); released++; }
             else failed.Add((track, result.Str("error") switch
             {
-                "Only an admin or whoever downloaded it can delete this song" => "Das darf nur ein Administrator oder wer den Titel geladen hat.",
-                "File not found" => "Die Datei ist nicht mehr da.",
-                "" => "Der Server hat den Titel nicht gelöscht.",
+                "Only an admin or whoever downloaded it can delete this song" => Lang.T("Das darf nur ein Administrator oder wer den Titel geladen hat."),
+                "File not found" => Lang.T("Die Datei ist nicht mehr da."),
+                "" => Lang.T("Der Server hat den Titel nicht gelöscht."),
                 var other => "Server: " + other
             }));
         }
@@ -93,14 +93,14 @@ public sealed partial class Downtify
             catch (ApiException ex) when (ex.Status != HttpStatusCode.Unauthorized || gone.Count > 0)
             {
                 var reason = ex.Code == "track_is_playing"
-                    ? "Einer der Titel wird gerade abgespielt, vielleicht auf einem anderen Gerät." : ex.Message;
+                    ? Lang.T("Einer der Titel wird gerade abgespielt, vielleicht auf einem anderen Gerät.") : ex.Message;
                 failed.AddRange(batch.Select(t => (t, reason)));
                 stop = ex.Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;
             }
             catch (Exception ex) when (!ct.IsCancellationRequested && gone.Count > 0
                 && ex is HttpRequestException or OperationCanceledException or IOException or JsonException)
             {
-                failed.AddRange(batch.Select(t => (t, "Der Server ist nicht erreichbar.")));
+                failed.AddRange(batch.Select(t => (t, Lang.T("Der Server ist nicht erreichbar."))));
                 stop = true;
             }
             done += batch.Length;

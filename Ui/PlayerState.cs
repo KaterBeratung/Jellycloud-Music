@@ -58,7 +58,7 @@ public sealed partial class MainWindow
         {
             icon.Glyph = pause ? "\uF8AE" : "\uF5B0";
             icon.Margin = new Thickness(pause ? 0 : 2, 0, 0, 0);
-            Label(button, pause ? "Pause" : "Abspielen");
+            Label(button, pause ? "Pause" : Lang.T("Abspielen"));
         }
         var here = playing && playSource?.Key == PageKey;
         Round(PlayAllIcon, PlayAll, here);
@@ -76,10 +76,10 @@ public sealed partial class MainWindow
         var smart = queue.Smart && SmartFits(queue.Current);
         Shuffle.IsActive = queue.Shuffle;
         Shuffle.Sparkle = smart;
-        Label(Shuffle, smart ? "Smarte Wiedergabe an" : queue.Shuffle ? "Zufallswiedergabe an" : "Zufallswiedergabe aus");
+        Label(Shuffle, smart ? Lang.T("Smarte Wiedergabe an") : queue.Shuffle ? Lang.T("Zufallswiedergabe an") : Lang.T("Zufallswiedergabe aus"));
         Repeat.ActiveGlyph = repeatMode == 2 ? "\uE8ED" : "\uE8EE";
         Repeat.IsActive = repeatMode != 0;
-        Label(Repeat, repeatMode switch { 1 => "Warteschlange wird wiederholt", 2 => "Titel wird wiederholt", _ => "Wiederholung aus" });
+        Label(Repeat, repeatMode switch { 1 => Lang.T("Warteschlange wird wiederholt"), 2 => Lang.T("Titel wird wiederholt"), _ => Lang.T("Wiederholung aus") });
     }
 
     private void SetShuffle(bool on)

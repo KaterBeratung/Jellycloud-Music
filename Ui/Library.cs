@@ -20,7 +20,7 @@ public sealed partial class MainWindow
         };
         // Auf hellen Covern hebt ein dunkler Ring den Haken ab.
         if (onCover) { mark.BorderThickness = new Thickness(2); mark.BorderBrush = Ink(12, 12, 16, 210); }
-        Label(mark, "Auf deinem Server");
+        Label(mark, Lang.T("Auf deinem Server"));
         return mark;
     }
 
@@ -75,7 +75,7 @@ public sealed partial class MainWindow
         button.IsEnabled = possible;
         button.IsActive = possible && offline!.Find(track) != null;
         button.Busy = possible && !button.IsActive && saving.Contains(track.Id);
-        Label(button, button.IsActive ? "Auf diesem PC gespeichert · Kopie entfernen" : button.Busy ? "Wird auf diesem PC gespeichert …" : Icons.PcText);
+        Label(button, button.IsActive ? Lang.T("Auf diesem PC gespeichert · Kopie entfernen") : button.Busy ? Lang.T("Wird auf diesem PC gespeichert …") : Icons.PcText);
     }
 
     private void RowSaveClick(object sender, RoutedEventArgs e)
@@ -97,19 +97,19 @@ public sealed partial class MainWindow
         }
         Option("Format", settings.ShowFormat, on => settings.ShowFormat = on);
         Option("Bitrate", settings.ShowBitrate, on => settings.ShowBitrate = on);
-        Option("Erscheinungsdatum", settings.ShowReleased, on => settings.ShowReleased = on);
+        Option(Lang.T("Erscheinungsdatum"), settings.ShowReleased, on => settings.ShowReleased = on);
         Option("Album", settings.ShowAlbum, on => settings.ShowAlbum = on);
-        Option("Hinzugefügt am", settings.ShowAdded, on => settings.ShowAdded = on);
-        Option("Knopf „Auf diesem PC speichern“", settings.ShowDownload, on => settings.ShowDownload = on);
+        Option(Lang.T("Hinzugefügt am"), settings.ShowAdded, on => settings.ShowAdded = on);
+        Option(Lang.T("Knopf „Auf diesem PC speichern“"), settings.ShowDownload, on => settings.ShowDownload = on);
         var button = new DropDownButton
         {
-            Content = "ANZEIGE", Flyout = menu, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Content = Lang.T("ANZEIGE"), Flyout = menu, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Background = Ink(0, 0, 0, 0), BorderThickness = new Thickness(0), Padding = new Thickness(12, 5, 12, 5),
             CornerRadius = new CornerRadius(14), Height = 28, Margin = new Thickness(0, 0, 0, 6),
             Foreground = (Brush)Application.Current.Resources["Muted"], HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center
         };
-        Label(button, "Angaben ein- oder ausblenden");
+        Label(button, Lang.T("Angaben ein- oder ausblenden"));
         return button;
     }
 
@@ -177,8 +177,8 @@ public sealed partial class MainWindow
     // Stammt die vorhandene Fassung von einem anderen Album, sagt der Knopf, von welchem.
     private static string ServerHint(CatalogEntry entry, Track known) =>
         known.Album.Length > 0 && SongIndex.Fold(known.Album) != SongIndex.Fold(entry.Album)
-            ? "Auf deinem Server, im Album „" + known.Album + "“ · abspielen"
-            : "Auf deinem Server · abspielen";
+            ? Lang.F("Auf deinem Server, im Album „{0}“ · abspielen", known.Album)
+            : Lang.T("Auf deinem Server · abspielen");
 
     // Eine Veröffentlichung gilt als vorhanden, wenn das Album da ist, bei Singles auch der Titel selbst.
     private bool OnServer(string name, string artist, string kind) =>
@@ -188,10 +188,10 @@ public sealed partial class MainWindow
     private Button OnServerRow(PageKit kit, Shelf local)
     {
         var records = local.Tracks.Select(t => t.Album).Where(a => a.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count();
-        var count = (local.Tracks.Length == 1 ? "1 Titel" : local.Tracks.Length + " Titel")
-            + (records == 0 ? "" : records == 1 ? " · 1 Album" : $" · {records} Alben");
+        var count = (local.Tracks.Length == 1 ? Lang.T("1 Titel") : local.Tracks.Length + Lang.T(" Titel"))
+            + (records == 0 ? "" : records == 1 ? Lang.T(" · 1 Album") : Lang.F(" · {0} Alben", records));
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
-        text.Children.Add(new TextBlock { Text = "Auf deinem Server", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        text.Children.Add(new TextBlock { Text = Lang.T("Auf deinem Server"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         text.Children.Add(new TextBlock { Text = count, FontSize = 13, Foreground = Muted });
 
         var grid = new Grid { ColumnSpacing = 12 };
@@ -210,7 +210,7 @@ public sealed partial class MainWindow
             Background = Ink(255, 255, 255, 14), MinWidth = 300, HorizontalAlignment = HorizontalAlignment.Left,
             HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, "Auf deinem Server: " + count);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, Lang.T("Auf deinem Server: ") + count);
         row.Click += (_, _) => Enter(local);
         return row;
     }

@@ -1,3 +1,4 @@
+using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Velopack;
@@ -64,14 +65,14 @@ public sealed partial class MainWindow
             if (manual)
             {
                 if (found != null) await OfferUpdate();
-                else await Inform("Kein Update verfügbar", "Jellycloud Music ist auf dem neuesten Stand.");
+                else await Inform(Lang.T("Kein Update verfügbar"), Lang.T("Jellycloud Music ist auf dem neuesten Stand."));
             }
         }
         catch
         {
             // Die automatische Suche bleibt ohne Netz still.
-            if (manual && !closed) await Inform("Suche fehlgeschlagen",
-                "GitHub ist nicht erreichbar. Bitte prüfe die Verbindung und versuche es später erneut.");
+            if (manual && !closed) await Inform(Lang.T("Suche fehlgeschlagen"),
+                Lang.T("GitHub ist nicht erreichbar. Bitte prüfe die Verbindung und versuche es später erneut."));
         }
         finally { checking = false; }
     }
@@ -82,26 +83,26 @@ public sealed partial class MainWindow
     {
         if (updates == null || available is not { } update || installing) return;
         var notes = update.TargetFullRelease.NotesMarkdown?.Trim();
-        var text = "Die App lädt das Update und startet danach neu. Eine laufende Wiedergabe wird beendet.";
+        var text = Lang.T("Die App lädt das Update und startet danach neu. Eine laufende Wiedergabe wird beendet.");
         if (!string.IsNullOrEmpty(notes)) text = notes + "\n\n" + text;
-        var dialog = NewDialog($"Version {update.TargetFullRelease.Version} installieren",
+        var dialog = NewDialog(Lang.F("Version {0} installieren", update.TargetFullRelease.Version),
             Scrolling(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, 320));
-        dialog.PrimaryButtonText = "Installieren";
-        dialog.CloseButtonText = "Später";
+        dialog.PrimaryButtonText = Lang.T("Installieren");
+        dialog.CloseButtonText = Lang.T("Später");
         dialog.DefaultButton = ContentDialogButton.Primary;
         try { if (await dialog.ShowAsync() != ContentDialogResult.Primary) return; }
         catch { return; } // Es ist schon ein anderer Dialog offen.
 
         installing = true;
         UpdateButton.IsEnabled = CheckItem.IsEnabled = WelcomeCheck.IsEnabled = SettingsCheck.IsEnabled = false;
-        UpdateLabel.Text = "Lädt …";
+        UpdateLabel.Text = Lang.T("Lädt …");
         try
         {
             await updates.DownloadUpdatesAsync(update, percent => DispatcherQueue.TryEnqueue(() =>
             {
-                if (installing && !closed) UpdateLabel.Text = $"Lädt {percent} %";
+                if (installing && !closed) UpdateLabel.Text = Lang.F("Lädt {0} %", percent);
             }), lifetime.Token);
-            UpdateLabel.Text = "Installiert …";
+            UpdateLabel.Text = Lang.T("Installiert …");
             // Velopack wartet, bis die App beendet ist, tauscht die Dateien und startet neu.
             updates.WaitExitThenApplyUpdates(update.TargetFullRelease);
             // Ein Neustart für ein Update ist kein Absturz, auch wenn die App gerade erst offen war.
@@ -115,15 +116,15 @@ public sealed partial class MainWindow
             if (closed) return;
             UpdateButton.IsEnabled = CheckItem.IsEnabled = WelcomeCheck.IsEnabled = SettingsCheck.IsEnabled = true;
             UpdateLabel.Text = $"Update {update.TargetFullRelease.Version}";
-            await Inform("Update fehlgeschlagen",
-                "Die neue Version konnte nicht geladen oder installiert werden. Die bisherige Version bleibt erhalten.");
+            await Inform(Lang.T("Update fehlgeschlagen"),
+                Lang.T("Die neue Version konnte nicht geladen oder installiert werden. Die bisherige Version bleibt erhalten."));
         }
     }
 
     private async Task Inform(string title, string text)
     {
         var dialog = NewDialog(title, new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
-        dialog.CloseButtonText = "Schließen";
+        dialog.CloseButtonText = Lang.T("Schließen");
         try { await dialog.ShowAsync(); }
         catch { /* Es ist schon ein anderer Dialog offen. */ }
     }

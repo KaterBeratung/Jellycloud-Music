@@ -93,7 +93,7 @@ public sealed partial class MainWindow
             var playing = Runs(entry);
             TitleColor(title, playing);
             sign(playing);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, playing ? "Läuft gerade" : "");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, playing ? Lang.T("Läuft gerade") : "");
         });
 
     private static void TitleColor(TextBlock title, bool playing)
@@ -167,7 +167,7 @@ public sealed partial class MainWindow
         button.Busy = !there && Sending(entry);
         button.Opacity = 1;
         button.IsEnabled = server is { LibraryOnly: false };
-        Label(button, there ? "Auf deinem Server" : button.Busy ? "Wird auf den Server geladen …" : Icons.ServerText);
+        Label(button, there ? Lang.T("Auf deinem Server") : button.Busy ? Lang.T("Wird auf den Server geladen …") : Icons.ServerText);
     }
 
     private void RowHeartClick(object sender, RoutedEventArgs e)
@@ -196,7 +196,7 @@ public sealed partial class MainWindow
         var date = DateTimeOffset.FromUnixTimeSeconds((long)added.Value).LocalDateTime.Date;
         return (DateTime.Today - date).Days switch
         {
-            <= 0 => "Heute", 1 => "Gestern", var days and < 31 => $"Vor {days} Tagen", _ => date.ToString("dd.MM.yyyy")
+            <= 0 => Lang.T("Heute"), 1 => Lang.T("Gestern"), var days and < 31 => Lang.F("Vor {0} Tagen", days), _ => date.ToString("d", Lang.Culture)
         };
     }
 
@@ -241,12 +241,12 @@ public sealed partial class MainWindow
             grid.Children.Add(button);
         }
         Cell(0, "#", SortKey.Default, side: HorizontalAlignment.Center);
-        Cell(1, "TITEL", SortKey.Title, 2);
-        Cell(3, "KÜNSTLER", SortKey.Artist);
+        Cell(1, Lang.T("TITEL"), SortKey.Title, 2);
+        Cell(3, Lang.T("KÜNSTLER"), SortKey.Artist);
         Cell(4, "ALBUM", SortKey.Album);
-        Cell(5, "ERSCHIENEN", SortKey.Released);
-        Cell(6, "HINZUGEFÜGT", SortKey.Added);
-        Cell(7, "LÄNGE", SortKey.Duration, side: HorizontalAlignment.Right);
+        Cell(5, Lang.T("ERSCHIENEN"), SortKey.Released);
+        Cell(6, Lang.T("HINZUGEFÜGT"), SortKey.Added);
+        Cell(7, Lang.T("LÄNGE"), SortKey.Duration, side: HorizontalAlignment.Right);
         var view = ViewMenu();
         Grid.SetColumn(view, 8);
         grid.Children.Add(view);
@@ -272,7 +272,7 @@ public sealed partial class MainWindow
             // Playlists sortieren nicht nach Dauer, dort ist der Kopf nur eine Überschrift.
             var sorts = !(key == SortKey.Duration && page == "Detail" && detail?.List != null);
             button.IsHitTestVisible = button.IsTabStop = sorts;
-            Label(button, !sorts ? "Länge" : "Sortieren nach " + (key == SortKey.Default ? "Standardreihenfolge" : text.ToLowerInvariant()));
+            Label(button, !sorts ? Lang.T("Länge") : Lang.T("Sortieren nach ") + (key == SortKey.Default ? Lang.T("Standardreihenfolge") : text.ToLowerInvariant()));
         }
     }
 }

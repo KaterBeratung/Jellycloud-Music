@@ -1,3 +1,4 @@
+using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -13,7 +14,7 @@ public sealed partial class MainWindow
 
     private bool dialogOpen;
 
-    private async Task<bool> ShowDialog(string title, object content, string? action, string close = "Abbrechen", bool danger = false)
+    private async Task<bool> ShowDialog(string title, object content, string? action, string? close = null, bool danger = false)
     {
         // Windows erlaubt nur einen Dialog gleichzeitig.
         if (dialogOpen) return false;
@@ -21,7 +22,7 @@ public sealed partial class MainWindow
         try
         {
             var dialog = NewDialog(title, content);
-            dialog.CloseButtonText = close;
+            dialog.CloseButtonText = close ?? Lang.T("Abbrechen");
             // Beim Löschen ist Abbrechen vorausgewählt.
             dialog.DefaultButton = action == null || danger ? ContentDialogButton.Close : ContentDialogButton.Primary;
             if (action != null) dialog.PrimaryButtonText = action;
@@ -71,20 +72,20 @@ public sealed partial class MainWindow
     // endgültig verloren geht. Der Name steht in den Einstellungen.
     private static readonly Dictionary<string, string> Skippable = new()
     {
-        ["trash"] = "In den Papierkorb", ["playlist"] = "Playlist löschen", ["watch"] = "Nicht mehr beobachten",
-        ["copy"] = "Lokale Kopie entfernen", ["offline"] = "Offline-Titel entfernen", ["queue"] = "Warteschlange leeren",
-        ["orphans"] = "Verwaiste Playlists entfernen"
+        ["trash"] = Lang.T("In den Papierkorb"), ["playlist"] = Lang.T("Playlist löschen"), ["watch"] = Lang.T("Nicht mehr beobachten"),
+        ["copy"] = Lang.T("Lokale Kopie entfernen"), ["offline"] = Lang.T("Offline-Titel entfernen"), ["queue"] = Lang.T("Warteschlange leeren"),
+        ["orphans"] = Lang.T("Verwaiste Playlists entfernen")
     };
 
     // Der Haken gilt nur, wenn man bestätigt. danger: Abbrechen ist vorausgewählt.
-    private async Task<bool> ConfirmOnce(string key, string title, string text, string action = "Löschen", bool danger = true)
+    private async Task<bool> ConfirmOnce(string key, string title, string text, string? action = null, bool danger = true)
     {
         if (settings.Unasked.Contains(key)) return true;
-        var never = new CheckBox { Content = "Nicht mehr anzeigen" };
+        var never = new CheckBox { Content = Lang.T("Nicht mehr anzeigen") };
         var panel = new StackPanel { Spacing = 12, Tag = FocusDefault };
         panel.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(never);
-        if (!await ShowDialog(title, panel, action, danger: danger)) return false;
+        if (!await ShowDialog(title, panel, action ?? Lang.T("Löschen"), danger: danger)) return false;
         if (never.IsChecked == true)
         {
             settings.Unasked.Add(key);
@@ -96,7 +97,7 @@ public sealed partial class MainWindow
     private void ShowAsking()
     {
         var off = Skippable.Where(x => settings.Unasked.Contains(x.Key)).Select(x => x.Value).ToArray();
-        AskHint.Text = off.Length == 0 ? "Alle sind eingeschaltet" : "Ausgeschaltet: " + string.Join(", ", off);
+        AskHint.Text = off.Length == 0 ? Lang.T("Alle sind eingeschaltet") : Lang.T("Ausgeschaltet: ") + string.Join(", ", off);
         AskAgainButton.IsEnabled = off.Length > 0;
     }
 
@@ -110,8 +111,8 @@ public sealed partial class MainWindow
     private Task<bool> Confirm(string title, string text, string action) =>
         ShowDialog(title, new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, action);
 
-    private Task<bool> ConfirmDelete(string title, string text, string action = "Löschen") =>
-        ShowDialog(title, new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, action, danger: true);
+    private Task<bool> ConfirmDelete(string title, string text, string? action = null) =>
+        ShowDialog(title, new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, action ?? Lang.T("Löschen"), danger: true);
 
     private async Task<string[]?> Ask(string title, string action, params Input[] inputs)
     {
@@ -143,13 +144,13 @@ public sealed partial class MainWindow
         return await ShowDialog(title, Scrolling(panel, 480), action) ? readers.Select(r => r()).ToArray() : null;
     }
 
-    private async Task<string?> Prompt(string title, string label, string value = "", string action = "Speichern", string placeholder = "")
+    private async Task<string?> Prompt(string title, string label, string value = "", string? action = null, string placeholder = "")
     {
-        var result = await Ask(title, action, new Input(label, value, placeholder));
+        var result = await Ask(title, action ?? Lang.T("Speichern"), new Input(label, value, placeholder));
         return result?[0] is { Length: > 0 } text ? text : null;
     }
 
     private Task Info(string title, string text) =>
         ShowDialog(title, Scrolling(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, 440),
-            null, "Schließen");
+            null, Lang.T("Schließen"));
 }

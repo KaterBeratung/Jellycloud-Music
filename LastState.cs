@@ -94,7 +94,7 @@ public sealed partial class MainWindow
             if (server != api || closed) return;
             if (api.ServerChanged || ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized }) { HandleError(ex); return; }
             missed = true;
-            why = (ex is InvalidDataException ? ex.Message : "Server nicht erreichbar") + " · gezeigt wird der letzte Stand";
+            why = (ex is InvalidDataException ? ex.Message : Lang.T("Server nicht erreichbar")) + Lang.T(" · gezeigt wird der letzte Stand");
         }
     }
 

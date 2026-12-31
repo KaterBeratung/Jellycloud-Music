@@ -14,7 +14,7 @@ public sealed partial class MainWindow
     private string? heartId;
 
     private static Shelf[] ShowShelves(Show[] data) =>
-        data.Select(s=>new Shelf(s.Name,s.EpisodeCount==1 ? "1 Folge" : s.EpisodeCount+" Folgen",[],Podcast:s)).ToArray();
+        data.Select(s=>new Shelf(s.Name,s.EpisodeCount==1 ? Lang.T("1 Folge") : s.EpisodeCount+Lang.T(" Folgen"),[],Podcast:s)).ToArray();
 
     private static bool SameLists(Playlist[] a, Playlist[] b) => a.Length==b.Length
         && a.Zip(b).All(p=>p.First.TrackIds.SequenceEqual(p.Second.TrackIds) && p.First with {TrackIds=[]} == p.Second with {TrackIds=[]});
@@ -38,15 +38,15 @@ public sealed partial class MainWindow
         {
             var ct=lifetime.Token;
             await Task.WhenAll(
-                Read("Favoriten",async()=>{var data=await api.Favorites(ct);if(server==api)likes=data.ToList();}),
+                Read(Lang.T("Favoriten"),async()=>{var data=await api.Favorites(ct);if(server==api)likes=data.ToList();}),
                 Read("Playlists",async()=>{var data=await api.Playlists(ct);if(server==api)playlists=data;}),
                 Read("Podcasts",async()=>{
                     var data=api.HasPodcasts ? await api.Podcasts(ct) : [];
                     if(server==api)shows=ShowShelves(data);
                 }),
-                Read("Musikvideos",async()=>{if(!api.LibraryOnly)await LoadVideos(api,ct); else if(server==api)videos=[];}),
-                Read("Gesperrte Künstler",()=>LoadBlocked(api,ct)),
-                Read("Künstlerfotos",()=>LoadArtistPhotos(api,ct)));
+                Read(Lang.T("Musikvideos"),async()=>{if(!api.LibraryOnly)await LoadVideos(api,ct); else if(server==api)videos=[];}),
+                Read(Lang.T("Gesperrte Künstler"),()=>LoadBlocked(api,ct)),
+                Read(Lang.T("Künstlerfotos"),()=>LoadArtistPhotos(api,ct)));
             if(server!=api || closed)return;
             if(redraw || !blockedKeys.SetEquals(oldBlocked) || !oldPhotos.SetEquals(artistPhotos.Select(p=>(p.Key,p.Value.Version))) ||!likes.SequenceEqual(oldLikes) || !SameLists(playlists,oldLists) || !videos.SequenceEqual(oldVideos)
                 || !shows.Select(s=>s.Podcast).SequenceEqual(oldShows.Select(s=>s.Podcast)))
@@ -57,7 +57,7 @@ public sealed partial class MainWindow
             _ = FollowWishes();
             mixReady=true;
             RefreshMixes();
-            if(errors.Count>0)Message(Notice,"Nicht geladen · "+string.Join(", ",errors));
+            if(errors.Count>0)Message(Notice,Lang.T("Nicht geladen · ")+string.Join(", ",errors));
         }
         finally {syncing=false;}
     }
@@ -68,19 +68,19 @@ public sealed partial class MainWindow
         try
         {
             var items=offline?.Read() ?? [];
-            if(items.Length==0){Message(LoginError,"Keine gespeicherten Titel vorhanden.");return;}
+            if(items.Length==0){Message(LoginError,Lang.T("Keine gespeicherten Titel vorhanden."));return;}
             offlineMode=true; ShowLibrary(items);
         }
-        catch {Message(LoginError,"Die lokalen Kopien konnten nicht gelesen werden.");}
+        catch {Message(LoginError,Lang.T("Die lokalen Kopien konnten nicht gelesen werden."));}
     }
 
     private async void NewPlaylist(object sender,RoutedEventArgs e)
     {
         var api=server;
-        var name=await Prompt(api==null?"Playlist für diese Sitzung":"Playlist erstellen","Name",action:"Erstellen",placeholder:"Meine Playlist");
+        var name=await Prompt(api==null?Lang.T("Playlist für diese Sitzung"):Lang.T("Playlist erstellen"),"Name",action:Lang.T("Erstellen"),placeholder:Lang.T("Meine Playlist"));
         if(name==null || api!=server)return;
         if(playlists.Any(p=>string.Equals(p.Name,name,StringComparison.OrdinalIgnoreCase)))
-        {Message(Notice,"Bitte wähle einen neuen, eindeutigen Namen.");return;}
+        {Message(Notice,Lang.T("Bitte wähle einen neuen, eindeutigen Namen."));return;}
         await ChangeList(name,null,false);
     }
     private async Task ChangeList(string name,Track? track,bool remove)
@@ -96,7 +96,7 @@ public sealed partial class MainWindow
                 if(track==null)await api.Create(name,lifetime.Token);
                 else
                 {
-                    var list=playlists.FirstOrDefault(p=>p.Name==name) ?? throw new InvalidDataException("Diese Playlist gibt es nicht mehr.");
+                    var list=playlists.FirstOrDefault(p=>p.Name==name) ?? throw new InvalidDataException(Lang.T("Diese Playlist gibt es nicht mehr."));
                     if(remove)await api.Remove(list,[(track.Id,occurrence)],lifetime.Token);
                     else await api.Add(list,[track.Id],lifetime.Token);
                 }
@@ -116,7 +116,7 @@ public sealed partial class MainWindow
                 playlists=playlists.Select(p=>p==old?p with {TrackIds=ids.ToArray()}:p).ToArray();
             }
             Reindex(); Render();
-            Message(Notice, track==null ? "Playlist erstellt · "+name : "Playlist aktualisiert · "+name);
+            Message(Notice, track==null ? Lang.T("Playlist erstellt · ")+name : Lang.T("Playlist aktualisiert · ")+name);
         }
         catch(Exception ex){if(server==api)HandleError(ex);}
         finally {editing=false;}
@@ -145,35 +145,35 @@ public sealed partial class MainWindow
         var station=t.Id=="radio:live";
         var own=t.InLibrary && !station;
         if(t.Podcast is {Filename:null})
-            Item("Folge auf den Server laden",Icons.ToServer,()=>DownloadEpisode(t,false));
+            Item(Lang.T("Folge auf den Server laden"),Icons.ToServer,()=>DownloadEpisode(t,false));
         else if(!current)
         {
-            Item("Als Nächstes spielen","\uE893",()=>AddQueue(t,true));
-            Item("Zur Warteschlange hinzufügen","\uE8FD",()=>AddQueue(t,false));
+            Item(Lang.T("Als Nächstes spielen"),"\uE893",()=>AddQueue(t,true));
+            Item(Lang.T("Zur Warteschlange hinzufügen"),"\uE8FD",()=>AddQueue(t,false));
         }
-        if(t.Podcast==null && !station && t.Artist.Length>0) Item("Link zum Teilen kopieren","\uE72D",()=>Run(()=>ShareTrack(t)));
-        if(current && Shown?.Id==t.Id) Item("Angaben zum Titel","\uE946",ShowFacts);
-        if(current && t.Podcast!=null) Item("Zur Sendung","\uE8D6",()=>OpenArtist(t,anchor));
+        if(t.Podcast==null && !station && t.Artist.Length>0) Item(Lang.T("Link zum Teilen kopieren"),"\uE72D",()=>Run(()=>ShareTrack(t)));
+        if(current && Shown?.Id==t.Id) Item(Lang.T("Angaben zum Titel"),"\uE946",ShowFacts);
+        if(current && t.Podcast!=null) Item(Lang.T("Zur Sendung"),"\uE8D6",()=>OpenArtist(t,anchor));
         if(t.Stream is {} entry && server!=null)
         {
-            if(HasHeart(t)) Item(Liked(t)?"Aus Favoriten entfernen":"Zu Favoriten hinzufügen",Liked(t)?"\uEB52":"\uEB51",()=>ToggleHeart(t));
+            if(HasHeart(t)) Item(Liked(t)?Lang.T("Aus Favoriten entfernen"):Lang.T("Zu Favoriten hinzufügen"),Liked(t)?"\uEB52":"\uEB51",()=>ToggleHeart(t));
             fly.Items.Add(ServerItem(entry,true));
-            if(current && t.Album.Length>0) Under("Zum Album",t.Album,"\uE93C",()=>OpenAlbum(t));
-            Under("Zum Künstler",t.Artist,"\uE77B",()=>OpenArtist(t,anchor));
+            if(current && t.Album.Length>0) Under(Lang.T("Zum Album"),t.Album,"\uE93C",()=>OpenAlbum(t));
+            Under(Lang.T("Zum Künstler"),t.Artist,"\uE77B",()=>OpenArtist(t,anchor));
             if(BlockEntry(Names(t).FirstOrDefault()) is { } block) fly.Items.Add(MenuItem(block.Label,block.Run,"\uE8F8"));
         }
         if(own && server is {LibraryOnly:false})
         {
-            if(VideoOf(t)!=null) Item("Musikvideo ansehen","\uE714",()=>ShowVideoOf(t));
-            else Item("Musikvideo suchen","\uE714",()=>Open(VideoSearchView(t.Artist+" "+t.Title)));
+            if(VideoOf(t)!=null) Item(Lang.T("Musikvideo ansehen"),"\uE714",()=>ShowVideoOf(t));
+            else Item(Lang.T("Musikvideo suchen"),"\uE714",()=>Open(VideoSearchView(t.Artist+" "+t.Title)));
         }
         if(own)
         {
-            if(HasHeart(t)) Item(likes.Contains(t.Id)?"Aus Favoriten entfernen":"Zu Favoriten hinzufügen",likes.Contains(t.Id)?"\uEB52":"\uEB51",()=>ToggleLike(t));
+            if(HasHeart(t)) Item(likes.Contains(t.Id)?Lang.T("Aus Favoriten entfernen"):Lang.T("Zu Favoriten hinzufügen"),likes.Contains(t.Id)?"\uEB52":"\uEB51",()=>ToggleLike(t));
             var choices=playlists.Where(p=>p.Writable).ToArray();
             if(choices.Length>0)
             {
-                var sub=new MenuFlyoutSubItem{Text="Zu Playlist hinzufügen",Icon=new FontIcon{Glyph="\uE710"}};
+                var sub=new MenuFlyoutSubItem{Text=Lang.T("Zu Playlist hinzufügen"),Icon=new FontIcon{Glyph="\uE710"}};
                 foreach(var list in choices)
                 {
                     var option=new MenuFlyoutItem{Text=list.Title,IsEnabled=!list.TrackIds.Contains(t.Id)};
@@ -183,20 +183,20 @@ public sealed partial class MainWindow
                 fly.Items.Add(sub);
             }
             if(!current && detail?.List is {Writable:true} open)
-                Item("Aus dieser Playlist entfernen","\uE738",async()=>await ChangeList(open.Name,t,true));
+                Item(Lang.T("Aus dieser Playlist entfernen"),"\uE738",async()=>await ChangeList(open.Name,t,true));
             if(!current && !selecting && CanSelect && Downtify.Deletable([t]).Length>0)
-                Item("Auswählen","\uE762",()=>StartSelection(t));
+                Item(Lang.T("Auswählen"),"\uE762",()=>StartSelection(t));
             if(server!=null && offline!=null)
                 {
                 var kept=offline.Find(t)!=null;
                 var busy=!kept && saving.Contains(t.Id);
-                var item=Entry(kept?"Lokale Kopie entfernen":busy?Waiting?"Wartet auf eine nicht getaktete Verbindung":"Wird auf diesem PC gespeichert …":Icons.PcText,kept?"\uE74D":Icons.ToPc,()=>Store(t));
+                var item=Entry(kept?Lang.T("Lokale Kopie entfernen"):busy?Waiting?Lang.T("Wartet auf eine nicht getaktete Verbindung"):Lang.T("Wird auf diesem PC gespeichert …"):Icons.PcText,kept?"\uE74D":Icons.ToPc,()=>Store(t));
                 item.IsEnabled=!busy;
                 fly.Items.Add(item);
             }
             fly.Items.Add(new MenuFlyoutSeparator());
-            if(FindAlbum(t)!=null) Under("Zum Album",t.Album,"\uE93C",()=>OpenAlbum(t));
-            Under("Zum Künstler",t.Artist,"\uE77B",()=>OpenArtist(t,anchor));
+            if(FindAlbum(t)!=null) Under(Lang.T("Zum Album"),t.Album,"\uE93C",()=>OpenAlbum(t));
+            Under(Lang.T("Zum Künstler"),t.Artist,"\uE77B",()=>OpenArtist(t,anchor));
         }
         if(ShowInPlaylist(t) is {} shown) fly.Items.Add(shown);
         if(!station) ExtendSongMenu(t,fly.Items);
@@ -251,7 +251,7 @@ public sealed partial class MainWindow
     private MenuFlyoutItem ServerItem(CatalogEntry entry,bool icon)
     {
         var (there,busy)=(Arrived(entry),Sending(entry));
-        var item=Entry(there?"Auf deinem Server":busy?"Wird auf den Server geladen …":Icons.ServerText,
+        var item=Entry(there?Lang.T("Auf deinem Server"):busy?Lang.T("Wird auf den Server geladen …"):Icons.ServerText,
             icon?there?Icons.OnServer:Icons.ToServer:null,()=>Run(()=>Download([entry],entry.Name)));
         item.IsEnabled=!there && !busy;
         return item;
@@ -264,12 +264,12 @@ public sealed partial class MainWindow
         {
             if(cache.Find(t)!=null)
             {
-                if(!await ConfirmOnce("copy","Lokale Kopie entfernen?",t.Title+" bleibt auf dem Server verfügbar.","Entfernen",danger:false) || api!=server)return;
+                if(!await ConfirmOnce("copy",Lang.T("Lokale Kopie entfernen?"),t.Title+Lang.T(" bleibt auf dem Server verfügbar."),Lang.T("Entfernen"),danger:false) || api!=server)return;
                 // Selbst entfernt: Keine gemerkte Playlist holt den Titel wieder.
                 cache.Change(m=>m.Removed.Add(t.Id));
                 cache.Remove(t);
                 if(page=="Offline")Filter();
-                Message(Notice,"Lokale Kopie entfernt · "+t.Title);
+                Message(Notice,Lang.T("Lokale Kopie entfernt · ")+t.Title);
             }
             else
             {
@@ -278,11 +278,11 @@ public sealed partial class MainWindow
                 ShowLoads();
                 await FreeNetwork(ct);
                 if(api!=server)return;
-                Message(Notice,"Wird auf diesem PC gespeichert · "+t.Title);
+                Message(Notice,Lang.T("Wird auf diesem PC gespeichert · ")+t.Title);
                 await cache.Save(api,t,ct);
                 // Ohne Netz soll der gespeicherte Titel genauso laut sein.
                 _ = Measure(t);
-                if(api==server) Message(Notice,"Auf diesem PC gespeichert · "+t.Title);
+                if(api==server) Message(Notice,Lang.T("Auf diesem PC gespeichert · ")+t.Title);
             }
         }
         catch(OperationCanceledException){}
@@ -303,7 +303,7 @@ public sealed partial class MainWindow
             if(liked)likes.Insert(0,t.Id); else likes.Remove(t.Id);
             ShowLoads();
             ShowLikes();
-            Message(Notice,liked?"Zu Favoriten hinzugefügt · "+t.Title:"Aus Favoriten entfernt · "+t.Title);
+            Message(Notice,liked?Lang.T("Zu Favoriten hinzugefügt · ")+t.Title:Lang.T("Aus Favoriten entfernt · ")+t.Title);
         }
         catch(Exception ex){if(api==server)HandleError(ex);}
         finally {editing=false;}
@@ -334,11 +334,11 @@ public sealed partial class MainWindow
     private async void DownloadEpisode(Track t,bool play)
     {
         if(t.Podcast is not { } ep || server is not { } api || detail?.Podcast is not { } show)return;
-        if(!await Confirm("Folge auf dem Server speichern?",t.Title,"Laden") || server!=api)return;
+        if(!await Confirm(Lang.T("Folge auf dem Server speichern?"),t.Title,Lang.T("Laden")) || server!=api)return;
         var ct=view.Token;
         try
         {
-            Message(Notice,"Folge wird geladen …");
+            Message(Notice,Lang.T("Folge wird geladen …"));
             var downloaded=await api.FetchEpisode(ep.Id,ct);
             if(ct.IsCancellationRequested || server!=api)return;
             var updated=Music.EpisodeTrack(show,downloaded);

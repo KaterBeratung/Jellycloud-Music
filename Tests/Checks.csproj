@@ -6,6 +6,8 @@
   <Nullable>enable</Nullable>
  </PropertyGroup>
  <ItemGroup>
+  <Compile Include="../Core/Lang.cs" />
+  <Compile Include="../Core/Lang.En.cs" />
   <Compile Include="../Core/Downtify.cs" Link="Downtify.cs"/>
   <Compile Include="../Core/Removal.cs" />
   <Compile Include="../Core/Tags.cs" />

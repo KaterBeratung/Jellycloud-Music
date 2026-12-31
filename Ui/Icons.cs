@@ -1,3 +1,4 @@
+using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
@@ -16,8 +17,8 @@ public static class Icons
     public const string Bookmarked = "bookmark-filled";
     private const string Ribbon = "M3.5,2.5C3.5,1.67 4.17,1 5,1L11,1C11.83,1 12.5,1.67 12.5,2.5L12.5,14.5C12.5,14.9 12.05,15.14 11.72,14.91L8,12.3L4.28,14.91C3.95,15.14 3.5,14.9 3.5,14.5Z";
     private const string Hollow = "M4.5,2.5C4.5,2.22 4.72,2 5,2L11,2C11.28,2 11.5,2.22 11.5,2.5L11.5,13.04L8.29,10.79C8.12,10.67 7.88,10.67 7.71,10.79L4.5,13.04Z";
-    public const string PcText = "Auf diesem PC speichern";
-    public const string ServerText = "Auf den Server laden";
+    public static string PcText => Lang.T("Auf diesem PC speichern");
+    public static string ServerText => Lang.T("Auf den Server laden");
 
     // Die Symbolschrift von Windows kennt keine Wolke mit Pfeil nach oben. Beide Wolken sind deshalb selbst
     // gezeichnet, in einem Feld von 16 mit Strichstärke 1 und runden Enden, genau wie die Zeichen der Schrift.

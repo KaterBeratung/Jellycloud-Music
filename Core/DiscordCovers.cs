@@ -28,7 +28,7 @@ public sealed class DiscordCovers(HttpMessageHandler? handler = null, TimeSpan? 
         using var document = await ShareLinks.Ask(web, track.Title, [track.Artist], CancellationToken.None);
         if (document == null) return null;
         // Eine Fehlermeldung von Deezer ist kein „kein Treffer“.
-        if (!document.RootElement.TryGetProperty("data", out _)) throw new HttpRequestException("Deezer antwortet mit einem Fehler.");
+        if (!document.RootElement.TryGetProperty("data", out _)) throw new HttpRequestException(Lang.T("Deezer antwortet mit einem Fehler."));
         return ShareLinks.Cover(document.RootElement, track.Title, [track.Artist], track.Album, track.Duration);
     }
 }

@@ -17,7 +17,7 @@ public sealed partial class MainWindow
         ? source.Where(t => t.InLibrary && t.LocalPath == null).DistinctBy(t => t.Id).ToArray() : [];
 
     private MenuFlyoutItem EditManyItem(IEnumerable<Track> tracks, bool preselected = false) =>
-        MenuItem("Mehrere bearbeiten", () => EditMany(tracks, preselected), "\uE70F");
+        MenuItem(Lang.T("Mehrere bearbeiten"), () => EditMany(tracks, preselected), "\uE70F");
 
     // Heißt das offene Album oder der offene Künstler jetzt anders, zeigt die Seite weiter dieselben Titel.
     private void KeepShowing(Shelf? open)
@@ -44,8 +44,8 @@ public sealed partial class MainWindow
         var muted = (Brush)Application.Current.Resources["Muted"];
 
         // ---------- Titel ankreuzen ----------
-        var filter = new TextBox { PlaceholderText = "Titel filtern" };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, "Titel filtern");
+        var filter = new TextBox { PlaceholderText = Lang.T("Titel filtern") };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, Lang.T("Titel filtern"));
         var all = new Button { CornerRadius = new CornerRadius(16) };
         var count = new TextBlock { Foreground = muted, VerticalAlignment = VerticalAlignment.Center };
         var list = new ListView
@@ -67,15 +67,15 @@ public sealed partial class MainWindow
         TextBox Field(string label) => new() { Header = label };
         var fields = new (TextBox Box, string Label, Func<Track, string?> Value)[]
         {
-            (Field("Interpret"), "Interpret", t => t.Artist), (Field("Album"), "Album", t => t.Album),
-            (Field("Albumkünstler"), "Albumkünstler", t => t.AlbumArtist),
-            (Field("Erschienen (Jahr oder Datum)"), "Erschienen (Jahr oder Datum)", t => t.ReleaseDate),
+            (Field(Lang.T("Interpret")), Lang.T("Interpret"), t => t.Artist), (Field("Album"), "Album", t => t.Album),
+            (Field(Lang.T("Albumkünstler")), Lang.T("Albumkünstler"), t => t.AlbumArtist),
+            (Field(Lang.T("Erschienen (Jahr oder Datum)")), Lang.T("Erschienen (Jahr oder Datum)"), t => t.ReleaseDate),
             (Field("Genre"), "Genre", t => t.Genre)
         };
-        var again = new Button { Content = "Auswahl ändern", CornerRadius = new CornerRadius(16) };
+        var again = new Button { Content = Lang.T("Auswahl ändern"), CornerRadius = new CornerRadius(16) };
         var form = new StackPanel { Spacing = 10, Width = width };
         foreach (var field in fields) form.Children.Add(field.Box);
-        form.Children.Add(new TextBlock { Text = "Leere Felder bleiben, wie sie sind.", Foreground = muted, FontSize = 12 });
+        form.Children.Add(new TextBlock { Text = Lang.T("Leere Felder bleiben, wie sie sind."), Foreground = muted, FontSize = 12 });
         form.Children.Add(again);
         var formView = Scrolling(form, 460);
         Dictionary<string, string> Changes() =>
@@ -97,9 +97,9 @@ public sealed partial class MainWindow
         {
             var shown = (Track[])list.ItemsSource;
             var every = shown.Length > 0 && shown.All(t => chosen.Contains(t.Id));
-            all.Content = every ? "Keine auswählen" : "Alle auswählen";
+            all.Content = every ? Lang.T("Keine auswählen") : Lang.T("Alle auswählen");
             all.IsEnabled = shown.Length > 0;
-            count.Text = chosen.Count == 0 ? "Nichts ausgewählt" : chosen.Count + " ausgewählt";
+            count.Text = chosen.Count == 0 ? Lang.T("Nichts ausgewählt") : chosen.Count + Lang.T(" ausgewählt");
             if (step == TagStep.Choose) dialog.IsPrimaryButtonEnabled = chosen.Count > 0;
         }
 
@@ -121,17 +121,17 @@ public sealed partial class MainWindow
             var many = Tracks(chosen.Count);
             (dialog.Title, dialog.PrimaryButtonText, dialog.CloseButtonText) = next switch
             {
-                TagStep.Choose => ("Titel auswählen", "Weiter", "Abbrechen"),
-                TagStep.Fill => (many, "Ändern", "Abbrechen"),
-                TagStep.Ask => (many + " ändern?", "Ändern", "Zurück"),
-                TagStep.Write => (many + " ändern", "", ""),
-                _ => ("Nicht alles geändert", "", "Schließen")
+                TagStep.Choose => (Lang.T("Titel auswählen"), Lang.T("Weiter"), Lang.T("Abbrechen")),
+                TagStep.Fill => (many, Lang.T("Ändern"), Lang.T("Abbrechen")),
+                TagStep.Ask => (Lang.F("{0} ändern?", many), Lang.T("Ändern"), Lang.T("Zurück")),
+                TagStep.Write => (Lang.F("{0} ändern", many), "", ""),
+                _ => (Lang.T("Nicht alles geändert"), "", Lang.T("Schließen"))
             };
             dialog.Content = next switch
             {
                 TagStep.Choose => choose,
                 TagStep.Fill => formView,
-                TagStep.Ask => new TextBlock { Text = "Die Angaben werden in die Dateien auf dem Server geschrieben.", TextWrapping = TextWrapping.Wrap },
+                TagStep.Ask => new TextBlock { Text = Lang.T("Die Angaben werden in die Dateien auf dem Server geschrieben."), TextWrapping = TextWrapping.Wrap },
                 TagStep.Write => writing,
                 _ => new TextBlock { Text = problem, TextWrapping = TextWrapping.Wrap }
             };
@@ -156,7 +156,7 @@ public sealed partial class MainWindow
             var changes = Changes();
             Show(TagStep.Write);
             bar.Maximum = ids.Length;
-            void Done(int done) { bar.Value = done; progress.Text = done + " von " + ids.Length; }
+            void Done(int done) { bar.Value = done; progress.Text = done + Lang.T(" von ") + ids.Length; }
             Done(0);
             try
             {
@@ -173,9 +173,9 @@ public sealed partial class MainWindow
                     EndSelection();
                     step = TagStep.Choose;
                     dialog.Hide();
-                    Message(Notice, Tracks(result.Written) + " geändert");
+                    Message(Notice, Tracks(result.Written) + Lang.T(" geändert"));
                 }
-                else Show(TagStep.Failed, $"{Tracks(result.Written)} geändert, nicht alle · {result.Errors[0]}");
+                else Show(TagStep.Failed, Lang.F("{0} geändert, nicht alle · {1}", Tracks(result.Written), result.Errors[0]));
             }
             catch (OperationCanceledException) { }
             catch (Exception ex) { Show(TagStep.Failed, Describe(ex)); }

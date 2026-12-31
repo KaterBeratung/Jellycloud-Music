@@ -1,3 +1,4 @@
+using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -50,7 +51,7 @@ public sealed class CodeInput : UserControl
             AutomationProperties.SetAccessibilityView((TextBlock)tiles[i].Child, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
             row.Children.Add(tiles[i]);
         }
-        AutomationProperties.SetName(Box, "Kopplungscode");
+        AutomationProperties.SetName(Box, Lang.T("Kopplungscode"));
         var area = new Grid();
         // In schmalen Spalten werden die Kacheln kleiner statt abgeschnitten.
         area.Children.Add(new Viewbox { Child = row, StretchDirection = StretchDirection.DownOnly });

@@ -34,46 +34,46 @@ public sealed partial class MainWindow
         var list = item.List;
         if (item.Mix != null)
         {
-            if (CanSavePlaylist(item.Tracks)) items.Add(MenuItem("Als Playlist speichern", () => SavePlaylist(item.Name, item.Tracks), "\uE710"));
+            if (CanSavePlaylist(item.Tracks)) items.Add(MenuItem(Lang.T("Als Playlist speichern"), () => SavePlaylist(item.Name, item.Tracks), "\uE710"));
             if (server is { LibraryOnly: false } && item.Tracks.Any(t => t.Stream != null))
-                items.Add(MenuItem("Neue Songs als Playlist laden", () => DownloadFresh(item), Icons.ToServer));
+                items.Add(MenuItem(Lang.T("Neue Songs als Playlist laden"), () => DownloadFresh(item), Icons.ToServer));
             return;
         }
         if (list != null)
         {
             items.Add(new MenuFlyoutSeparator());
-            if (Linked(list)) items.Add(MenuItem("Auf neue Titel prüfen", () => CheckSource(list), "\uE72C"));
-            if (list.Writable) items.Add(MenuItem("Titel hinzufügen", () => AddSongs(list), "\uE710"));
+            if (Linked(list)) items.Add(MenuItem(Lang.T("Auf neue Titel prüfen"), () => CheckSource(list), "\uE72C"));
+            if (list.Writable) items.Add(MenuItem(Lang.T("Titel hinzufügen"), () => AddSongs(list), "\uE710"));
             var own = list is { Mine: true, Liked: false };
-            if (own) items.Add(MenuItem("Bearbeiten …", () => EditList(list), "\uE70F"));
+            if (own) items.Add(MenuItem(Lang.T("Bearbeiten …"), () => EditList(list), "\uE70F"));
             if (ShareEntries(item).Any())
             {
-                var share = new MenuFlyoutSubItem { Text = "Teilen", Icon = new FontIcon { Glyph = "\uE72D" } };
+                var share = new MenuFlyoutSubItem { Text = Lang.T("Teilen"), Icon = new FontIcon { Glyph = "\uE72D" } };
                 foreach (var entry in ShareEntries(item)) share.Items.Add(entry);
                 items.Add(share);
             }
             if (server is { IsSubsonic: false } && !list.Mine && !list.Liked)
-                items.Add(MenuItem(list.Followed ? "Nicht mehr folgen" : "Folgen", () => FollowList(list), list.Followed ? "\uE73E" : "\uE8FA"));
-            if (Zippable(item)) items.Add(MenuItem("Als ZIP herunterladen", () => SaveArchive(item), "\uE896"));
-            if (own && !list.Manual && server is { IsSubsonic: false }) items.Add(MenuItem("In eigene Playlist umwandeln", () => DetachList(list), "\uE71B"));
-            if (server is { IsSubsonic: false } && !list.Liked) items.Add(MenuItem("Kopie erstellen", () => CopyList(list), "\uE8C8"));
+                items.Add(MenuItem(list.Followed ? Lang.T("Nicht mehr folgen") : Lang.T("Folgen"), () => FollowList(list), list.Followed ? "\uE73E" : "\uE8FA"));
+            if (Zippable(item)) items.Add(MenuItem(Lang.T("Als ZIP herunterladen"), () => SaveArchive(item), "\uE896"));
+            if (own && !list.Manual && server is { IsSubsonic: false }) items.Add(MenuItem(Lang.T("In eigene Playlist umwandeln"), () => DetachList(list), "\uE71B"));
+            if (server is { IsSubsonic: false } && !list.Liked) items.Add(MenuItem(Lang.T("Kopie erstellen"), () => CopyList(list), "\uE8C8"));
         }
         else if (item.Podcast is { } show)
-            items.Add(MenuItem("Podcast verwalten", () => { Open(PodcastView(show.Id)); return Task.CompletedTask; }, "\uE713"));
+            items.Add(MenuItem(Lang.T("Podcast verwalten"), () => { Open(PodcastView(show.Id)); return Task.CompletedTask; }, "\uE713"));
         else if (server is { LibraryOnly: false })
         {
             if (item.Portrait)
             {
-                items.Add(MenuItem("Online ansehen", () => { Open(ArtistView(null, item.Name)); return Task.CompletedTask; }, "\uE774"));
-                items.Add(MenuItem("Beobachten", () => WatchArtist(item.Name), "\uE7B3"));
-                items.Add(MenuItem("Künstler-Radio", () => ArtistRadio(item.Name), "\uE93E"));
+                items.Add(MenuItem(Lang.T("Online ansehen"), () => { Open(ArtistView(null, item.Name)); return Task.CompletedTask; }, "\uE774"));
+                items.Add(MenuItem(Lang.T("Beobachten"), () => WatchArtist(item.Name), "\uE7B3"));
+                items.Add(MenuItem(Lang.T("Künstler-Radio"), () => ArtistRadio(item.Name), "\uE93E"));
             }
-            else items.Add(MenuItem("Fehlende Titel online finden", () => FindAlbumOnline(item), "\uE774"));
+            else items.Add(MenuItem(Lang.T("Fehlende Titel online finden"), () => FindAlbumOnline(item), "\uE774"));
         }
-        if (list == null && Zippable(item)) items.Add(MenuItem("Als ZIP herunterladen", () => SaveArchive(item), "\uE896"));
+        if (list == null && Zippable(item)) items.Add(MenuItem(Lang.T("Als ZIP herunterladen"), () => SaveArchive(item), "\uE896"));
         OfflineEntries(item, items);
         if (item.Portrait && server is { IsSubsonic: false, Admin: true })
-            items.Add(MenuItem("Künstlerfoto ändern …", () => ChangeArtistPhoto(item.Name), "\uE91B"));
+            items.Add(MenuItem(Lang.T("Künstlerfoto ändern …"), () => ChangeArtistPhoto(item.Name), "\uE91B"));
         // Künstler, Album und Playlist: die Angaben ihrer Titel auf einmal ändern. Beim Album ist alles angehakt.
         var whole = AlbumOf(item) != null;
         if (item.Podcast == null && (list != null || item.Portrait || whole) && Editable(item.Tracks).Length > 0)
@@ -81,19 +81,19 @@ public sealed partial class MainWindow
         if (list is { Mine: true, Liked: false })
         {
             items.Add(new MenuFlyoutSeparator());
-            items.Add(DangerItem("Playlist löschen", () => DeleteList(list)));
+            items.Add(DangerItem(Lang.T("Playlist löschen"), () => DeleteList(list)));
         }
         if (OwnServer && AlbumOf(item) is { } album && Downtify.Deletable(album.Tracks).Length > 0)
         {
             items.Add(new MenuFlyoutSeparator());
             if (!selecting && SelectsAlbums && ShownAlbums.Contains(item))
-                items.Add(Entry("Auswählen", "\uE762", () => StartSelection(album: album)));
-            items.Add(DangerItem("Album löschen", () => DeleteFromServer(album.Tracks, AlbumLabel(album))));
+                items.Add(Entry(Lang.T("Auswählen"), "\uE762", () => StartSelection(album: album)));
+            items.Add(DangerItem(Lang.T("Album löschen"), () => DeleteFromServer(album.Tracks, AlbumLabel(album))));
         }
         if (OwnServer && item is { Portrait: true, List: null, Podcast: null } && Downtify.Deletable(Music.Own(library, item.Name)).Length > 0)
         {
             items.Add(new MenuFlyoutSeparator());
-            items.Add(DangerItem("Künstler löschen", () => DeleteArtist(item.Name)));
+            items.Add(DangerItem(Lang.T("Künstler löschen"), () => DeleteArtist(item.Name)));
         }
     }
 
@@ -103,7 +103,7 @@ public sealed partial class MainWindow
         var open = page == "Detail" ? detail?.List?.Name : null;
         var found = lists.Where(l => l.List!.Name != open && l.List.TrackIds.Contains(track.Id)).ToArray();
         if (found.Length == 0) return null;
-        var sub = new MenuFlyoutSubItem { Text = "In Playlist anzeigen", Icon = new FontIcon { Glyph = "\uE90B" } };
+        var sub = new MenuFlyoutSubItem { Text = Lang.T("In Playlist anzeigen"), Icon = new FontIcon { Glyph = "\uE90B" } };
         foreach (var item in found) sub.Items.Add(Entry(item.Name, null, () => Reveal(item, track.Id)));
         return sub;
     }
@@ -133,20 +133,20 @@ public sealed partial class MainWindow
         var have = list.TrackIds.ToHashSet();
         var pool = library.Where(t => t.InLibrary && !have.Contains(t.Id)).OrderBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase)
             .Select(t => new ListEntry(t.Id, t.ToString())).ToArray();
-        if (pool.Length == 0) { Message(Notice, "Alle Titel der Mediathek sind schon in dieser Playlist."); return; }
+        if (pool.Length == 0) { Message(Notice, Lang.T("Alle Titel der Mediathek sind schon in dieser Playlist.")); return; }
 
         var chosen = new HashSet<string>();
-        var box = new TextBox { PlaceholderText = "Mediathek durchsuchen" };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "Titel suchen");
+        var box = new TextBox { PlaceholderText = Lang.T("Mediathek durchsuchen") };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, Lang.T("Titel suchen"));
         var view = new ListView { ItemsSource = pool, SelectionMode = ListViewSelectionMode.Multiple, Width = 460, Height = 360 };
-        var count = new TextBlock { Text = "Nichts ausgewählt", Foreground = (Brush)Application.Current.Resources["Muted"] };
+        var count = new TextBlock { Text = Lang.T("Nichts ausgewählt"), Foreground = (Brush)Application.Current.Resources["Muted"] };
         var filtering = false;
         view.SelectionChanged += (_, e) =>
         {
             if (filtering) return;
             foreach (var entry in e.RemovedItems.OfType<ListEntry>()) chosen.Remove(entry.Id);
             foreach (var entry in e.AddedItems.OfType<ListEntry>()) chosen.Add(entry.Id);
-            count.Text = chosen.Count == 0 ? "Nichts ausgewählt" : chosen.Count + " ausgewählt";
+            count.Text = chosen.Count == 0 ? Lang.T("Nichts ausgewählt") : chosen.Count + Lang.T(" ausgewählt");
         };
         // Die Auswahl bleibt erhalten, auch wenn die Suche Titel ausblendet.
         box.TextChanged += (_, _) =>
@@ -161,12 +161,12 @@ public sealed partial class MainWindow
         panel.Children.Add(box);
         panel.Children.Add(view);
         panel.Children.Add(count);
-        if (!await ShowDialog("Titel hinzufügen · " + list.Title, panel, "Hinzufügen") || chosen.Count == 0 || api != server) return;
+        if (!await ShowDialog(Lang.T("Titel hinzufügen · ") + list.Title, panel, Lang.T("Hinzufügen")) || chosen.Count == 0 || api != server) return;
 
         var ids = pool.Where(x => chosen.Contains(x.Id)).Select(x => x.Id).ToArray();
         if (api != null)
             await api.Add(list, ids, lifetime.Token);
         else playlists = playlists.Select(p => p.Name == list.Name ? p with { TrackIds = [.. p.TrackIds, .. ids] } : p).ToArray();
-        await PlaylistsChanged(ids.Length == 1 ? "1 Titel hinzugefügt" : ids.Length + " Titel hinzugefügt");
+        await PlaylistsChanged(ids.Length == 1 ? Lang.T("1 Titel hinzugefügt") : ids.Length + Lang.T(" Titel hinzugefügt"));
     }
 }

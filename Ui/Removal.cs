@@ -109,9 +109,9 @@ public sealed partial class MainWindow
     {
         // Schmal nennt die Leiste nur, was und wie viel.
         SelectCount.Text = SelectDelete.Content is FontIcon ? (SelectsAlbums ? Albums(chosenAlbums.Count) : Tracks(chosen.Count))
-            : (SelectsAlbums ? Albums(chosenAlbums.Count) : chosen.Count.ToString()) + " ausgewählt";
+            : (SelectsAlbums ? Albums(chosenAlbums.Count) : chosen.Count.ToString()) + Lang.T(" ausgewählt");
         SelectDelete.IsEnabled = Downtify.Deletable(Picked()).Length > 0;
-        SelectAllButton.Content = AllChosen ? "Keine" : "Alle";
+        SelectAllButton.Content = AllChosen ? Lang.T("Keine") : Lang.T("Alle");
         // Bearbeitet werden Titel; bei Alben führt der Weg über deren Menü.
         SelectEdit.Visibility = V(!SelectsAlbums);
         SelectEdit.IsEnabled = !SelectsAlbums && Editable(Picked()).Length > 0;
@@ -123,7 +123,7 @@ public sealed partial class MainWindow
     private void SelectBarSized(object sender, SizeChangedEventArgs e)
     {
         var narrow = e.NewSize.Width < 500;
-        foreach (var (button, label, glyph) in new[] { (SelectEdit, "Bearbeiten", "\uE70F"), (SelectDelete, "Löschen", "\uE74D") })
+        foreach (var (button, label, glyph) in new[] { (SelectEdit, Lang.T("Bearbeiten"), "\uE70F"), (SelectDelete, Lang.T("Löschen"), "\uE74D") })
         {
             if (narrow == button.Content is FontIcon) continue;
             button.Content = narrow ? new FontIcon { Glyph = glyph, FontSize = 15 } : label;
@@ -187,8 +187,8 @@ public sealed partial class MainWindow
         var own = Music.Own(library, name);
         var ids = own.Select(t => t.Id).ToHashSet();
         var guest = FindArtist(name)?.Tracks.Any(t => !ids.Contains(t.Id)) == true;
-        return DeleteFromServer(own, "Künstler „" + name + "“",
-            guest ? "\n\nGastauftritte auf Titeln anderer und Sampler bleiben." : "", name);
+        return DeleteFromServer(own, Lang.F("Künstler „{0}“", name),
+            guest ? Lang.T("\n\nGastauftritte auf Titeln anderer und Sampler bleiben.") : "", name);
     }
 
     // ---------- Löschen ----------
@@ -197,17 +197,17 @@ public sealed partial class MainWindow
     private Shelf? AlbumOf(Shelf item) => item is { List: null, Podcast: null, Mix: null, Portrait: false }
         ? albums.FirstOrDefault(a => a.Name == item.Name && a.Tracks.SequenceEqual(item.Tracks)) : null;
 
-    private static string Tracks(int count) => count == 1 ? "1 Titel" : count + " Titel";
+    private static string Tracks(int count) => count == 1 ? Lang.T("1 Titel") : count + Lang.T(" Titel");
 
-    private static string Albums(int count) => count == 1 ? "1 Album" : count + " Alben";
+    private static string Albums(int count) => count == 1 ? Lang.T("1 Album") : count + Lang.T(" Alben");
 
-    private static string AlbumLabel(Shelf album) => "Album „" + album.Name + "“";
+    private static string AlbumLabel(Shelf album) => Lang.F("Album „{0}“", album.Name);
 
     private static string Listed(IEnumerable<string> lines)
     {
         var all = lines.ToArray();
         const int shown = 6;
-        return string.Join("\n", all.Take(shown).Select(l => "• " + l)) + (all.Length > shown ? $"\n… und {all.Length - shown} weitere" : "");
+        return string.Join("\n", all.Take(shown).Select(l => "• " + l)) + (all.Length > shown ? Lang.F("\n… und {0} weitere", all.Length - shown) : "");
     }
 
     // Mit eingerichtetem Papierkorb lässt sich das Löschen rückgängig machen, sonst nicht.
@@ -225,26 +225,26 @@ public sealed partial class MainWindow
             if (api != server) return;
             if (trash.Enabled && !trash.Manage)
             {
-                await Info("Löschen nicht möglich", "Auf diesem Server wird über den Papierkorb gelöscht. Das darf nur ein Administrator.");
+                await Info(Lang.T("Löschen nicht möglich"), Lang.T("Auf diesem Server wird über den Papierkorb gelöscht. Das darf nur ein Administrator."));
                 return;
             }
             var what = (label != null ? label + " · " + Tracks(tracks.Length)
                 : tracks.Length == 1 ? tracks[0].ToString()
                 : Tracks(tracks.Length) + "\n" + Listed(tracks.Select(t => t.ToString()))) + note;
             var sure = trash.Enabled
-                ? await ConfirmOnce("trash", "In den Papierkorb?", what + "\n\nUnter Verwaltung › Papierkorb lässt sich das rückgängig machen.", "Verschieben")
-                : await ConfirmDelete("Endgültig vom Server löschen?", what + "\n\nDas lässt sich nicht rückgängig machen."
-                    + (api.Admin ? "" : " Was auch andere in ihrer Mediathek haben, wird nur aus deiner entfernt."));
+                ? await ConfirmOnce("trash", Lang.T("In den Papierkorb?"), what + Lang.T("\n\nUnter Verwaltung › Papierkorb lässt sich das rückgängig machen."), Lang.T("Verschieben"))
+                : await ConfirmDelete(Lang.T("Endgültig vom Server löschen?"), what + Lang.T("\n\nDas lässt sich nicht rückgängig machen.")
+                    + (api.Admin ? "" : Lang.T(" Was auch andere in ihrer Mediathek haben, wird nur aus deiner entfernt.")));
             if (!sure || api != server) return;
-            if (tracks.Length > 1) Message(Notice, "Wird gelöscht …");
+            if (tracks.Length > 1) Message(Notice, Lang.T("Wird gelöscht …"));
             var result = trash.Enabled ? await api.TrashTracks(tracks, lifetime.Token) : await api.DeleteTracks(tracks, lifetime.Token);
             if (api != server || closed) return;
             var name = label != null && result.Failed.Length == 0 ? label : result.Gone.Length == 1 ? result.Gone[0].Title : Tracks(result.Gone.Length);
             var done = result.Gone.Length == 0 ? ""
-                : trash.Enabled ? "In den Papierkorb verschoben · " + name
-                : result.Released == result.Gone.Length ? "Aus deiner Mediathek entfernt · " + name
-                : result.Released > 0 ? $"Gelöscht · {name}, davon {result.Released} nur aus deiner Mediathek entfernt"
-                : "Gelöscht · " + name;
+                : trash.Enabled ? Lang.T("In den Papierkorb verschoben · ") + name
+                : result.Released == result.Gone.Length ? Lang.T("Aus deiner Mediathek entfernt · ") + name
+                : result.Released > 0 ? Lang.F("Gelöscht · {0}, davon {1} nur aus deiner Mediathek entfernt", name, result.Released)
+                : Lang.T("Gelöscht · ") + name;
             Message(Notice, done);
             if (result.Gone.Length > 0)
             {
@@ -259,8 +259,8 @@ public sealed partial class MainWindow
             // Gleiche Gründe stehen einmal da, darunter die Titel.
             var why = string.Join("\n\n", result.Failed.GroupBy(f => f.Reason)
                 .Select(g => g.Key + "\n" + Listed(g.Select(f => f.Track.ToString()))));
-            var head = result.Gone.Length == 0 ? "" : $"{result.Gone.Length} von {tracks.Length} Titeln sind weg, der Rest nicht:\n\n";
-            await Info(result.Gone.Length == 0 ? "Nicht gelöscht" : "Nicht alles gelöscht", head + why);
+            var head = result.Gone.Length == 0 ? "" : Lang.F("{0} von {1} Titeln sind weg, der Rest nicht:\n\n", result.Gone.Length, tracks.Length);
+            await Info(result.Gone.Length == 0 ? Lang.T("Nicht gelöscht") : Lang.T("Nicht alles gelöscht"), head + why);
         }
         finally { removing = false; }
     }

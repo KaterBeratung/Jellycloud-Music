@@ -66,7 +66,7 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             CrashLog.Error("Gespeicherte Anmeldung", ex);
-            Message(LoginError, "Die gespeicherte Anmeldung konnte nicht gelesen werden.");
+            Message(LoginError, Lang.T("Die gespeicherte Anmeldung konnte nicht gelesen werden."));
         }
         CrashLog.Hide(remembered?.Address, remembered?.User);
         InitCache();
@@ -99,6 +99,7 @@ public sealed partial class MainWindow : Window
             // Ab hier gilt ein neuer Start wieder als erster. Beim Update bleibt der Name belegt, bis der
             // Prozess wirklich weg ist, damit niemand die alte Version dazwischen startet.
             if (!installing) Program.Instance?.Dispose();
+            StartAgain();
         };
         Root.Loaded += NoteStart;
         Root.Loaded += Restore;
@@ -190,7 +191,7 @@ public sealed partial class MainWindow : Window
         Address.IsEnabled = User.IsEnabled = Password.IsEnabled = Code.IsEnabled = Remember.IsEnabled = SwitchMode.IsEnabled = Local.IsEnabled = Refresh.IsEnabled = Disconnect.IsEnabled = !value;
         Busy.IsActive = value;
         Busy.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-        ConnectLabel.Text = value ? "Abbrechen" : "Anmelden";
+        ConnectLabel.Text = value ? Lang.T("Abbrechen") : Lang.T("Anmelden");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ConnectButton, ConnectLabel.Text);
     }
 
@@ -198,15 +199,15 @@ public sealed partial class MainWindow : Window
     {
         InvalidDataException => e.Message,
         ApiException => e.Message,
-        HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "Zugangsdaten oder Kopplungscode ungültig. Bitte erneut anmelden.",
-        HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } => "Zu viele Versuche. Bitte warte einen Moment.",
-        HttpRequestException { StatusCode: HttpStatusCode.NotFound } when server != null => "Eintrag oder Funktion nicht gefunden. Bitte aktualisieren.",
-        HttpRequestException { StatusCode: HttpStatusCode.NotFound } => "Unter dieser Adresse wurde weder Downtify noch Subsonic gefunden.",
-        HttpRequestException { StatusCode: { } s } => $"Der Server antwortet mit HTTP {(int)s}.",
-        HttpRequestException => "Server nicht erreichbar. Prüfe Adresse, Verbindung und Zertifikat.",
-        OperationCanceledException => "Zeitüberschreitung beim Verbindungsaufbau.",
-        System.Text.Json.JsonException => "Unerwartete Antwort. Prüfe die Adresse und die Version des Servers.",
-        _ => "Die Aktion ist fehlgeschlagen. Bitte versuche es erneut."
+        HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => Lang.T("Zugangsdaten oder Kopplungscode ungültig. Bitte erneut anmelden."),
+        HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } => Lang.T("Zu viele Versuche. Bitte warte einen Moment."),
+        HttpRequestException { StatusCode: HttpStatusCode.NotFound } when server != null => Lang.T("Eintrag oder Funktion nicht gefunden. Bitte aktualisieren."),
+        HttpRequestException { StatusCode: HttpStatusCode.NotFound } => Lang.T("Unter dieser Adresse wurde weder Downtify noch Subsonic gefunden."),
+        HttpRequestException { StatusCode: { } s } => Lang.F("Der Server antwortet mit HTTP {0}.", (int)s),
+        HttpRequestException => Lang.T("Server nicht erreichbar. Prüfe Adresse, Verbindung und Zertifikat."),
+        OperationCanceledException => Lang.T("Zeitüberschreitung beim Verbindungsaufbau."),
+        System.Text.Json.JsonException => Lang.T("Unerwartete Antwort. Prüfe die Adresse und die Version des Servers."),
+        _ => Lang.T("Die Aktion ist fehlgeschlagen. Bitte versuche es erneut.")
     };
 
     private void ToggleMode(object sender, RoutedEventArgs e)
@@ -214,7 +215,7 @@ public sealed partial class MainWindow : Window
         pairing = !pairing;
         PasswordMode.Visibility = pairing ? Visibility.Collapsed : Visibility.Visible;
         CodeMode.Visibility = V(pairing);
-        SwitchLabel.Text = pairing ? "Mit Passwort anmelden" : "Mit Code anmelden";
+        SwitchLabel.Text = pairing ? Lang.T("Mit Passwort anmelden") : Lang.T("Mit Code anmelden");
         SwitchIcon.Glyph = pairing ? "\uE8D7" : "\uE8EA";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SwitchMode, SwitchLabel.Text);
         Password.Password = Code.Text = "";
@@ -238,7 +239,7 @@ public sealed partial class MainWindow : Window
         // Zweimal in Folge abgestürzt, auch ohne den gespeicherten Stand: nicht wieder von selbst laden.
         if (Program.Guard.Failures >= 2)
         {
-            ShowStart("Jellycloud Music ist zuletzt beim Laden abgestürzt. „Erneut versuchen“ lädt deine Mediathek wieder.");
+            ShowStart(Lang.T("Jellycloud Music ist zuletzt beim Laden abgestürzt. „Erneut versuchen“ lädt deine Mediathek wieder."));
             return;
         }
         await Reconnect(remembered);
@@ -270,10 +271,10 @@ public sealed partial class MainWindow : Window
         Breathe(false);
         StartRing.IsActive = problem == null;
         StartRing.Visibility = V(problem == null);
-        StartText.Text = problem ?? "Verbinde mit deinem Server …";
+        StartText.Text = problem ?? Lang.T("Verbinde mit deinem Server …");
         StartRetry.Visibility = V(problem != null);
         StartOffline.Visibility = OpenOffline.Visibility;
-        StartChange.Content = "Anmeldung ändern";
+        StartChange.Content = Lang.T("Anmeldung ändern");
     }
 
     private void ShowForm()
@@ -308,11 +309,11 @@ public sealed partial class MainWindow : Window
     {
         if (busy) { connecting?.Cancel(); return; }
         if (string.IsNullOrWhiteSpace(Address.Text))
-        { Missing(Address, "Bitte gib die Adresse deines Servers ein."); return; }
+        { Missing(Address, Lang.T("Bitte gib die Adresse deines Servers ein.")); return; }
         if (pairing && Code.Text.Length < CodeInput.Length)
-        { Missing(Code.Box, "Bitte gib die acht Zeichen deines Kopplungscodes ein."); return; }
+        { Missing(Code.Box, Lang.T("Bitte gib die acht Zeichen deines Kopplungscodes ein.")); return; }
         if (!pairing && (string.IsNullOrWhiteSpace(User.Text) || Password.Password.Length == 0))
-        { Missing(string.IsNullOrWhiteSpace(User.Text) ? User : Password, "Bitte gib Benutzername und Passwort ein."); return; }
+        { Missing(string.IsNullOrWhiteSpace(User.Text) ? User : Password, Lang.T("Bitte gib Benutzername und Passwort ein.")); return; }
         await LoginAsync(null);
     }
 
@@ -368,7 +369,7 @@ public sealed partial class MainWindow : Window
         if (saved == null)
         {
             ShowStart();
-            StartChange.Content = "Abbrechen";
+            StartChange.Content = Lang.T("Abbrechen");
         }
         Downtify? candidate = null;
         try
@@ -441,7 +442,7 @@ public sealed partial class MainWindow : Window
         remembered = null;
         ForgetLibrary();
         try { SessionStore.Clear(); }
-        catch { Message(LoginError, "Gespeicherte Anmeldung konnte nicht entfernt werden."); }
+        catch { Message(LoginError, Lang.T("Gespeicherte Anmeldung konnte nicht entfernt werden.")); }
     }
 
     private void Logout(object sender, RoutedEventArgs e)
@@ -494,7 +495,7 @@ public sealed partial class MainWindow : Window
             ForgetLibrary();
             remembered = null;
             CloseLibrary();
-            Message(LoginError, "Der Server hat sich geändert. Bitte neu anmelden.");
+            Message(LoginError, Lang.T("Der Server hat sich geändert. Bitte neu anmelden."));
         }
         else if (ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized })
         {
@@ -552,7 +553,7 @@ public sealed partial class MainWindow : Window
             }
             ShowLibrary(tracks.ToArray());
         }
-        catch { Message(Library.Visibility == Visibility.Visible ? Notice : LoginError, "Diese Dateien konnten nicht geöffnet werden."); }
+        catch { Message(Library.Visibility == Visibility.Visible ? Notice : LoginError, Lang.T("Diese Dateien konnten nicht geöffnet werden.")); }
         finally { if (!closed) SetBusy(false); }
     }
 
@@ -568,10 +569,10 @@ public sealed partial class MainWindow : Window
         Library.Visibility = BackdropLayer.Visibility = Visibility.Visible;
         // Verschwindet die Anmeldung, landet der Fokus sonst sichtbar auf „Start“ und sieht wie eine zweite Auswahl aus.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => NavHome.Focus(FocusState.Pointer));
-        SourceName.Text = server?.Current?.User ?? (offlineMode ? "Offline" : "Lokale Musik");
-        Refresh.Text = server == null ? "Dateien hinzufügen" : "Aktualisieren";
+        SourceName.Text = server?.Current?.User ?? (offlineMode ? "Offline" : Lang.T("Lokale Musik"));
+        Refresh.Text = server == null ? Lang.T("Dateien hinzufügen") : Lang.T("Aktualisieren");
         Refresh.Visibility = V(!offlineMode);
-        Disconnect.Text = server == null ? "Schließen" : "Abmelden";
+        Disconnect.Text = server == null ? Lang.T("Schließen") : Lang.T("Abmelden");
         ShowCapabilities();
         LoadRecent();
         Reindex();

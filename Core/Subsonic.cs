@@ -54,7 +54,7 @@ public sealed partial class Subsonic : IDisposable
     // Prüft ohne Zugangsdaten, ob unter der gemerkten Adresse noch ein Subsonic-Server antwortet.
     public async Task Present(CancellationToken ct)
     {
-        if (!await Answers(http, root, ct)) throw new HttpRequestException("Der Server ist nicht erreichbar.");
+        if (!await Answers(http, root, ct)) throw new HttpRequestException(Lang.T("Der Server ist nicht erreichbar."));
     }
 
     private static JsonElement Envelope(byte[] bytes)
@@ -103,10 +103,10 @@ public sealed partial class Subsonic : IDisposable
     }
 
     private Exception Refused(HttpStatusCode status) => status == HttpStatusCode.Unauthorized && SignedIn
-        ? new HttpRequestException("Abgemeldet", null, status)
-        : new ApiException(status, $"Der Server antwortet mit HTTP {(int)status}.");
+        ? new HttpRequestException(Lang.T("Abgemeldet"), null, status)
+        : new ApiException(status, Lang.F("Der Server antwortet mit HTTP {0}.", (int)status));
 
-    private static ApiException Unexpected() => new(HttpStatusCode.OK, "Unerwartete Antwort des Servers.");
+    private static ApiException Unexpected() => new(HttpStatusCode.OK, Lang.T("Unerwartete Antwort des Servers."));
 
     // Der Inhalt von „subsonic-response“; eine Absage wird zum Fehler.
     private async Task<JsonElement> Call(string method, CancellationToken ct, params IEnumerable<(string, string)> parameters)
@@ -117,10 +117,10 @@ public sealed partial class Subsonic : IDisposable
         var error = answer.Obj("error");
         throw error.Int("code") switch
         {
-            40 when SignedIn => new HttpRequestException("Abgemeldet", null, HttpStatusCode.Unauthorized),
-            40 => new ApiException(HttpStatusCode.Unauthorized, "Benutzername oder Passwort ist falsch."),
-            41 or 42 => new ApiException(HttpStatusCode.Forbidden, "Dieses Konto lässt sich nicht mit Passwort anmelden."),
-            50 => new ApiException(HttpStatusCode.Forbidden, "Dafür fehlen die Rechte."),
+            40 when SignedIn => new HttpRequestException(Lang.T("Abgemeldet"), null, HttpStatusCode.Unauthorized),
+            40 => new ApiException(HttpStatusCode.Unauthorized, Lang.T("Benutzername oder Passwort ist falsch.")),
+            41 or 42 => new ApiException(HttpStatusCode.Forbidden, Lang.T("Dieses Konto lässt sich nicht mit Passwort anmelden.")),
+            50 => new ApiException(HttpStatusCode.Forbidden, Lang.T("Dafür fehlen die Rechte.")),
             var code => new ApiException(code == 70 ? HttpStatusCode.NotFound : HttpStatusCode.BadRequest, "Server: " + error.Str("message"))
         };
     }
@@ -205,7 +205,7 @@ public sealed partial class Subsonic : IDisposable
         var codec = Text("suffix")?.ToLowerInvariant();
         var cover = Text("coverArt");
         var year = song.Int("year");
-        return new Track(id, title.Length == 0 ? "Ohne Titel" : title, Names("artists") ?? song.Str("artist"), song.Str("album"),
+        return new Track(id, title.Length == 0 ? Lang.T("Ohne Titel") : title, Names("artists") ?? song.Str("artist"), song.Str("album"),
             song.Num("duration") is var length && double.IsFinite(length) ? Math.Clamp(length, 0, 864000) : 0,
             HasCover: cover != null, Codec: codec, AlbumId: Text("albumId"), AlbumArtist: Names("albumArtists") ?? Text("displayAlbumArtist"),
             TrackNumber: song.Int("track") is > 0 and var number ? number : null,
@@ -355,7 +355,7 @@ public sealed partial class Subsonic : IDisposable
         if (!response.IsSuccessStatusCode) throw Refused(response.StatusCode);
         var type = response.Content.Headers.ContentType?.MediaType ?? "";
         if (type.StartsWith("text/") || type.Contains("json") || type.Contains("xml") || response.Content.Headers.ContentLength == 0)
-            throw new InvalidDataException("Die Antwort enthält keine Audiodatei.");
+            throw new InvalidDataException(Lang.T("Die Antwort enthält keine Audiodatei."));
         await response.Content.CopyToAsync(destination, ct);
     }
 

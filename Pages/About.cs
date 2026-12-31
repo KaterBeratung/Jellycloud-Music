@@ -1,3 +1,4 @@
+using JellycloudMusic.Core;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.UI.Xaml;
@@ -23,7 +24,7 @@ public sealed partial class MainWindow
     {
         AboutArea.Children.Clear();
         var kit = new PageKit(this, AboutArea, null, lifetime.Token);
-        NavRow(kit, kit.Card(), "\uE946", "Info", "Version, Datenschutz, Lizenzen", InfoView);
+        NavRow(kit, kit.Card(), "\uE946", Lang.T("Info"), Lang.T("Version, Datenschutz, Lizenzen"), InfoView);
     }
 
     // Eine Zeile, die auf eine Unterseite führt.
@@ -45,50 +46,51 @@ public sealed partial class MainWindow
     private View InfoView() => new("Settings", kit =>
     {
         var page = Reading(kit);
-        page.Title("Info");
+        page.Title(Lang.T("Info"));
         var card = page.Card();
         var icon = new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri("ms-appx:///Assets/Jellycloud.png")), Width = 34, Height = 34 };
         page.Row(card, "Jellycloud Music", "Version " + AppVersion, icon);
-        NavRow(page, card, "\uE72E", "Datenschutz", "Was die App speichert und wohin sie sich verbindet", PrivacyView);
-        NavRow(page, card, "\uE8A5", "Lizenzen", "Enthaltene Bausteine und Marken", LicensesView);
+        NavRow(page, card, "\uE72E", Lang.T("Datenschutz"), Lang.T("Was die App speichert und wohin sie sich verbindet"), PrivacyView);
+        NavRow(page, card, "\uE8A5", Lang.T("Lizenzen"), Lang.T("Enthaltene Bausteine und Marken"), LicensesView);
         return Task.CompletedTask;
     }, NeedsServer: false);
 
     private View PrivacyView() => new("Settings", kit =>
     {
         var page = Reading(kit);
-        page.Title("Datenschutz");
-        page.Actions(page.Button("Im Browser öffnen", () => OpenWeb(PrivacyPage), "\uE8A7"));
-        Article(page, Shipped("Datenschutz.md"));
+        page.Title(Lang.T("Datenschutz"));
+        page.Actions(page.Button(Lang.T("Im Browser öffnen"), () => OpenWeb(PrivacyPage), "\uE8A7"));
+        Article(page, Shipped(Lang.T("Datenschutz.md")));
         return Task.CompletedTask;
     }, NeedsServer: false);
 
     private View LicensesView() => new("Settings", kit =>
     {
         var page = Reading(kit);
-        page.Title("Lizenzen");
-        page.Add(Prose("Jellycloud Music ist eine unabhängige App für Downtify und Subsonic-Server und nicht Teil dieser Projekte."));
-        page.Add(Prose("Downtify läuft auf deinem Server, ist nicht in der App enthalten und steht unter der GNU Affero General Public License 3.0:\nhttps://github.com/henriquesebastiao/downtify"));
+        page.Title(Lang.T("Lizenzen"));
+        page.Add(Prose(Lang.T("Jellycloud Music ist eine unabhängige App für Downtify und Subsonic-Server und nicht Teil dieser Projekte.")));
+        page.Add(Prose(Lang.T("Downtify läuft auf deinem Server, ist nicht in der App enthalten und steht unter der GNU Affero General Public License 3.0:\nhttps://github.com/henriquesebastiao/downtify")));
 
-        page.Heading("In der App enthalten");
+        page.Heading(Lang.T("In der App enthalten"));
         var card = page.Card();
         var components = JsonSerializer.Deserialize<Component[]>(Shipped("Licenses", "components.json"),
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
         foreach (var part in components)
-            NavRow(page, card, "\uE8A5", part.Name, $"Version {part.Version} · {part.License}\n{part.Copyright}", () => LicenseView(part));
-        page.Note("Schriften und Symbole stammen aus Windows und werden nicht mitgeliefert. Logo und Ersatzcover gehören zur App.");
+            NavRow(page, card, "\uE8A5", Lang.T(part.Name), $"Version {part.Version} · {part.License}\n{part.Copyright}", () => LicenseView(part));
+        page.Note(Lang.T("Schriften und Symbole stammen aus Windows und werden nicht mitgeliefert. Logo und Ersatzcover gehören zur App."));
 
-        page.Heading("Marken");
-        page.Add(Prose("Microsoft und Windows sind Marken der Microsoft-Unternehmensgruppe. Spotify, YouTube, Deezer, Discord und andere Namen gehören ihren jeweiligen Inhabern."));
+        page.Heading(Lang.T("Marken"));
+        page.Add(Prose(Lang.T("Microsoft und Windows sind Marken der Microsoft-Unternehmensgruppe. Spotify, YouTube, Deezer, Discord und andere Namen gehören ihren jeweiligen Inhabern.")));
         return Task.CompletedTask;
     }, NeedsServer: false);
 
     private View LicenseView(Component part) => new("Settings", kit =>
     {
         var page = Reading(kit);
-        page.Title(part.Name, $"Version {part.Version} · {part.License}");
+        // Die Lizenztexte selbst bleiben im Original, nur Name und Hinweis der Liste sind deutsch verfasst.
+        page.Title(Lang.T(part.Name), $"Version {part.Version} · {part.License}");
         page.Add(Prose(part.Copyright));
-        if (part.Note.Length > 0) page.Add(Prose(part.Note));
+        if (part.Note.Length > 0) page.Add(Prose(Lang.T(part.Note)));
         if (part.Link.Length > 0) page.Add(Prose(part.Link));
         foreach (var text in part.Texts)
         {
@@ -149,6 +151,6 @@ public sealed partial class MainWindow
     private async Task OpenWeb(string address)
     {
         if (!await Windows.System.Launcher.LaunchUriAsync(new Uri(address)))
-            Message(Notice, "Der Browser konnte nicht geöffnet werden.");
+            Message(Notice, Lang.T("Der Browser konnte nicht geöffnet werden."));
     }
 }

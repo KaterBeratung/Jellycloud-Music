@@ -17,8 +17,15 @@ public sealed record Mix(string Name, string[] Artists, MixSong[] Songs)
     // Nur gesetzt, wo der Name nicht eindeutig ist.
     public string Key { get; init; } = "";
     [JsonIgnore] public string Id => Key.Length > 0 ? Key : Name;
+    // Name bleibt, wie er gespeichert ist; gezeigt wird diese Fassung.
+    [JsonIgnore] public string Title => Kind switch
+    {
+        MixKind.Weekly or MixKind.Top => Lang.T(Name),
+        MixKind.Tape when int.TryParse(Name.Split(' ')[^1], out var number) => Lang.F("Dein Mixtape {0}", number),
+        _ => Name
+    };
     [JsonIgnore] public bool IsRadio => Kind is MixKind.SongRadio or MixKind.ArtistRadio;
-    [JsonIgnore] public string Rhythm => Kind is MixKind.Weekly or MixKind.Radar ? "Neu jeden Montag" : "Jeden Tag neu";
+    [JsonIgnore] public string Rhythm => Kind is MixKind.Weekly or MixKind.Radar ? Lang.T("Neu jeden Montag") : Lang.T("Jeden Tag neu");
 
     [JsonIgnore]
     public string Subtitle
@@ -26,7 +33,7 @@ public sealed record Mix(string Name, string[] Artists, MixSong[] Songs)
         get
         {
             var names = string.Join(", ", Artists.Take(3));
-            return IsRadio && names.Length > 0 ? "Mit " + names + " und mehr" : names;
+            return IsRadio && names.Length > 0 ? Lang.F("Mit {0} und mehr", names) : names;
         }
     }
 
@@ -75,7 +82,7 @@ public static partial class Mixes
     public static string Lead(string credit)
     {
         var name = credit.Split([',', ';'], 2)[0].Trim();
-        return name.Equals("Unbekannt", StringComparison.OrdinalIgnoreCase) || name.Equals("Unknown Artist", StringComparison.OrdinalIgnoreCase)
+        return name.Equals("Unbekannt", StringComparison.OrdinalIgnoreCase) || name.Equals("Unknown", StringComparison.OrdinalIgnoreCase) || name.Equals("Unknown Artist", StringComparison.OrdinalIgnoreCase)
             || name.Equals("Various Artists", StringComparison.OrdinalIgnoreCase) ? "" : name;
     }
 
@@ -318,12 +325,12 @@ public static class ReleaseRadar
                 await Task.Delay(pause, ct);
                 string text;
                 try { text = await web.GetStringAsync("https://api.deezer.com/" + path, ct); }
-                catch (TaskCanceledException ex) when (!ct.IsCancellationRequested) { throw new HttpRequestException("Deezer antwortet nicht.", ex); }
+                catch (TaskCanceledException ex) when (!ct.IsCancellationRequested) { throw new HttpRequestException(Lang.T("Deezer antwortet nicht."), ex); }
                 using var document = JsonDocument.Parse(text);
                 if (document.RootElement.Obj("error").Int("code") != 4) return document.RootElement.Clone();
                 await Task.Delay(pause * 40, ct);
             }
-            throw new HttpRequestException("Deezer nimmt gerade keine weiteren Anfragen an.");
+            throw new HttpRequestException(Lang.T("Deezer nimmt gerade keine weiteren Anfragen an."));
         }
 
         var (from, until) = (Mixes.Day(today.AddDays(-60)), Mixes.Day(today));

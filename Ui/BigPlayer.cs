@@ -140,13 +140,13 @@ public sealed partial class MainWindow
     private void ShowDeviceLabel()
     {
         var clock = mirror;
-        var where = clock == null ? null : (clock.Active ? "Wiedergabe über " : "Pausiert auf ") + clock.Session.ShownName;
+        var where = clock == null ? null : (clock.Active ? Lang.T("Wiedergabe über ") : Lang.T("Pausiert auf ")) + clock.Session.ShownName;
         var width = Root.ActualWidth;
         // In der Leiste ist nicht immer Platz: mittelbreit nur der Name, noch enger nur das Symbol in der Akzentfarbe.
         var room = docked || width is >= 600 and < 760 || width >= 1000;
         var text = clock == null || !room ? "" : docked || width >= 1400 ? where! : clock.Session.ShownName;
         var most = docked ? 240 : width >= 1400 ? 220 : 90;
-        var label = where == null ? "Geräte" : where + " · Geräte öffnen";
+        var label = where == null ? Lang.T("Geräte") : where + Lang.T(" · Geräte öffnen");
         if (DeviceLabel.Text == text && DeviceLabel.MaxWidth == most && AutomationProperties.GetName(DevicesButton) == label) return;
         DeviceLabel.Text = text;
         DeviceLabel.MaxWidth = most;

@@ -9,6 +9,8 @@ public sealed record LastQueue(string Account, string[] TrackIds, string? Curren
 // Persönliche Einstellungen. Zugangsdaten gehören nicht hierher, die liegen im SessionStore.
 public sealed class Settings
 {
+    // „auto“ (wie Windows), „de“ oder „en“.
+    public string Language { get; set; } = Lang.Auto;
     public string Theme { get; set; } = "Midnight";
     public string Accent { get; set; } = "Lavendel";
     public bool CoverBackground { get; set; } = true;

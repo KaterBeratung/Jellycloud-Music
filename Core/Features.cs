@@ -16,7 +16,7 @@ public sealed record Playlist(string Name, string[] TrackIds, bool Manual, bool 
     public string? RemoteId { get; init; }
     public bool Writable => Manual && !Liked && (Mine || CanEditTracks);
     public string Title => !string.IsNullOrWhiteSpace(DisplayName) ? DisplayName
-        : !string.IsNullOrWhiteSpace(Name) ? Name : "Ohne Namen";
+        : !string.IsNullOrWhiteSpace(Name) ? Name : Lang.T("Ohne Namen");
     public override string ToString() => Title;
 }
 public sealed record Show(int Id, string Name, string Author, int EpisodeCount);
@@ -26,15 +26,15 @@ public sealed record Job(JsonElement Song, string Status, double? Progress, stri
 {
     public string Name => CatalogEntry.NameOf(Song);
     public string State => Status switch {
-        "queued" => "Wartet", "downloading" => $"Wird geladen · {Progress ?? 0:0} %",
-        "done" => "Fertig", "error" => "Fehler · " + Message, _ => Status
+        "queued" => Lang.T("Wartet"), "downloading" => Lang.F("Wird geladen · {0:0} %", Progress ?? 0),
+        "done" => Lang.T("Fertig"), "error" => Lang.T("Fehler · ") + Message, _ => Status
     };
 }
 public sealed record CatalogEntry(JsonElement Data)
 {
     public static string NameOf(JsonElement row) => row.ValueKind != JsonValueKind.Object ? row.ToString()
         : row.TryGetProperty("name", out var n) ? n.ToString()
-        : row.TryGetProperty("title", out var t) ? t.ToString() : "Ohne Titel";
+        : row.TryGetProperty("title", out var t) ? t.ToString() : Lang.T("Ohne Titel");
     public string Name => NameOf(Data);
     public string By => Data.TryGetProperty("artists", out var a) && a.ValueKind == JsonValueKind.Array
         ? string.Join(", ", a.EnumerateArray().Select(NameOf)) :
@@ -68,7 +68,7 @@ public sealed partial class Downtify
         if (track.Podcast == null) return Route(track, "stream");
         var parts = track.Podcast.Filename?.Split('/');
         if (parts == null || parts.Any(x => x is "" or "." or ".." || x.Contains('\\')))
-            throw new InvalidDataException("Diese Folge ist auf dem Server noch nicht verfügbar.");
+            throw new InvalidDataException(Lang.T("Diese Folge ist auf dem Server noch nicht verfügbar."));
         return "downloads/" + string.Join("/", parts.Select(Uri.EscapeDataString));
     }
 
@@ -94,7 +94,7 @@ public sealed partial class Downtify
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is ApiException or JsonException or HttpRequestException) { return lists; }
     }
-    private static string Remote(Playlist list) => list.RemoteId ?? throw new InvalidDataException("Unerwartete Antwort des Servers.");
+    private static string Remote(Playlist list) => list.RemoteId ?? throw new InvalidDataException(Lang.T("Unerwartete Antwort des Servers."));
 
     public async Task<Playlist> Create(string name, CancellationToken ct)
     {
@@ -151,7 +151,7 @@ public sealed partial class Downtify
 
     public async Task<int> Enqueue(CatalogEntry row, CancellationToken ct)
     {
-        if (LibraryOnly) throw new InvalidDataException("Dieser Server erlaubt nur die eigene Mediathek.");
+        if (LibraryOnly) throw new InvalidDataException(Lang.T("Dieser Server erlaubt nur die eigene Mediathek."));
         var response = await Send<JsonElement>("api/download/batch", ct, new {
             songs = new[] {row.Data}, skipIfInLibrary = true, generateM3u = false
         });
@@ -161,7 +161,7 @@ public sealed partial class Downtify
     public async Task<Show[]> Podcasts(CancellationToken ct) => Sound(await Send<Show[]>("api/podcasts/shows",ct));
     public async Task<Episode[]> Episodes(int id, CancellationToken ct) =>
         (await Send<EpisodeList>($"api/podcasts/shows/{id}/episodes",ct)).Episodes?.Where(e => e != null)
-            .Select(e => e with { Title = e.Title ?? "Ohne Titel" }).ToArray() ?? [];
+            .Select(e => e with { Title = e.Title ?? Lang.T("Ohne Titel") }).ToArray() ?? [];
 
     // Der Server darf Felder leer lassen. Die Oberfläche rechnet mit Namen und Listen; ohne sie brach die App ab.
     private static Playlist[] Sound(Playlist[] lists) => lists.Where(p => p != null).Select(p => p with
@@ -170,7 +170,7 @@ public sealed partial class Downtify
     }).ToArray();
     private static Show[] Sound(Show[] shows) => shows.Where(s => s != null).Select(s => s with
     {
-        Name = string.IsNullOrWhiteSpace(s.Name) ? "Podcast ohne Namen" : s.Name, Author = s.Author ?? ""
+        Name = string.IsNullOrWhiteSpace(s.Name) ? Lang.T("Podcast ohne Namen") : s.Name, Author = s.Author ?? ""
     }).ToArray();
     public Task<Episode> FetchEpisode(int id, CancellationToken ct) =>
         Send<Episode>($"api/podcasts/episodes/{id}/download",ct,new {});
@@ -184,7 +184,7 @@ public sealed partial class Downtify
         using var r = await http.GetAsync(AudioPath(track) + "?download=true", HttpCompletionOption.ResponseHeadersRead,ct);
         r.EnsureSuccessStatusCode();
         if (r.Content.Headers.ContentType?.MediaType?.StartsWith("text/") == true || r.Content.Headers.ContentLength == 0)
-            throw new InvalidDataException("Die Antwort enthält keine Audiodatei.");
+            throw new InvalidDataException(Lang.T("Die Antwort enthält keine Audiodatei."));
         await r.Content.CopyToAsync(destination,ct);
     }
 }

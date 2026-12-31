@@ -55,7 +55,7 @@ public sealed partial class MainWindow
             return;
         }
         Songs.Footer = SearchFooter();
-        moreSongs!.Content = $"Alle {visible.Length} Titel anzeigen";
+        moreSongs!.Content = Lang.F("Alle {0} Titel anzeigen", visible.Length);
         moreSongs.Visibility = V(!searchAll && visible.Length > SongsShown);
         openLink!.Visibility = V(CatalogAllowed && IsLink(query));
         var shown = CatalogAllowed && catalogFor == (server, query);
@@ -95,7 +95,7 @@ public sealed partial class MainWindow
             SelectRunning();
             moreSongs!.Visibility = Visibility.Collapsed;
         });
-        openLink = Pill("Link öffnen", SearchNow);
+        openLink = Pill(Lang.T("Link öffnen"), SearchNow);
         searchFooter = new StackPanel { Spacing = 18, Margin = new Thickness(12, 4, 12, 24) };
         searchFooter.Children.Add(moreSongs);
         searchFooter.Children.Add(openLink);
@@ -150,7 +150,7 @@ public sealed partial class MainWindow
         whole.Children.Add(wait);
         catalogHost.Child = whole;
         var kit = new PageKit(this, panel, api, ct);
-        panel.Children.Add(SearchTitle("Treffer außerhalb deiner Mediathek"));
+        panel.Children.Add(SearchTitle(Lang.T("Treffer außerhalb deiner Mediathek")));
         try
         {
             // Passt schon etwas aus der Mediathek, ist wohl das gemeint: Dann genügt vom Katalog der erste Treffer.
@@ -160,25 +160,25 @@ public sealed partial class MainWindow
             var finder = await Optional(api.Get($"api/finder/search?query={Downtify.Q(query)}&limit=25", ct), ct);
             var songs = await FindOnServer(Entries(finder.Items("songs")), ct);
             ct.ThrowIfCancellationRequested();
-            kit.Rail("Künstler", finder.Items("artists").Select(ArtistTile));
+            kit.Rail(Lang.T("Künstler"), finder.Items("artists").Select(ArtistTile));
             if (songs.Length > 0)
             {
                 kit.Heading("Songs");
-                OnlineSongs(kit, songs.Take(10).ToArray(), "Suche „" + query + "“", Again, ahead: ahead);
+                OnlineSongs(kit, songs.Take(10).ToArray(), Lang.F("Suche „{0}“", query), Again, ahead: ahead);
             }
-            kit.Rail("Alben, Singles und EPs", finder.Items("albums").Select(AlbumTile));
+            kit.Rail(Lang.T("Alben, Singles und EPs"), finder.Items("albums").Select(AlbumTile));
             var found = await playlists;
             ct.ThrowIfCancellationRequested();
-            panel.Children.Add(Live(part => part.Rail("Spotify und YouTube Music", PickedFor(query).Select(PickedTile))));
-            kit.Rail("Playlists bei Deezer", found.Select(DeezerTile));
+            panel.Children.Add(Live(part => part.Rail(Lang.T("Spotify und YouTube Music"), PickedFor(query).Select(PickedTile))));
+            kit.Rail(Lang.T("Playlists bei Deezer"), found.Select(DeezerTile));
             var video = await FindOnServer(await api.SearchCatalog(query, ct), ct);
             ct.ThrowIfCancellationRequested();
             if (video.Length > 0)
             {
-                kit.Heading("Auf YouTube Music");
-                OnlineSongs(kit, video.Take(12).ToArray(), "Suche „" + query + "“", Again, ahead: songs.Length > 0 ? 0 : ahead);
+                kit.Heading(Lang.T("Auf YouTube Music"));
+                OnlineSongs(kit, video.Take(12).ToArray(), Lang.F("Suche „{0}“", query), Again, ahead: songs.Length > 0 ? 0 : ahead);
             }
-            if (songs.Length == 0 && video.Length == 0 && found.Length == 0 && PickedFor(query).Length == 0) kit.Note("Im Katalog wurde nichts gefunden.");
+            if (songs.Length == 0 && video.Length == 0 && found.Length == 0 && PickedFor(query).Length == 0) kit.Note(Lang.T("Im Katalog wurde nichts gefunden."));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)
@@ -188,7 +188,7 @@ public sealed partial class MainWindow
             catalogFor = default;
             if (ex is System.Net.Http.HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized }
                 or ApiException { Status: System.Net.HttpStatusCode.Unauthorized }) HandleError(ex);
-            else kit.Note("Der Katalog ist gerade nicht erreichbar.", true);
+            else kit.Note(Lang.T("Der Katalog ist gerade nicht erreichbar."), true);
         }
         finally { wait.Visibility = Visibility.Collapsed; }
     }

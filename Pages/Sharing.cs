@@ -23,7 +23,7 @@ public sealed partial class MainWindow
     {
         try { toClipboard(text); }
         // Belegt gerade ein anderes Programm die Zwischenablage, hilft nur ein zweiter Versuch.
-        catch (System.Runtime.InteropServices.COMException) { done = "Die Zwischenablage ist gerade belegt. Versuch es noch einmal."; }
+        catch (System.Runtime.InteropServices.COMException) { done = Lang.T("Die Zwischenablage ist gerade belegt. Versuch es noch einmal."); }
         Message(Notice, done);
     }
 
@@ -33,21 +33,21 @@ public sealed partial class MainWindow
 
     private async Task ShareTrack(Track track)
     {
-        Message(Notice, "Link wird gesucht …");
+        Message(Notice, Lang.T("Link wird gesucht …"));
         string? link;
         try { link = await LinkFor(track); }
         catch (HttpRequestException) { link = null; }
-        if (link != null) Copy(link, "Link kopiert · " + track.Title);
-        else Copy(track.Artist + " – " + track.Title, "Kein Link gefunden · Künstler und Titel kopiert");
+        if (link != null) Copy(link, Lang.T("Link kopiert · ") + track.Title);
+        else Copy(track.Artist + " – " + track.Title, Lang.T("Kein Link gefunden · Künstler und Titel kopiert"));
     }
 
     private IEnumerable<MenuFlyoutItemBase> ShareEntries(Shelf item)
     {
         if (item.List is not { } list) yield break;
-        if (Linked(list)) yield return MenuItem("Originallink kopieren", () => ShareSource(list), "\uE71B");
-        if (item.Tracks.Length > 0) yield return MenuItem("Als Textliste mit Links kopieren", () => ShareText(item), "\uE8C8");
+        if (Linked(list)) yield return MenuItem(Lang.T("Originallink kopieren"), () => ShareSource(list), "\uE71B");
+        if (item.Tracks.Length > 0) yield return MenuItem(Lang.T("Als Textliste mit Links kopieren"), () => ShareText(item), "\uE8C8");
         if (server is { IsSubsonic: false } && list is { Mine: true, Liked: false, Manual: true })
-            yield return MenuItem("Für Benutzer freigeben …", () => ShareList(list), "\uE716");
+            yield return MenuItem(Lang.T("Für Benutzer freigeben …"), () => ShareList(list), "\uE716");
     }
 
     private void ShareMenu(Shelf item, FrameworkElement anchor)
@@ -67,8 +67,8 @@ public sealed partial class MainWindow
         if (url.Length == 0 && batch.Str("spotify_playlist_id") is { Length: > 0 } id) url = "https://open.spotify.com/playlist/" + id;
         if (url.Length == 0) url = (await Watched(api, key)).Str("url");
         if (api != server) return;
-        if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) Copy(url, "Originallink kopiert · " + list.Title);
-        else Message(Notice, "Kein Originallink gespeichert. Teile die Playlist als Textliste.");
+        if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) Copy(url, Lang.T("Originallink kopiert · ") + list.Title);
+        else Message(Notice, Lang.T("Kein Originallink gespeichert. Teile die Playlist als Textliste."));
     }
 
     // Titel für Titel mit Link. Ist Deezer nicht erreichbar, kommt der Rest ohne.
@@ -79,13 +79,13 @@ public sealed partial class MainWindow
         try
         {
             var tracks = Arranged(item);
-            var text = new StringBuilder(list.Title).Append(" · ").AppendLine(tracks.Length == 1 ? "1 Titel" : tracks.Length + " Titel");
+            var text = new StringBuilder(list.Title).Append(" · ").AppendLine(tracks.Length == 1 ? Lang.T("1 Titel") : tracks.Length + Lang.T(" Titel"));
             var found = 0;
             var reachable = true;
             for (var i = 0; i < tracks.Length; i++)
             {
                 var track = tracks[i];
-                Message(Notice, $"Links werden gesucht … {i + 1} von {tracks.Length}");
+                Message(Notice, Lang.F("Links werden gesucht … {0} von {1}", i + 1, tracks.Length));
                 string? link = null;
                 if (reachable)
                     try { link = await LinkFor(track); }
@@ -95,7 +95,7 @@ public sealed partial class MainWindow
                 text.AppendLine(link);
                 found++;
             }
-            Copy(text.ToString(), $"Textliste kopiert · {found} von {tracks.Length} mit Link");
+            Copy(text.ToString(), Lang.F("Textliste kopiert · {0} von {1} mit Link", found, tracks.Length));
         }
         finally { collecting = false; }
     }

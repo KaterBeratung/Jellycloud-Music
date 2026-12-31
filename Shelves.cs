@@ -52,8 +52,8 @@ public sealed partial class MainWindow
             VerticalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = row
         };
-        var back = Arrow("\uE76B", "Zurückblättern", HorizontalAlignment.Left);
-        var forward = Arrow("\uE76C", "Weiterblättern", HorizontalAlignment.Right);
+        var back = Arrow("\uE76B", Lang.T("Zurückblättern"), HorizontalAlignment.Left);
+        var forward = Arrow("\uE76C", Lang.T("Weiterblättern"), HorizontalAlignment.Right);
         void Update()
         {
             back.Visibility = V(scroll.HorizontalOffset > 4);
@@ -197,7 +197,7 @@ public sealed partial class MainWindow
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(0, 0, 8, 8 + lift)
             };
-            Label(start, name + " abspielen");
+            Label(start, Lang.F("{0} abspielen", name));
             start.Click += (_, _) => play();
             art.Children.Add(start);
             Hover.Card(card, button, start, 1.02f);
@@ -248,7 +248,7 @@ public sealed partial class MainWindow
         var menu = new MenuFlyout();
         void Item(string label, string glyph, Action action) => menu.Items.Add(Entry(label, glyph, action));
         if (server is { IsSubsonic: false } && item.List is { Liked: false } own)
-            menu.Items.Add(MenuItem(own.Favorite ? "Playlist aus Favoriten entfernen" : "Playlist zu Favoriten hinzufügen",
+            menu.Items.Add(MenuItem(own.Favorite ? Lang.T("Playlist aus Favoriten entfernen") : Lang.T("Playlist zu Favoriten hinzufügen"),
                 () => PinList(own), own.Favorite ? "\uEB52" : "\uEB51"));
         var tracks = Playable(Arranged(item));
         var here = page == "Detail" && detail == item;
@@ -257,19 +257,19 @@ public sealed partial class MainWindow
             // Auf der Seite selbst stehen Abspielen und Shuffle schon groß daneben.
             if (!here)
             {
-                Item("Abspielen", "\uF5B0", () => PlayShelf(item, false));
-                Item("Zufallswiedergabe", "\uE8B1", () => PlayShelf(item, true));
+                Item(Lang.T("Abspielen"), "\uF5B0", () => PlayShelf(item, false));
+                Item(Lang.T("Zufallswiedergabe"), "\uE8B1", () => PlayShelf(item, true));
             }
-            Item("Als Nächstes spielen", "\uE893", () => AddQueue(tracks, true));
-            Item("Zur Warteschlange hinzufügen", "\uE8FD", () => AddQueue(tracks, false));
+            Item(Lang.T("Als Nächstes spielen"), "\uE893", () => AddQueue(tracks, true));
+            Item(Lang.T("Zur Warteschlange hinzufügen"), "\uE8FD", () => AddQueue(tracks, false));
         }
         if (!here)
         {
             menu.Items.Add(new MenuFlyoutSeparator());
-            Item("Öffnen", "\uE8A7", () => Enter(item));
+            Item(Lang.T("Öffnen"), "\uE8A7", () => Enter(item));
         }
         if (!item.Portrait && item.List == null && item.Podcast == null && item.Mix == null && item.Art is { } art && art.Credit.Length > 0)
-            Item("Zum Künstler", "\uE77B", () => OpenArtist(art with { Artist = art.Credit }, anchor));
+            Item(Lang.T("Zum Künstler"), "\uE77B", () => OpenArtist(art with { Artist = art.Credit }, anchor));
         ExtendMenu(item, menu.Items);
         menu.ShowAt(anchor);
     }
@@ -322,7 +322,7 @@ public sealed partial class MainWindow
         // Gastkünstler auf Samplern haben keinen eigenen Eintrag, bekommen aber eine Seite.
         var tracks = library.Where(t => t.Artist.Equals(name, StringComparison.OrdinalIgnoreCase)
             || Music.Involved(t).Contains(name, StringComparer.OrdinalIgnoreCase)).ToArray();
-        return tracks.Length == 0 ? null : new Shelf(name, $"{tracks.Length} Titel", tracks, Portrait: true);
+        return tracks.Length == 0 ? null : new Shelf(name, Lang.F("{0} Titel", tracks.Length), tracks, Portrait: true);
     }
 
     private Shelf? FindAlbum(Track t) => t.Album.Length == 0 ? null
@@ -356,8 +356,12 @@ public sealed partial class MainWindow
         if (((FrameworkElement)sender).DataContext is Track t) OpenAlbum(t);
     }
     // Leiste und großer Player zeigen denselben Titel, auch den eines anderen Geräts.
-    private void CurrentArtist(object sender, RoutedEventArgs e) { if (Shown is { } t) OpenArtist(t, sender); }
-    private void CurrentAlbum(object sender, RoutedEventArgs e) { if (Shown is { } t) OpenAlbum(t); }
+    private void CurrentArtist(object sender, RoutedEventArgs e) { if ((Shown ?? Unmatched) is { } t) OpenArtist(t, sender); }
+    private void CurrentAlbum(object sender, RoutedEventArgs e)
+    {
+        if (Shown is { } t) OpenAlbum(t);
+        else if (Unmatched is { Album.Length: > 0 } other) ShowAlbum(Names(other.Artist).FirstOrDefault() ?? "", other.Album, true);
+    }
     private void DetailArtistClick(object sender, RoutedEventArgs e)
     {
         if (detail?.Art is { } art) OpenArtist(art with { Artist = art.Credit }, sender);

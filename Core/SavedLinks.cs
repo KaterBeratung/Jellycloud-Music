@@ -30,7 +30,7 @@ public static partial class OnlineLinks
     // Die Top-Listen von Spotify und YouTube Music zum Land; die von Deezer stehen in „Entdecken“ als eigene Karten
     // davor. Die Farben stehen bei ihrer Gestaltung (ChartLook).
     private static PickedList[] TopLists(string region) => ChartLists.For(region).Where(l => l.Service != "Deezer")
-        .Select(l => new PickedList(l.Name, "Top\n" + (l.Country?.Name ?? "Global"), l.Count, PickedSymbol.None, 0, 0, l.Url) { Country = l.Country })
+        .Select(l => new PickedList(l.Name, "Top\n" + (l.Country is { } land ? Lang.T(land.Name) : "Global"), l.Count, PickedSymbol.None, 0, 0, l.Url) { Country = l.Country })
         .ToArray();
     private static PickedList Pick(string name, string headline, PickedSymbol symbol, int from, int to, string url) =>
         new(name, headline, 0, symbol, from, to, url);
@@ -43,9 +43,9 @@ public static partial class OnlineLinks
             Pick("Today’s Top Hits", "Today’s\nTop Hits", PickedSymbol.Star, 0xFF5E7E, 0x8E1D9B, SpotifyList + "37i9dQZF1DXcBWIGoYBM5M"),
             Pick("Hot Hits Deutschland", "Hot Hits", PickedSymbol.Flame, 0xFFA21F, 0xC9184A, SpotifyList + "37i9dQZF1DX4jP4eebSWR9"),
             Pick("Pop Hits", "Pop Hits", PickedSymbol.Sparkle, 0xF76BC9, 0x4B3BD6, YouTubeList + "RDCLAK5uy_lvsJjhLzHoBcMJgsjxa-_5_uBys41yJ74"),
-            Pick("All Out 2000s", "All Out\n2000er", PickedSymbol.Disc, 0x21C7C0, 0x3E2A8F, SpotifyList + "37i9dQZF1DX4o1oenSJRJd")
+            Pick("All Out 2000s", Lang.T("All Out\n2000er"), PickedSymbol.Disc, 0x21C7C0, 0x3E2A8F, SpotifyList + "37i9dQZF1DX4o1oenSJRJd")
         ]),
-        new("Nach Genre",
+        new(Lang.T("Nach Genre"),
         [
             Pick("Deutschrap Brandneu", "Deutschrap\nBrandneu", PickedSymbol.Microphone, 0x5B5F6B, 0x131316, SpotifyList + "37i9dQZF1DWSTqUqJcxFk6"),
             Pick("German Rap Hits", "German\nRap", PickedSymbol.Waveform, 0xB3242B, 0x1C0608, YouTubeList + "RDCLAK5uy_mY2Ebg_d4FadZ_0YNGiErI26K7Yy-fEcM"),
@@ -60,7 +60,7 @@ public static partial class OnlineLinks
     // Feste Auswahl, dieselbe wie auf dem iPhone. Titel holt erst das Öffnen, wie bei einem eingefügten Link.
     public static PickedRow[] Rows => RowsFor(ChartLists.Region);
 
-    public static PickedRow[] RowsFor(string region) => [new("Top-Listen", TopLists(region)), .. Everywhere];
+    public static PickedRow[] RowsFor(string region) => [new(Lang.T("Top-Listen"), TopLists(region)), .. Everywhere];
 
     public static IEnumerable<PickedList> AllPicked => Rows.SelectMany(r => r.Lists);
 

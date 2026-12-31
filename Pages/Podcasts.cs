@@ -9,13 +9,13 @@ namespace JellycloudMusic;
 public sealed partial class MainWindow
 {
     private static readonly (string, string)[] Retention =
-        [("0", "Alle Folgen behalten"), ("1", "Nur die neueste"), ("3", "Die neuesten 3"), ("5", "Die neuesten 5"), ("10", "Die neuesten 10"), ("25", "Die neuesten 25")];
+        [("0", Lang.T("Alle Folgen behalten")), ("1", Lang.T("Nur die neueste")), ("3", Lang.T("Die neuesten 3")), ("5", Lang.T("Die neuesten 5")), ("10", Lang.T("Die neuesten 10")), ("25", Lang.T("Die neuesten 25"))];
 
     private async Task Subscribe(JsonElement show)
     {
         if (server is not { } api || !await EnsureWeb()) return;
-        var input = await Ask("Abonnieren · " + show.Str("name"), "Abonnieren",
-            new Input("Aufbewahren", "0", Options: Retention), new Input("Wie oft prüfen", "720", Options: Intervals));
+        var input = await Ask(Lang.T("Abonnieren · ") + show.Str("name"), Lang.T("Abonnieren"),
+            new Input(Lang.T("Aufbewahren"), "0", Options: Retention), new Input(Lang.T("Wie oft prüfen"), "720", Options: Intervals));
         if (input == null) return;
         var body = new Dictionary<string, object>
         {
@@ -25,15 +25,15 @@ public sealed partial class MainWindow
         foreach (var field in new[] { "author", "description", "artwork_url", "source_url" })
             if (show.Str(field) is { Length: > 0 } value) body[field] = value;
         await api.Post("api/podcasts/subscribe", body, lifetime.Token);
-        Message(Notice, "Abonniert · " + show.Str("name"));
+        Message(Notice, Lang.T("Abonniert · ") + show.Str("name"));
         await SyncExtras();
     }
 
     private View PodcastsView() => new("Podcasts", async kit =>
     {
-        kit.Title("Podcasts", "Suchen, abonnieren und verwalten");
-        var box = new TextBox { PlaceholderText = "Podcast suchen oder RSS-/Spotify-Link einfügen", Padding = new Thickness(18, 11, 18, 9) }.Capsule();
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "Podcast suchen");
+        kit.Title("Podcasts", Lang.T("Suchen, abonnieren und verwalten"));
+        var box = new TextBox { PlaceholderText = Lang.T("Podcast suchen oder RSS-/Spotify-Link einfügen"), Padding = new Thickness(18, 11, 18, 9) }.Capsule();
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, Lang.T("Podcast suchen"));
         box.KeyDown += (_, e) =>
         {
             var text = box.Text.Trim();
@@ -44,15 +44,15 @@ public sealed partial class MainWindow
         line.Children.Add(box);
         kit.Add(line);
         var shows = (await kit.Api.Get("api/podcasts/shows", kit.Ct)).Items();
-        if (shows.Length == 0) { kit.Note("Noch keine Abos."); return; }
-        kit.Heading("Deine Abos");
+        if (shows.Length == 0) { kit.Note(Lang.T("Noch keine Abos.")); return; }
+        kit.Heading(Lang.T("Deine Abos"));
         var card = kit.Card();
         foreach (var show in shows)
         {
             var id = show.Int("id");
-            kit.Row(card, show.Str("name"), $"{show.Str("author")}  ·  {show.Int("downloaded_count")} von {show.Int("episode_count")} Folgen geladen",
+            kit.Row(card, show.Str("name"), Lang.F("{0}  ·  {1} von {2} Folgen geladen", show.Str("author"), show.Int("downloaded_count"), show.Int("episode_count")),
                 kit.Cover(show.Str("artwork_url"), show.Str("name"), 52), () => { Open(PodcastView(id)); return Task.CompletedTask; },
-                kit.Icon("\uE713", "Verwalten", () => { Open(PodcastView(id)); return Task.CompletedTask; }));
+                kit.Icon("\uE713", Lang.T("Verwalten"), () => { Open(PodcastView(id)); return Task.CompletedTask; }));
         }
     });
 
@@ -63,7 +63,7 @@ public sealed partial class MainWindow
             var found = await kit.Api.Post("api/podcasts/resolve", new { url = query }, kit.Ct);
             var show = found.Obj("show");
             kit.Hero("PODCAST", show.Str("name"), show.Str("author"), show.Str("artwork_url"), false,
-                kit.Button(found.Bool("already_subscribed") ? "Schon abonniert" : "Abonnieren", async () => { await Subscribe(show); await kit.Reload(); }, "\uE710", true, !found.Bool("already_subscribed")));
+                kit.Button(found.Bool("already_subscribed") ? Lang.T("Schon abonniert") : Lang.T("Abonnieren"), async () => { await Subscribe(show); await kit.Reload(); }, "\uE710", true, !found.Bool("already_subscribed")));
             if (show.Str("description") is { Length: > 0 } about) kit.Note(about);
             var card = kit.Card();
             foreach (var episode in found.Items("episodes").Take(30))
@@ -72,13 +72,13 @@ public sealed partial class MainWindow
         }
         var data = await kit.Api.Get("api/podcasts/search?q=" + Downtify.Q(query), kit.Ct);
         var results = data.Items("results");
-        kit.Title("Podcasts: " + query, results.Length + " Treffer");
+        kit.Title("Podcasts: " + query, Lang.F("{0} Treffer", results.Length));
         if (results.Length == 0) return;
         var list = kit.Card();
         foreach (var show in results)
             kit.Row(list, show.Str("name"), show.Str("author"), kit.Cover(show.Str("artwork_url"), show.Str("name"), 52),
                 () => { Open(PodcastSearchView(show.Str("feed_url"))); return Task.CompletedTask; },
-                kit.Button("Abonnieren", () => Subscribe(show)));
+                kit.Button(Lang.T("Abonnieren"), () => Subscribe(show)));
     });
 
     private View PodcastView(int id) => new("Podcasts", async kit =>
@@ -88,11 +88,11 @@ public sealed partial class MainWindow
         var episodes = data.Items("episodes");
         var name = show.Str("name");
         kit.Hero("PODCAST", name, show.Str("author"), show.Str("artwork_url"), false,
-            kit.Button("Abbestellen", async () =>
+            kit.Button(Lang.T("Abbestellen"), async () =>
             {
                 if (!await EnsureWeb()) return;
-                var input = await Ask("Abbestellen · " + name, "Abbestellen",
-                    new Input("Geladene Folgen", "keep", Options: [("keep", "Dateien behalten"), ("delete", "Dateien löschen")]));
+                var input = await Ask(Lang.T("Abbestellen · ") + name, Lang.T("Abbestellen"),
+                    new Input(Lang.T("Geladene Folgen"), "keep", Options: [("keep", Lang.T("Dateien behalten")), ("delete", Lang.T("Dateien löschen"))]));
                 if (input == null) return;
                 await kit.Api.Delete($"api/podcasts/shows/{id}?keep_files={(input[0] == "keep" ? "true" : "false")}", kit.Ct);
                 await SyncExtras();
@@ -104,15 +104,15 @@ public sealed partial class MainWindow
             if (!await EnsureWeb()) return;
             await kit.Api.Patch("api/podcasts/shows/" + id, change, kit.Ct);
         }
-        kit.Choice(card, "Aufbewahren", "Ältere Folgen werden entfernt", Retention, show.Str("retention", "0"),
+        kit.Choice(card, Lang.T("Aufbewahren"), Lang.T("Ältere Folgen werden entfernt"), Retention, show.Str("retention", "0"),
             value => Save(new() { ["retention"] = int.Parse(value) }));
-        kit.Choice(card, "Nach neuen Folgen suchen", "", Intervals, show.Str("interval_minutes", "720"),
+        kit.Choice(card, Lang.T("Nach neuen Folgen suchen"), "", Intervals, show.Str("interval_minutes", "720"),
             value => Save(new() { ["interval_minutes"] = int.Parse(value) }));
-        kit.Toggle(card, "Automatisch laden", "Neue Folgen auf den Server holen", show.Bool("enabled", true),
+        kit.Toggle(card, Lang.T("Automatisch laden"), Lang.T("Neue Folgen auf den Server holen"), show.Bool("enabled", true),
             value => Save(new() { ["enabled"] = value }));
 
-        kit.Heading("Folgen");
-        if (episodes.Length == 0) { kit.Note("Noch keine Folgen."); return; }
+        kit.Heading(Lang.T("Folgen"));
+        if (episodes.Length == 0) { kit.Note(Lang.T("Noch keine Folgen.")); return; }
         var record = new Show(id, name, show.Str("author"), episodes.Length);
         var list = kit.Card();
         foreach (var item in episodes.Take(200))
@@ -122,7 +122,7 @@ public sealed partial class MainWindow
             var info = string.Join("  ·  ", new[]
             {
                 item.When("published_at"), episode.DurationSeconds is > 0 ? JsonRead.Span(episode.DurationSeconds.Value) : "",
-                episode.Played ? "gehört" : episode.PositionSeconds is > 0 ? "angefangen" : "", loaded ? "geladen" : ""
+                episode.Played ? Lang.T("gehört") : episode.PositionSeconds is > 0 ? Lang.T("angefangen") : "", loaded ? Lang.T("geladen") : ""
             }.Where(x => x.Length > 0));
             async Task Playback(object body)
             {
@@ -131,18 +131,18 @@ public sealed partial class MainWindow
             }
             var more = new List<(string, Func<Task>)>
             {
-                (episode.Played ? "Als ungehört markieren" : "Als gehört markieren", () => Playback(new { played = !episode.Played })),
-                ("Beschreibung", () => Info(episode.Title, System.Text.RegularExpressions.Regex.Replace(item.Str("description"), "<[^>]+>", " ").Trim()))
+                (episode.Played ? Lang.T("Als ungehört markieren") : Lang.T("Als gehört markieren"), () => Playback(new { played = !episode.Played })),
+                (Lang.T("Beschreibung"), () => Info(episode.Title, System.Text.RegularExpressions.Regex.Replace(item.Str("description"), "<[^>]+>", " ").Trim()))
             };
             if (loaded)
-                more.Add(("Datei löschen", async () =>
+                more.Add((Lang.T("Datei löschen"), async () =>
                 {
-                    if (!await EnsureWeb() || !await ConfirmDelete("Folge löschen?", episode.Title)) return;
+                    if (!await EnsureWeb() || !await ConfirmDelete(Lang.T("Folge löschen?"), episode.Title)) return;
                     await kit.Api.Delete("api/podcasts/episodes/" + episode.Id, kit.Ct);
                     await kit.Reload();
                 }));
             kit.Row(list, episode.Title, info, null, null,
-                loaded ? kit.Icon("\uF5B0", "Abspielen", () =>
+                loaded ? kit.Icon("\uF5B0", Lang.T("Abspielen"), () =>
                 {
                     var track = Music.EpisodeTrack(record, episode);
                     queue.Set([track], track, keepOrder: true);
@@ -151,7 +151,7 @@ public sealed partial class MainWindow
                     return Task.CompletedTask;
                 }) : kit.Icon(Icons.ToServer, Icons.ServerText, async () =>
                 {
-                    Message(Notice, "Folge wird geladen · " + episode.Title);
+                    Message(Notice, Lang.T("Folge wird geladen · ") + episode.Title);
                     await kit.Api.Post($"api/podcasts/episodes/{episode.Id}/download", new { }, kit.Ct);
                     Message(Notice);
                     await kit.Reload();

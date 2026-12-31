@@ -78,27 +78,27 @@ public sealed partial class MainWindow
         // Die Vorschläge kommen aus dem Netz; „Nur Mediathek“ sperrt sie.
         if (!api.LibraryOnly)
         {
-            var status = new TextBlock { Text = "Vorschläge werden gesucht …", Foreground = Muted, TextWrapping = TextWrapping.Wrap };
+            var status = new TextBlock { Text = Lang.T("Vorschläge werden gesucht …"), Foreground = Muted, TextWrapping = TextWrapping.Wrap };
             var gallery = new WrapPanel { Spacing = 10 };
             panel.Children.Add(status);
             panel.Children.Add(Scrolling(gallery, 320));
             _ = Suggest(status, gallery);
         }
-        var own = new Button { Content = "Eigenes Bild …", CornerRadius = new CornerRadius(16) };
+        var own = new Button { Content = Lang.T("Eigenes Bild …"), CornerRadius = new CornerRadius(16) };
         own.Click += (_, _) => Choose(() => PickArtistPhoto(api, name));
-        var reset = new Button { Content = "Zurücksetzen", CornerRadius = new CornerRadius(16), IsEnabled = artistPhotos.ContainsKey(name) };
+        var reset = new Button { Content = Lang.T("Zurücksetzen"), CornerRadius = new CornerRadius(16), IsEnabled = artistPhotos.ContainsKey(name) };
         reset.Click += (_, _) => Choose(async () =>
         {
             await api.ResetArtistPhoto(name, lifetime.Token);
-            await ArtistPhotoChanged(api, name, "Künstlerfoto zurückgesetzt");
+            await ArtistPhotoChanged(api, name, Lang.T("Künstlerfoto zurückgesetzt"));
         });
         panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { own, reset } });
 
         dialogOpen = true;
         try
         {
-            dialog = NewDialog("Künstlerfoto ändern · " + name, panel);
-            dialog.CloseButtonText = "Abbrechen";
+            dialog = NewDialog(Lang.T("Künstlerfoto ändern · ") + name, panel);
+            dialog.CloseButtonText = Lang.T("Abbrechen");
             await dialog.ShowAsync();
         }
         finally { dialogOpen = false; }
@@ -109,7 +109,7 @@ public sealed partial class MainWindow
             try
             {
                 var found = await api.ArtistPhotoChoices(name, lifetime.Token);
-                status.Text = found.Length == 0 ? "Keine Vorschläge gefunden." : "Ein Klick übernimmt das Foto.";
+                status.Text = found.Length == 0 ? Lang.T("Keine Vorschläge gefunden.") : Lang.T("Ein Klick übernimmt das Foto.");
                 foreach (var choice in found)
                 {
                     var picture = new Image { Stretch = Stretch.UniformToFill };
@@ -122,15 +122,15 @@ public sealed partial class MainWindow
                     Label(button, choice.Name + " · " + from);
                     button.Click += (_, _) => Choose(async () =>
                     {
-                        Message(Notice, "Künstlerfoto wird übernommen …");
+                        Message(Notice, Lang.T("Künstlerfoto wird übernommen …"));
                         await api.SetArtistPhoto(name, choice, lifetime.Token);
-                        await ArtistPhotoChanged(api, name, "Künstlerfoto gespeichert");
+                        await ArtistPhotoChanged(api, name, Lang.T("Künstlerfoto gespeichert"));
                     });
                     gallery.Children.Add(button);
                     ShowWebCover(picture, choice.ImageUrl, 200);
                 }
             }
-            catch (Exception) when (!closed) { status.Text = "Vorschläge konnten nicht geladen werden."; }
+            catch (Exception) when (!closed) { status.Text = Lang.T("Vorschläge konnten nicht geladen werden."); }
         }
     }
 
@@ -140,12 +140,12 @@ public sealed partial class MainWindow
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
         foreach (var ext in new[] { ".jpg", ".jpeg", ".png", ".webp" }) picker.FileTypeFilter.Add(ext);
         if (await picker.PickSingleFileAsync() is not { } file || api != server) return;
-        if (new FileInfo(file.Path).Length > LargestPhoto) { Message(Notice, "Das Bild ist größer als 15 MB."); return; }
+        if (new FileInfo(file.Path).Length > LargestPhoto) { Message(Notice, Lang.T("Das Bild ist größer als 15 MB.")); return; }
         var type = file.FileType.ToLowerInvariant() switch { ".png" => "image/png", ".webp" => "image/webp", _ => "image/jpeg" };
         var bytes = await File.ReadAllBytesAsync(file.Path, lifetime.Token);
-        Message(Notice, "Künstlerfoto wird übernommen …");
+        Message(Notice, Lang.T("Künstlerfoto wird übernommen …"));
         await api.UploadArtistPhoto(name, bytes, type, lifetime.Token);
-        await ArtistPhotoChanged(api, name, "Künstlerfoto gespeichert");
+        await ArtistPhotoChanged(api, name, Lang.T("Künstlerfoto gespeichert"));
     }
 
     private async Task ArtistPhotoChanged(Downtify api, string name, string done)

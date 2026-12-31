@@ -204,7 +204,7 @@ public sealed partial class MainWindow
         TrackState();
     }
 
-    private static string TitleOf(RemoteSong song) => song.Title.Length > 0 ? song.Title : "Unbekannter Titel";
+    private static string TitleOf(RemoteSong song) => song.Title.Length > 0 ? song.Title : Lang.T("Unbekannter Titel");
 
     // ---------- Bedienung der Leiste: hier oder auf dem anderen Gerät ----------
 
@@ -248,7 +248,7 @@ public sealed partial class MainWindow
         try { await command(api, clock.Session.Id); }
         catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound)
         {
-            Message(Notice, $"„{clock.Session.ShownName}“ ist nicht mehr verbunden.");
+            Message(Notice, Lang.F("„{0}“ ist nicht mehr verbunden.", clock.Session.ShownName));
             others = others.Where(s => s.Id != clock.Session.Id).ToArray();
             if (mirror == clock) LeaveMirror();
         }
@@ -291,7 +291,7 @@ public sealed partial class MainWindow
         ShowVideo();
         MarkRows();
         if (page == "Player") DisplayPlayer();
-        Message(Notice, "Spielt auf " + target.ShownName);
+        Message(Notice, Lang.T("Spielt auf ") + target.ShownName);
         try
         {
             await api.Load(target.Id, songs, at, position, lifetime.Token);
@@ -312,7 +312,7 @@ public sealed partial class MainWindow
         _ = Silence(api, target.Id);
         others = others.Where(s => s.Id != target.Id).ToArray();
         StartTrack(track, position);
-        Message(Notice, $"„{target.ShownName}“ antwortet nicht, der Titel spielt hier.");
+        Message(Notice, Lang.F("„{0}“ antwortet nicht, der Titel spielt hier.", target.ShownName));
     }
 
     // Hält das andere Gerät an, ohne dass ein Fehlschlag stört: Ist es weg, spielt es auch nicht.
@@ -421,7 +421,7 @@ public sealed partial class MainWindow
         }
         if (there == null)
         {
-            Message(Notice, $"„{Device.ShownName(target.Name)}“ hat nicht übernommen.");
+            Message(Notice, Lang.F("„{0}“ hat nicht übernommen.", Device.ShownName(target.Name)));
             return false;
         }
         // Der Web-Player beginnt vorn: an die Stelle springen.
@@ -463,6 +463,12 @@ public sealed partial class MainWindow
 
     // ---------- Titel von anderen Geräten ----------
 
+    // Ein Titel eines anderen Geräts, den diese App nicht zuordnen kann, etwa hier noch nicht eingelesen oder
+    // gestreamt bei „nur Mediathek“: Künstler und Album führen dann über den Namen. Sender und Folgen haben keine.
+    private Track? Unmatched => mirrorTrack == null && mirror?.Session.Track is { Artist.Length: > 0 } song
+        && !song.Id.StartsWith("radio:", StringComparison.Ordinal) && !song.Id.StartsWith("episode-", StringComparison.Ordinal)
+        ? song.Display() : null;
+
     // Ein gemeldeter Titel als hiesiger: aus der Mediathek, sonst gestreamt, falls der Server das erlaubt.
     private Track? FromRemote(RemoteSong song)
     {
@@ -476,7 +482,7 @@ public sealed partial class MainWindow
     private bool PlayRemote(RemoteSong[] songs, int at, double position)
     {
         var (tracks, first, exact) = Device.Received(songs, at, FromRemote);
-        if (first == null) { Message(Notice, "Davon lässt sich hier nichts abspielen."); return false; }
+        if (first == null) { Message(Notice, Lang.T("Davon lässt sich hier nichts abspielen.")); return false; }
         queue.Set(tracks, first, keepOrder: true);
         playSource = null;
         StartTrack(first, exact ? position : 0);

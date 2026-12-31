@@ -1,4 +1,5 @@
 using JellycloudMusic.Core;
+using CultureInfo = System.Globalization.CultureInfo;
 using System.IO.Pipes;
 using System.Net;
 using System.Text.Json;
@@ -34,6 +35,38 @@ queue.Set(tracks, tracks[0]);
 Check(queue.Peek(1,false) == tracks[1] && queue.Current == tracks[0], "Der nächste Titel lässt sich ansehen, ohne zu wechseln");
 queue.Move(1,false);
 Check(queue.Peek(1,false) == null && queue.Peek(1,true) == tracks[0] && new PlayQueue().Peek(1,true) == null, "Am Ende folgt nur beim Wiederholen wieder der erste");
+
+// Sprache: Wahl, Mehrzahl, Zahlen und Vollständigkeit.
+{
+    var (german, american, french) = (CultureInfo.GetCultureInfo("de-AT"), CultureInfo.GetCultureInfo("en-GB"), CultureInfo.GetCultureInfo("fr-FR"));
+    Check(!Lang.InEnglish("auto", german) && Lang.InEnglish("auto", american) && Lang.InEnglish("auto", french) && Lang.InEnglish(null, french)
+        && !Lang.InEnglish("de", american) && Lang.InEnglish("en", german), "Sprache: automatisch ist Deutsch nur bei deutschem Windows, die Wahl geht vor");
+    var before = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+    Lang.Use("auto", french);
+    Check(Lang.Culture.Name == "en-US" && Lang.T("Abbrechen") == "Cancel" && Lang.F("{0} Titel", 1) == "1 song" && Lang.F("{0} Titel", 1234) == "1234 songs"
+        && Fade.Label(0) == "Off" && Fade.Label(2.5) == "2.5 s" && Lang.T("Ein Text, den es nicht gibt") == "Ein Text, den es nicht gibt",
+        "Sprache: Englisch mit Einzahl, Mehrzahl und Zahlen");
+    Check(Lang.F("{0} Titel  ·  {1} Alben", 1, 2) == "1 song  ·  2 albums" && Lang.F("{0} Titel  ·  {1} Alben", 3, 1) == "3 songs  ·  1 album",
+        "Sprache: bei zwei Zahlen wählt jede ihre Form");
+    Check(new Mix("Mix der Woche", [], []) { Kind = MixKind.Weekly } is { Title: "Weekly Mix", Id: "Mix der Woche" }
+        && new Mix("Dein Mixtape 2", [], []) is { Title: "Your Mixtape 2" } && ChartLists.For("DE")[0].Name == "Top 100 Germany"
+        && MixCovers.OfPlaylist("Top 100 Deutschland", null) is { Label: "Germany" } && MixCovers.OfPlaylist("Top 100 Germany", null) is { Label: "Germany" },
+        "Sprache: gespeicherte Namen bleiben, gezeigt wird die Übersetzung");
+    Lang.Use("de", american);
+    Check(Lang.Culture.Name == "de-DE" && Lang.T("Abbrechen") == "Abbrechen" && MixCovers.OfPlaylist("Top 100 Germany", null) is { Label: "Germany" or "Deutschland" },
+        "Sprache: Deutsch auf englischem Windows");
+    (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = before;
+    CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = null;
+
+    var missing = Languages.Missing();
+    Check(missing.Length == 0, "Sprache: jeder Text hat eine englische Fassung" + (missing.Length == 0 ? "" : "; es fehlen: " + string.Join(" | ", missing)));
+    var loose = Languages.Unwrapped();
+    Check(loose.Length == 0, "Sprache: kein deutscher Text geht an der Übersetzung vorbei" + (loose.Length == 0 ? "" : ": " + string.Join(" | ", loose)));
+    var places = Languages.WrongPlaceholders();
+    Check(places.Length == 0, "Sprache: die Platzhalter stimmen überein" + (places.Length == 0 ? "" : ": " + string.Join(" | ", places)));
+    var edges = Languages.WrongSpacing();
+    Check(edges.Length == 0, "Sprache: Leerzeichen am Rand stimmen überein" + (edges.Length == 0 ? "" : ": " + string.Join(" | ", edges)));
+}
 
 // Titel überblenden.
 Check(Fade.Clean(2.3) == 2.5 && Fade.Clean(0.2) == 0 && Fade.Clean(-1) == 0 && Fade.Clean(12) == 5 && Fade.Clean(double.NaN) == 0,

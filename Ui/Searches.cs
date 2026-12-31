@@ -58,8 +58,8 @@ public sealed partial class MainWindow
         var head = new Grid { ColumnSpacing = 10 };
         head.ColumnDefinitions.Add(new ColumnDefinition());
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(new TextBlock { Text = "Zuletzt gesucht", FontSize = 19, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        var clear = TextLink("Verlauf löschen");
+        head.Children.Add(new TextBlock { Text = Lang.T("Zuletzt gesucht"), FontSize = 19, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        var clear = TextLink(Lang.T("Verlauf löschen"));
         clear.Click += (_, _) =>
         {
             searches.Clear();
@@ -76,7 +76,7 @@ public sealed partial class MainWindow
                 Content = new TextBlock { Text = term, MaxWidth = 260, TextTrimming = TextTrimming.CharacterEllipsis },
                 Style = (Style)Application.Current.Resources["Pill"], Padding = new Thickness(16, 0, 16, 0), MinHeight = 34, Height = 34
             };
-            Label(chip, "Erneut suchen: " + term);
+            Label(chip, Lang.T("Erneut suchen: ") + term);
             chip.Click += (_, _) =>
             {
                 leaveSearch = true;

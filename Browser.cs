@@ -84,7 +84,7 @@ public sealed partial class MainWindow
             tab.Padding=new Thickness(tight ? 7 : 12,0,tight ? 7 : 12,0);
             tab.FontSize=tight ? 13 : 14;
         }
-        ShowSimilar.Content=tight ? "Ähnlich" : "Ähnliche Songs";
+        ShowSimilar.Content=tight ? Lang.T("Ähnlich") : Lang.T("Ähnliche Songs");
         PlayerTabs.Spacing=tight ? 4 : 8; PlayerTabs.InvalidateMeasure();
         SortLabel.Visibility=V(bodyWidth>760);
         // Ganz schmal gibt das Filterfeld nach, damit daneben noch Mischen, Sortieren, Auswählen und „…“ Platz haben.
@@ -171,7 +171,7 @@ public sealed partial class MainWindow
         artists = Music.Artists(library);
         ShowRecent();
         lists = playlists.Where(p=>!p.Liked).OrderByDescending(p=>p.Favorite).ThenByDescending(p=>p.Mine)
-            .Select(p=>new Shelf(p.Title, (p.Mine ? "" : (p.Owner ?? "Geteilt")+" · ")+p.TrackIds.Length+" Titel",
+            .Select(p=>new Shelf(p.Title, (p.Mine ? "" : (p.Owner ?? Lang.T("Geteilt"))+" · ")+Lang.F("{0} Titel", p.TrackIds.Length),
                 Music.Resolve(p.TrackIds,index),p)).ToArray();
         DrawSidebar();
         // Die geöffnete Ansicht auf den neuen Stand bringen.
@@ -341,7 +341,7 @@ public sealed partial class MainWindow
         Songs.Visibility=V(!tile);
         BrowseHeader.Visibility=V(page!="Detail");
         SearchBar.Visibility=V(page=="Search");
-        Search.PlaceholderText=server is { LibraryOnly:false } ? "Titel, Künstler, Album oder Link" : "Titel, Künstler oder Album";
+        Search.PlaceholderText=server is { LibraryOnly:false } ? Lang.T("Titel, Künstler, Album oder Link") : Lang.T("Titel, Künstler oder Album");
         // Bei „Zuletzt hinzugefügt“ ist die Reihenfolge der Sinn der Seite.
         Order.Visibility=V(page!="Added");
         NewList.Visibility=V(page=="Lists" && (server?.CanEdit ?? true));
@@ -352,13 +352,13 @@ public sealed partial class MainWindow
         PlayRow.Visibility=V(!tile);
         if(selecting && !CanSelect) EndSelection();
         SelectStart.Visibility=V(page is "Albums" or "ArtistAlbums" or "Tracks" or "ArtistTracks" or "Likes" && OwnServer);
-        Label(SelectStart,SelectsAlbums ? "Alben auswählen" : "Titel auswählen");
+        Label(SelectStart,SelectsAlbums ? Lang.T("Alben auswählen") : Lang.T("Titel auswählen"));
         Find.Visibility=V(page is not ("Search" or "Detail"));
         if(Find.Visibility==Visibility.Visible && Find.Text!=Search.Text) Find.Text=Search.Text;
         Headline.Text=page switch {
-            "Recent"=>"Zuletzt gehört","Albums"=>"Alben","Artists"=>"Künstler","Lists"=>"Playlists","Likes"=>"Favoriten",
-            "Search"=>"Suche","Offline"=>"Offline verfügbar","Podcasts"=>"Podcasts","Added"=>"Zuletzt hinzugefügt",
-            "Detail" or "ArtistAlbums" or "ArtistTracks"=>detail?.Name ?? "",_=>"Alle Titel"};
+            "Recent"=>Lang.T("Zuletzt gehört"),"Albums"=>Lang.T("Alben"),"Artists"=>Lang.T("Künstler"),"Lists"=>"Playlists","Likes"=>Lang.T("Favoriten"),
+            "Search"=>Lang.T("Suche"),"Offline"=>Lang.T("Offline verfügbar"),"Podcasts"=>"Podcasts","Added"=>Lang.T("Zuletzt hinzugefügt"),
+            "Detail" or "ArtistAlbums" or "ArtistTracks"=>detail?.Name ?? "",_=>Lang.T("Alle Titel")};
         Summary.Text=Empty.Text="";
         ShowSortLabel();
         MarkSource();
@@ -369,7 +369,7 @@ public sealed partial class MainWindow
             visible=library;
             return;
         }
-        if(page=="Settings") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; ShowSettings(); Pin("Einstellungen",SettingsTitle); return; }
+        if(page=="Settings") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; ShowSettings(); Pin(Lang.T("Einstellungen"),SettingsTitle); return; }
         if(page=="View") { ShowCover(Backdrop,library.FirstOrDefault()); Backdrop.Opacity=.16; return; }
         ShowCover(Backdrop,detail?.Art ?? library.FirstOrDefault());
         // Ohne eigenes Bild liegt die Kachel einer Playlist auf ruhigem, dunklem Grund.
@@ -396,10 +396,10 @@ public sealed partial class MainWindow
         repainting=false;
         Tiles.Footer=page=="Lists" && word.Length==0 ? ListsFooter() : null;
         if(page=="Lists") RefreshMixes();
-        Summary.Text=shelves.Length==1 ? "1 Eintrag" : shelves.Length+" Einträge";
-        Empty.Text=shelves.Length>0 || Tiles.Footer!=null?"":word.Length>0?"Keine Treffer für „"+word+"“.":page switch {
-            "Lists"=>NewList.Visibility==Visibility.Visible?"Über + eine Playlist erstellen.":"Keine Playlists vorhanden.",
-            "Podcasts"=>"Keine abonnierten Podcasts. Über „…“ oben rechts abonnieren.","Albums" or "ArtistAlbums" or "Added"=>"Keine Albumangaben vorhanden.",_=>"Keine Einträge."};
+        Summary.Text=shelves.Length==1 ? Lang.T("1 Eintrag") : shelves.Length+Lang.T(" Einträge");
+        Empty.Text=shelves.Length>0 || Tiles.Footer!=null?"":word.Length>0?Lang.F("Keine Treffer für „{0}“.",word):page switch {
+            "Lists"=>NewList.Visibility==Visibility.Visible?Lang.T("Über + eine Playlist erstellen."):Lang.T("Keine Playlists vorhanden."),
+            "Podcasts"=>Lang.T("Keine abonnierten Podcasts. Über „…“ oben rechts abonnieren."),"Albums" or "ArtistAlbums" or "Added"=>Lang.T("Keine Albumangaben vorhanden."),_=>Lang.T("Keine Einträge.")};
         visible=library;
         RestoreSelection();
     }
@@ -419,18 +419,18 @@ public sealed partial class MainWindow
 
     private (SortKey Key,string Label)[] SortOptions() => page switch
     {
-        "Albums" or "ArtistAlbums"=>[(SortKey.Default,"Name"),(SortKey.Artist,"Künstler"),(SortKey.Added,"Zuletzt hinzugefügt"),(SortKey.Count,"Anzahl Titel")],
-        "Artists"=>[(SortKey.Default,"Name"),(SortKey.Count,"Anzahl Titel")],
-        "Lists"=>[(SortKey.Default,"Standard"),(SortKey.Title,"Name"),(SortKey.Count,"Anzahl Titel")],
-        "Podcasts"=>[(SortKey.Default,"Standard"),(SortKey.Title,"Name")],
-        "Detail" when detail is {List:null,Podcast:null,Portrait:false,Mix:null}=>[(SortKey.Default,"Albumreihenfolge"),(SortKey.Title,"Titel"),(SortKey.Duration,"Dauer")],
-        "Detail" when detail?.List!=null=>[(SortKey.Default,"Reihenfolge der Playlist"),(SortKey.Title,"Name"),(SortKey.Artist,"Künstler"),
-            (SortKey.Album,"Album"),(SortKey.Released,"Erscheinungsdatum"),(SortKey.Added,"Zuletzt hinzugefügt")],
+        "Albums" or "ArtistAlbums"=>[(SortKey.Default,"Name"),(SortKey.Artist,Lang.T("Künstler")),(SortKey.Added,Lang.T("Zuletzt hinzugefügt")),(SortKey.Count,Lang.T("Anzahl Titel"))],
+        "Artists"=>[(SortKey.Default,"Name"),(SortKey.Count,Lang.T("Anzahl Titel"))],
+        "Lists"=>[(SortKey.Default,Lang.T("Standard")),(SortKey.Title,"Name"),(SortKey.Count,Lang.T("Anzahl Titel"))],
+        "Podcasts"=>[(SortKey.Default,Lang.T("Standard")),(SortKey.Title,"Name")],
+        "Detail" when detail is {List:null,Podcast:null,Portrait:false,Mix:null}=>[(SortKey.Default,Lang.T("Albumreihenfolge")),(SortKey.Title,Lang.T("Titel")),(SortKey.Duration,Lang.T("Dauer"))],
+        "Detail" when detail?.List!=null=>[(SortKey.Default,Lang.T("Reihenfolge der Playlist")),(SortKey.Title,"Name"),(SortKey.Artist,Lang.T("Künstler")),
+            (SortKey.Album,"Album"),(SortKey.Released,Lang.T("Erscheinungsdatum")),(SortKey.Added,Lang.T("Zuletzt hinzugefügt"))],
         // Ohne eigene Reihenfolge ordnet die Mediathek nach Künstler, Album und Titelnummer.
-        "Recent" or "Likes" or "Detail"=>[(SortKey.Default,page=="Recent"?"Zuletzt gehört":page=="Likes"?"Favoriten-Reihenfolge":detail?.Mix!=null?"Mix-Reihenfolge":"Standard"),
-            (SortKey.Title,"Titel"),(SortKey.Artist,"Künstler"),(SortKey.Album,"Album"),(SortKey.Added,"Zuletzt hinzugefügt"),(SortKey.Released,"Erscheinungsdatum"),(SortKey.Duration,"Dauer")],
-        _=>[(SortKey.Default,"Künstler"),(SortKey.Title,"Titel"),(SortKey.Album,"Album"),(SortKey.Added,"Zuletzt hinzugefügt"),
-            (SortKey.Released,"Erscheinungsdatum"),(SortKey.Duration,"Dauer")]
+        "Recent" or "Likes" or "Detail"=>[(SortKey.Default,page=="Recent"?Lang.T("Zuletzt gehört"):page=="Likes"?Lang.T("Favoriten-Reihenfolge"):detail?.Mix!=null?Lang.T("Mix-Reihenfolge"):Lang.T("Standard")),
+            (SortKey.Title,Lang.T("Titel")),(SortKey.Artist,Lang.T("Künstler")),(SortKey.Album,"Album"),(SortKey.Added,Lang.T("Zuletzt hinzugefügt")),(SortKey.Released,Lang.T("Erscheinungsdatum")),(SortKey.Duration,Lang.T("Dauer"))],
+        _=>[(SortKey.Default,Lang.T("Künstler")),(SortKey.Title,Lang.T("Titel")),(SortKey.Album,"Album"),(SortKey.Added,Lang.T("Zuletzt hinzugefügt")),
+            (SortKey.Released,Lang.T("Erscheinungsdatum")),(SortKey.Duration,Lang.T("Dauer"))]
     };
 
     private TextBlock? headSortLabel;
@@ -457,12 +457,12 @@ public sealed partial class MainWindow
         // Bei Playlists wie bei Apple Music: Ein zweiter Klick auf die gewählte Zeile dreht die Reihenfolge um.
         if(page=="Detail" && detail?.List!=null)
         {
-            items.Add(new MenuFlyoutItem{Text="Sortieren nach",IsEnabled=false});
+            items.Add(new MenuFlyoutItem{Text=Lang.T("Sortieren nach"),IsEnabled=false});
             foreach(var (key,label) in SortOptions())
             {
                 var here=key==chosen.Key;
                 var row=new ToggleMenuFlyoutItem{Text=label,IsChecked=here};
-                if(here) TwoLines(row,label,"Reihenfolge umkehren");
+                if(here) TwoLines(row,label,Lang.T("Reihenfolge umkehren"));
                 row.Click+=(_,_)=>ChooseSort(new(key,here && !chosen.Reverse));
                 items.Add(row);
             }
@@ -475,7 +475,7 @@ public sealed partial class MainWindow
             items.Add(option);
         }
         items.Add(new MenuFlyoutSeparator());
-        var reverse=new ToggleMenuFlyoutItem{Text="Reihenfolge umkehren",IsChecked=chosen.Reverse};
+        var reverse=new ToggleMenuFlyoutItem{Text=Lang.T("Reihenfolge umkehren"),IsChecked=chosen.Reverse};
         reverse.Click+=(_,_)=>ChooseSort(CurrentSort with {Reverse=reverse.IsChecked});
         items.Add(reverse);
     }
@@ -531,18 +531,18 @@ public sealed partial class MainWindow
         var none=searching && visible.Length==0;
         if(page=="Search") PlayRow.Visibility=Order.Visibility=V(!none);
         var nothing=none && !CatalogAllowed && LibraryShelves(query) is { People.Length:0, Records.Length:0 };
-        Empty.Text=visible.Length!=0 || page=="Detail" || searching && !nothing ? "" : query.Length>0 ? "Keine Treffer für „"+query+"“." : page switch {
-            "Recent"=>"Noch nichts gehört.",
-            "Likes"=>"Über das Herz neben einem Titel zu Favoriten hinzufügen.",
-            "Offline"=>"Über „Auf diesem PC speichern“ in den Titeloptionen.",
-            _=>"Keine Titel vorhanden."};
+        Empty.Text=visible.Length!=0 || page=="Detail" || searching && !nothing ? "" : query.Length>0 ? Lang.F("Keine Treffer für „{0}“.",query) : page switch {
+            "Recent"=>Lang.T("Noch nichts gehört."),
+            "Likes"=>Lang.T("Über das Herz neben einem Titel zu Favoriten hinzufügen."),
+            "Offline"=>Lang.T("Über „Auf diesem PC speichern“ in den Titeloptionen."),
+            _=>Lang.T("Keine Titel vorhanden.")};
         // Auf Album und Playlist steht es unter dem Suchfeld, mitten auf der Seite läge es im Kopf.
         if(page=="Detail" && headNone!=null)
         {
-            headNone.Text="Keine Treffer für „"+Search.Text.Trim()+"“.";
+            headNone.Text=Lang.F("Keine Treffer für „{0}“.",Search.Text.Trim());
             headNone.Visibility=V(visible.Length==0 && Search.Text.Trim().Length>0);
         }
-        Summary.Text=none ? "" : visible.Length+" Titel";
+        Summary.Text=none ? "" : Lang.F("{0} Titel", visible.Length);
         PlayAll.IsEnabled=ShuffleAll.IsEnabled=visible.Length>0;
     }
 
@@ -561,11 +561,11 @@ public sealed partial class MainWindow
         if(page=="Search" && query.Length>0)
         {
             var (people,records)=LibraryShelves(query);
-            if(people.Length+records.Length+visible.Length>0) panel.Children.Add(Inset(SearchTitle("In deiner Mediathek")));
-            if(people.Length>0) panel.Children.Add(Inset(Section("Künstler",people.Take(ArtistsShown))));
-            if(records.Length>0) panel.Children.Add(Inset(Section("Alben",records.Take(AlbumsShown))));
+            if(people.Length+records.Length+visible.Length>0) panel.Children.Add(Inset(SearchTitle(Lang.T("In deiner Mediathek"))));
+            if(people.Length>0) panel.Children.Add(Inset(Section(Lang.T("Künstler"),people.Take(ArtistsShown))));
+            if(records.Length>0) panel.Children.Add(Inset(Section(Lang.T("Alben"),records.Take(AlbumsShown))));
             if(people.Length+records.Length>0 && visible.Length>0)
-                panel.Children.Add(new TextBlock{Text="Titel",FontSize=21,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Margin=new Thickness(12,4,0,0)});
+                panel.Children.Add(new TextBlock{Text=Lang.T("Titel"),FontSize=21,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Margin=new Thickness(12,4,0,0)});
         }
         else if(page=="Detail" && detail is { } open)
         {
@@ -573,9 +573,9 @@ public sealed partial class MainWindow
             if(open.Portrait)
             {
                 var records=AlbumsOf(open);
-                if(records.Length>0) panel.Children.Add(Inset(Section("Alben",records,all:true,more:()=>Go("ArtistAlbums",detail,true))));
+                if(records.Length>0) panel.Children.Add(Inset(Section(Lang.T("Alben"),records,all:true,more:()=>Go("ArtistAlbums",detail,true))));
                 var titles=new StackPanel();
-                titles.Children.Add(SectionHeading("Titel",more:()=>Go("ArtistTracks",detail,true)));
+                titles.Children.Add(SectionHeading(Lang.T("Titel"),more:()=>Go("ArtistTracks",detail,true)));
                 panel.Children.Add(Inset(titles));
             }
         }
@@ -600,7 +600,7 @@ public sealed partial class MainWindow
             var ct=view.Token;
             try
             {
-                Message(Notice,"Folgen werden geladen …");
+                Message(Notice,Lang.T("Folgen werden geladen …"));
                 var episodes=await api.Episodes(show.Id,ct);
                 if(ct.IsCancellationRequested)return;
                 item=item with {Tracks=episodes.Select(e=>Music.EpisodeTrack(show,e)).ToArray()};
