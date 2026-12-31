@@ -184,7 +184,9 @@ public sealed partial class MainWindow
             case "next": Skip(1); break;
             case "previous": Skip(-1); break;
             case "seek" when value.Position is { } to && media != null && player.PlaybackSession.CanSeek:
-                player.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, to)); break;
+                SeekTo(to);
+                // Auch ein kleiner Sprung geht gleich zurück, sonst zeigt das steuernde Gerät wieder die alte Stelle.
+                pace.Again(); break;
             case "volume" when value.Level is { } level: Volume.Value = Math.Clamp(level, 0, 1) * 100; break;
             case "load" when value.Queue is { Length: > 0 } songs:
                 PlayRemote(songs, value.Index, value.Position ?? 0);

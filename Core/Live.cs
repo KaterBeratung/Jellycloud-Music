@@ -37,9 +37,10 @@ public sealed class ActivityPace
         var since = time - sent;
         var alive = now.State == "playing" || now.State == "paused" && time - changed < TimeSpan.FromMinutes(30);
         var beat = alive && (since >= TimeSpan.FromSeconds(30) || missed && since >= TimeSpan.FromSeconds(5));
-        // Gesprungen: Die Position passt nicht zur seit der letzten Meldung vergangenen Zeit.
+        // Gesprungen: Die Position passt nicht zur seit der letzten Meldung vergangenen Zeit. Andere Geräte
+        // rechnen sonst an der alten Stelle weiter.
         var jumped = next != "stopped"
-            && Math.Abs(now.Position - position - (now.State == "playing" ? since.TotalSeconds : 0)) > 5;
+            && Math.Abs(now.Position - position - (now.State == "playing" ? since.TotalSeconds : 0)) > 2;
         // Andere Geräte zeigen die Lautstärke an, sie soll nicht erst beim nächsten Herzschlag stimmen.
         var louder = next != "stopped" && Math.Abs(now.Volume - volume) >= .01;
         if (next == key && list == queued && !beat && !jumped && !louder && !again) return false;

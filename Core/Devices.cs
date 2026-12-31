@@ -74,9 +74,12 @@ public sealed class RemoteClock
     private static readonly TimeSpan Hold = TimeSpan.FromSeconds(4);
     // Die Lautstärke meldet es manchmal viel später. So lange gilt ein alter Stand höchstens nicht.
     private static readonly TimeSpan VolumeHold = TimeSpan.FromSeconds(15);
-    private DateTime seen, holdState, holdPosition, holdVolume, expected;
+    private DateTime seen, holdState, holdPosition, holdVolume, expected, jumped;
     private double at, volumeBefore;
     private readonly List<double> volumeSent = [];
+    // Die Bahnen von vor dem Spulen. Bis zur nächsten Meldung des Geräts rechnet der Server dort weiter.
+    private static readonly TimeSpan JumpHold = TimeSpan.FromSeconds(5);
+    private readonly List<(double At, DateTime Seen)> before = [];
 
     public RemoteClock(PlayerSession session, DateTime now)
     {
@@ -114,7 +117,12 @@ public sealed class RemoteClock
         Session = next;
         if (now >= holdState) Paused = next.Paused;
         Active |= !Paused;
-        if (changed || now >= holdPosition) (at, seen) = (next.Position, now);
+        if (changed) before.Clear();
+        if (changed || now >= holdPosition && !Behind(next.Position, now))
+        {
+            (at, seen) = (next.Position, now);
+            before.Clear();
+        }
         // Gleich nach dem Verstellen kommt noch der Stand von vorher oder ein Zwischenschritt. Beides ließe den
         // Regler zurückspringen. Alles andere, etwa am Gerät selbst verstellt, gilt sofort.
         if (next.Volume is not { } level || now >= holdVolume || !Outdated(level))
@@ -125,11 +133,17 @@ public sealed class RemoteClock
     private bool Outdated(double level) => volumeSent.Append(volumeBefore)
         .Any(old => Math.Abs(level - old) < .035 && Math.Abs(level - old) < Math.Abs(level - (Volume ?? level)));
 
-    public double Position(DateTime now)
+    public double Position(DateTime now) => Along(at, seen, now);
+
+    private double Along(double from, DateTime since, DateTime now)
     {
-        var value = at + (Paused ? 0 : (now - seen).TotalSeconds);
+        var value = from + (Paused ? 0 : (now - since).TotalSeconds);
         return Session.Track.Duration > 0 ? Math.Min(value, Session.Track.Duration) : value;
     }
+
+    // Noch die alte Bahn: Die Meldung liegt näher an einer Stelle von vor dem Spulen als an der gewählten.
+    private bool Behind(double reported, DateTime now) => now < jumped
+        && before.Any(old => Math.Abs(reported - Along(old.At, old.Seen, now)) < Math.Abs(reported - Position(now)));
 
     // Hält die Uhr an oder lässt sie weiterlaufen, ohne auf die Antwort zu warten; nennt den Befehl dafür.
     public string Toggle(DateTime now)
@@ -143,8 +157,11 @@ public sealed class RemoteClock
 
     public void Seek(double to, DateTime now)
     {
+        if (now >= jumped) before.Clear();
+        before.Add((at, seen));
         (at, seen) = (Math.Max(0, to), now);
-        holdPosition = now + Hold;
+        jumped = now + JumpHold;
+        holdPosition = default;
     }
 
     public void SetVolume(double level, DateTime now)

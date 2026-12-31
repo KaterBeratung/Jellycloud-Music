@@ -56,6 +56,7 @@
     <Compile Include="../Core/Artists.cs" />
     <Compile Include="../Core/PodcastArt.cs" />
     <Compile Include="../Core/Spring.cs" />
+    <Compile Include="../Core/SeekHold.cs" />
  </ItemGroup>
  <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />

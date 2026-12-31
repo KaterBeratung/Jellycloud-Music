@@ -1,5 +1,6 @@
 using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Windows.Media.Core;
@@ -18,6 +19,9 @@ public sealed partial class MainWindow
     private IRandomAccessStream? audioBuffer;
     private MediaRelay? radio;
     private bool updating;
+    // Solange die Maustaste auf dem Balken liegt, gehört er der Hand.
+    private bool scrubbing;
+    private readonly SeekHold seeking = new();
     private double seekAfterOpen;
     // Geladen wird, ohne loszuspielen: Wer pausiert weiterschaltet, bleibt pausiert.
     private bool hold;
@@ -34,6 +38,12 @@ public sealed partial class MainWindow
         UpdateHeart();
         Wire(deck);
         timer.Tick += (_, _) => { UpdatePlayer(); WatchCrossfade(); };
+        // Der Regler behandelt die Zeiger-Ereignisse selbst, deshalb auch die schon erledigten annehmen.
+        Position.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => scrubbing = true), true);
+        foreach (var ended in new[] { UIElement.PointerReleasedEvent, UIElement.PointerCanceledEvent, UIElement.PointerCaptureLostEvent })
+            Position.AddHandler(ended, new PointerEventHandler((_, _) => scrubbing = false), true);
+        // Ging das Loslassen verloren, zeigt es die nächste Bewegung.
+        Position.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler((_, e) => { if (!e.Pointer.IsInContact) scrubbing = false; }), true);
         fader.Tick += (_, _) => FadeStep();
         UpdatePlayer();
     }
@@ -113,14 +123,19 @@ public sealed partial class MainWindow
         };
         // Pause und Springen über die Mediensteuerung von Windows erledigt sie selbst; die Blende endet dabei mit.
         player.CommandManager.PauseReceived += (_, _) => ui.TryEnqueue(() => { if (!closed && own == deck) EndFade(); });
-        player.PlaybackSession.SeekCompleted += (_, _) => ui.TryEnqueue(() => { if (!closed && own == deck) EndFade(); });
+        player.PlaybackSession.SeekCompleted += (_, _) => ui.TryEnqueue(() =>
+        {
+            if (closed || own != deck) return;
+            seeking.Done(player.PlaybackSession.Position.TotalSeconds);
+            EndFade();
+        });
         WireMediaControls(player);
     }
 
     private void Halt()
     {
         PausePlayback();
-        player.PlaybackSession.Position = TimeSpan.Zero;
+        SeekTo(0);
         UpdatePlayer();
     }
 
@@ -130,6 +145,7 @@ public sealed partial class MainWindow
         loading = null;
         similarWait = null;
         pausing = false;
+        seeking.Reset();
         timer.Stop();
         StopCrossfade();
         player.Pause();
@@ -501,9 +517,11 @@ public sealed partial class MainWindow
         updating = true;
         Position.IsEnabled = duration > 0 && session.CanSeek;
         Position.Maximum = Math.Max(1, duration);
-        Position.Value = position;
+        // Während ein Sprung läuft, gilt die gewählte Stelle; beim Ziehen schreibt hier niemand hinein.
+        var shownAt = media == null ? 0 : seeking.Shown(position, DateTime.UtcNow);
+        if (!scrubbing) Position.Value = shownAt;
         updating = false;
-        Elapsed.Text = Track.Clock(position);
+        if (!scrubbing) Elapsed.Text = Track.Clock(shownAt);
         Total.Text = Track.Clock(duration);
         var shown = PlayIcon.Glyph;
         PlayIcon.Glyph = loading != null && !hold || Awaiting && ranOut ? "\uE71A" : media != null &&
@@ -531,8 +549,16 @@ public sealed partial class MainWindow
             // Wer zurückspult, wartet nicht mehr auf den nächsten.
             similarWait = null;
             EndFade();
-            player.PlaybackSession.Position = TimeSpan.FromSeconds(e.NewValue);
+            Elapsed.Text = Track.Clock(e.NewValue);
+            SeekTo(e.NewValue);
         }
+    }
+
+    // Jeder Sprung im eigenen Titel läuft hier durch, damit die Leiste nicht zurückfällt.
+    private void SeekTo(double seconds)
+    {
+        seeking.Start(Math.Max(0, seconds), DateTime.UtcNow);
+        player.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, seconds));
     }
 
     private void Mute(object sender, RoutedEventArgs e)

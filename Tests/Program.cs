@@ -2266,6 +2266,56 @@ static async Task TasteMixChecks()
     Check(coverNone is { Bytes.Length: 0, Elsewhere: null } && coverPlain is { Bytes.Length: 0, Elsewhere: null }, "Beobachtung: ohne Bild oder ohne HTTPS bleibt es leer");
 }
 
+// Spulen: Der Balken springt nicht zurück.
+{
+    var t = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+    var hold = new SeekHold();
+    Check(hold.Shown(12, t) == 12, "Spulen: ohne Sprung gilt, was der Player meldet");
+    hold.Start(153.9, t);
+    var during = hold.Shown(33.4, t.AddMilliseconds(400));
+    hold.Done(33.4);
+    var earlier = hold.Shown(33.4, t.AddMilliseconds(500));
+    hold.Done(154.1);
+    Check(during == 153.9 && earlier == 153.9 && hold.Shown(154.3, t.AddSeconds(1)) == 154.3, "Spulen: bis der Player dort ist, gilt die gewählte Stelle");
+    hold.Start(90, t);
+    Check(hold.Shown(10, t.AddSeconds(2)) == 90 && hold.Shown(10, t.AddSeconds(3)) == 10, "Spulen: kommt keine Antwort, gilt nach drei Sekunden wieder der Player");
+
+    PlayerSession Reported(double at, string track = "t1") => new("dev2:x", "PC", new RemoteSong(track, "Lied") { Duration = 300 }, at, false, null, []);
+    RemoteClock At100()
+    {
+        var fresh = new RemoteClock(Reported(100), t);
+        fresh.Seek(160, t.AddSeconds(1));
+        return fresh;
+    }
+    var stale = At100();
+    stale.Update(Reported(103), t.AddSeconds(3));
+    stale.Update(Reported(104.6), t.AddSeconds(4.6));
+    Check(Math.Abs(stale.Position(t.AddSeconds(4.6)) - 163.6) < .01, "Fernsteuerung: die alte Stelle vom Server holt den Balken nicht zurück");
+    var heard = At100();
+    heard.Update(Reported(161), t.AddSeconds(2.5));
+    Check(heard.Position(t.AddSeconds(2.5)) == 161, "Fernsteuerung: meldet das Gerät die neue Stelle, gilt sie sofort");
+    heard.Update(Reported(30), t.AddSeconds(4));
+    Check(heard.Position(t.AddSeconds(4)) == 30, "Fernsteuerung: danach gilt wieder jede Meldung");
+    var deaf = At100();
+    deaf.Update(Reported(106), t.AddSeconds(6));
+    Check(deaf.Position(t.AddSeconds(6)) == 106, "Fernsteuerung: führt das Gerät den Sprung nicht aus, gilt nach fünf Sekunden sein Stand");
+    var small = At100();
+    small.Seek(157, t.AddSeconds(8));
+    small.Update(Reported(167), t.AddSeconds(10));
+    Check(small.Position(t.AddSeconds(10)) == 159, "Fernsteuerung: auch ein kleiner Sprung bleibt stehen");
+    var twice = At100();
+    twice.Seek(200, t.AddSeconds(2));
+    twice.Update(Reported(161), t.AddSeconds(3));
+    var middle = twice.Position(t.AddSeconds(3));
+    twice.Update(Reported(10, "t2"), t.AddSeconds(3.5));
+    Check(middle == 201 && twice.Position(t.AddSeconds(3.5)) == 10, "Fernsteuerung: ein Zwischenstand zählt nicht, ein neuer Titel sofort");
+    var pacing = new ActivityPace();
+    var timed = new Track("t1", "Lied", "Wer", "Platte", 300);
+    bool Told(double at, double second) => pacing.Due(new("playing", timed, at, 1), t.AddSeconds(second));
+    Check(Told(10, 0) && !Told(12.5, 1) && Told(17, 3) && !Told(18, 4) && Told(16.5, 5),
+        "Fernsteuerung: das gesteuerte Gerät meldet Sprünge ab zwei Sekunden sofort");
+}
+
 // Lautstärkeregler: die Feder, mit der er gleitet, gegen die gemessenen Werte von iOS.
 {
     double After(double milliseconds, int frames)

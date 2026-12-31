@@ -183,7 +183,7 @@ public sealed partial class MainWindow
         mirrorUpdating = updating = true;
         Position.IsEnabled = song.Duration > 0;
         Position.Maximum = Math.Max(1, song.Duration);
-        if (!remoteSeek.IsEnabled)
+        if (!remoteSeek.IsEnabled && !scrubbing)
         {
             Position.Value = position;
             Elapsed.Text = Track.Clock(position);

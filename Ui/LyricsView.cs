@@ -152,7 +152,7 @@ public sealed partial class MainWindow
         // Auf dem anderen Gerät springt der Regler hin; er schickt die Stelle dorthin.
         if (mirror != null) Position.Value = to;
         else if (media == null || !player.PlaybackSession.CanSeek) return;
-        else player.PlaybackSession.Position = TimeSpan.FromSeconds(to);
+        else SeekTo(to);
         lyricFollow = true;
         ShowLyricTools();
     }
