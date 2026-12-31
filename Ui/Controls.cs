@@ -186,14 +186,16 @@ public sealed class StateButton : Button
         Click += (_, _) => Motion.Pop(face);
     }
 
-    public string Glyph { get => glyph; set { glyph = value; Show(); } }
-    public string? ActiveGlyph { get => activeGlyph; set { activeGlyph = value; Show(); } }
+    // Zeilen setzen beim Scrollen alles neu; gezeichnet wird nur, wenn sich etwas ändert.
+    public string Glyph { get => glyph; set { if (glyph == value) return; glyph = value; Show(); } }
+    public string? ActiveGlyph { get => activeGlyph; set { if (activeGlyph == value) return; activeGlyph = value; Show(); } }
     public bool Dot { get; set; } = true;
     // Aktiv dunkel auf gefülltem Kreis statt nur farbig.
-    public bool Filled { get; set; }
+    private bool filled;
+    public bool Filled { get => filled; set { if (filled == value) return; filled = value; Show(); } }
     // Läuft gerade: Ring statt Zeichen.
-    public bool Busy { get => busy; set { busy = value; Show(); } }
-    public bool IsActive { get => active; set { active = value; Show(); } }
+    public bool Busy { get => busy; set { if (busy == value) return; busy = value; Show(); } }
+    public bool IsActive { get => active; set { if (active == value) return; active = value; Show(); } }
     public bool Sparkle { set => spark.Visibility = value ? Visibility.Visible : Visibility.Collapsed; }
 
     private void Show()

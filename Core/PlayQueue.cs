@@ -21,6 +21,9 @@ public sealed class PlayQueue
     // Was noch aus der eigenen Liste kommt, und dahinter die angehängten ähnlichen Titel.
     public Track[] UpcomingOwn => Items.Skip(Index + 1).Take(OwnEnd - Index - 1).ToArray();
     public Track[] UpcomingAuto => Items.Skip(OwnEnd).ToArray();
+    // Nur die Anzahl, ohne die Listen dafür zu kopieren.
+    public int OwnCount => Math.Max(0, OwnEnd - Index - 1);
+    public int AutoCount => Items.Count - OwnEnd;
     private int OwnEnd
     {
         get

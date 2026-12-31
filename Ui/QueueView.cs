@@ -355,7 +355,7 @@ public sealed partial class MainWindow
     private void ShowHeadings(bool inAutoplay = false)
     {
         if (queue.Current is not { } current) return;
-        var (own, auto) = (queue.UpcomingOwn.Length, queue.UpcomingAuto.Length);
+        var (own, auto) = (queue.OwnCount, queue.AutoCount);
         var note = own == 0 && auto > 0 ? AutoplayNote : queue.Source is { Length: > 0 } source ? Lang.T("Von ") + source : null;
         inlineHeading?.Show(current, Lang.T("Wiedergabe fortsetzen"), note);
         if (inAutoplay && own > 0 && auto > 0) pinnedHeading?.Show(current, Lang.T("∞  Endlos weiterspielen"), AutoplayNote);
@@ -373,16 +373,25 @@ public sealed partial class MainWindow
 
     // Statt einer Fläche unter der stehenden Überschrift endet die Liste an ihrer Unterkante, und die Zeilen
     // blenden auf dem Weg dorthin aus. So bleibt der Hintergrund durchgehend.
+    // Läuft bei jedem Bild des Scrollens: Neue XAML-Objekte je Bild lösen Speicherbereinigungen aus, die man als
+    // Ruckler sieht. Deshalb ein einziger Zuschnitt, eine Umrechnung für alle Zeilen und geschrieben nur, was sich ändert.
+    private readonly RectangleGeometry queueCut = new();
+    private bool queueIsCut;
     private void CutBelow(double line)
     {
-        QueueList.Clip = line > 0
-            ? new RectangleGeometry { Rect = new(0, line, QueueList.ActualWidth, Math.Max(0, QueueList.ActualHeight - line)) }
-            : null;
+        if (line > 0)
+        {
+            var rect = new Windows.Foundation.Rect(0, line, QueueList.ActualWidth, Math.Max(0, QueueList.ActualHeight - line));
+            if (queueCut.Rect != rect) queueCut.Rect = rect;
+        }
+        if (queueIsCut != line > 0) QueueList.Clip = (queueIsCut = line > 0) ? queueCut : null;
         if (QueueList.ItemsPanelRoot is not { } panel) return;
+        var shift = line > 0 ? panel.TransformToVisual(QueueList).TransformPoint(new(0, 0)).Y : 0;
         foreach (var box in panel.Children.OfType<ListViewItem>())
         {
-            var top = line > 0 ? box.TransformToVisual(QueueList).TransformPoint(new(0, 0)).Y : 0;
-            box.Opacity = line > 0 && box.ActualHeight > 0 ? Math.Clamp((top + box.ActualHeight - line) / box.ActualHeight, 0, 1) : 1;
+            var height = line > 0 ? box.ActualHeight : 0;
+            var opacity = height > 0 ? Math.Clamp((shift + box.ActualOffset.Y + height - line) / height, 0, 1) : 1;
+            if (box.Opacity != opacity) box.Opacity = opacity;
         }
     }
 
@@ -489,8 +498,14 @@ public sealed partial class MainWindow
             Children.Add(text);
         }
 
-        private static void Set(Button button, bool active, string label)
+        // Die stehende Überschrift wird beim Scrollen bei jedem Bild gezeigt; neu gesetzt wird nur, was sich ändert.
+        private readonly Dictionary<Button, (bool Active, string Label)> shown = new();
+        private (string Title, string? Note) words;
+
+        private void Set(Button button, bool active, string label)
         {
+            if (shown.TryGetValue(button, out var last) && last == (active, label)) return;
+            shown[button] = (active, label);
             // Eingeschaltet hell gefüllt mit dunklem Zeichen, so sieht man es auf jedem Hintergrund.
             button.Background = active ? (Brush)Application.Current.Resources["Accent"] : Ink(255, 255, 255, 30);
             button.Foreground = active ? Ink(21, 17, 39) : Ink(245, 245, 247);
@@ -510,6 +525,8 @@ public sealed partial class MainWindow
             Set(similar, false, Lang.T("Ähnliche Titel"));
             shuffle.IsEnabled = repeat.IsEnabled = !radio;
             similar.IsEnabled = window.server != null && Suggestible(current);
+            if (words == (heading, note)) return;
+            words = (heading, note);
             title.Text = heading;
             detail.Text = note ?? "";
             detail.Visibility = V(note != null);

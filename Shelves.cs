@@ -119,6 +119,9 @@ public sealed partial class MainWindow
 
     private static void Label(FrameworkElement element, string label)
     {
+        // Zeilen ziehen beim Scrollen ihre Knöpfe nach; derselbe Text legt keinen neuen Tooltip an.
+        if (ToolTipService.GetToolTip(element) is string old && old == label
+            && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(element) == label) return;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(element, label);
         ToolTipService.SetToolTip(element, label);
     }

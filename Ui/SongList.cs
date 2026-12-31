@@ -33,15 +33,22 @@ public sealed partial class MainWindow
         }
     }
 
+    // Womit eine Zeile zuletzt eingeteilt wurde: Beim Scrollen kommt sie meist mit derselben Einteilung wieder.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Grid, object> laid = new();
+
     private void Columns(Grid grid)
     {
         var (artist, album, released, added) = Room(ListWidth);
         var columns = grid.ColumnDefinitions;
         // Ganz schmal bekommt der Titel den Platz: ohne Nummer und nur mit dem Menü am Ende.
         var tight = Tight;
+        var save = SaveSlot;
+        object plan = (artist, album, released, added, tight, save);
+        if (laid.TryGetValue(grid, out var last) && last.Equals(plan)) return;
+        laid.AddOrUpdate(grid, plan);
         grid.ColumnSpacing = tight ? 8 : 12;
         columns[0].Width = new GridLength(tight ? 0 : 34);
-        columns[8].Width = new GridLength(tight ? 36 : SaveSlot ? 144 : 108);
+        columns[8].Width = new GridLength(tight ? 36 : save ? 144 : 108);
         columns[3].Width = artist ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
         columns[4].Width = album ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
         columns[5].Width = new GridLength(released ? 92 : 0);
