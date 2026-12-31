@@ -24,6 +24,12 @@ if ($Action -in 'Pack','Release') {
     $repository = 'https://github.com/KaterBeratung/Jellycloud-Music'
     [xml]$project = Get-Content -LiteralPath JellycloudMusic.csproj
     $version = "$($project.Project.PropertyGroup.Version)".Trim()
+    # Die Versionshinweise stehen immer in beiden Sprachen da: erst unter **Deutsch**, dann unter **English**,
+    # jeweils mit Stichpunkten. Die App und die Release-Seite zeigen beides.
+    $notes = Get-Content -LiteralPath RELEASE_NOTES.md -Raw -Encoding UTF8
+    if ($notes -notmatch '(?ms)\A\*\*Deutsch\*\*\s*?$.*?^- .*^\*\*English\*\*\s*?$.*?^- ') {
+        throw 'RELEASE_NOTES.md braucht beide Sprachen: oben **Deutsch**, darunter **English**, je mit Stichpunkten.'
+    }
     if ($Action -eq 'Release') {
         if (-not $env:VPK_TOKEN -and (Get-Command gh -ErrorAction SilentlyContinue)) { $env:VPK_TOKEN = gh auth token }
         if (-not $env:VPK_TOKEN) { throw 'Kein GitHub-Zugang. Bitte mit "gh auth login" anmelden oder VPK_TOKEN setzen.' }

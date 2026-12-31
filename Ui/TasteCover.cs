@@ -270,6 +270,7 @@ public sealed partial class MainWindow
     {
         if (track.CoverUrl is { } address)
             return address.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? (await WebPicture(address, lifetime.Token)).Bytes : null;
+        if (track.LocalPath != null && offline?.Cover(track) is { } kept) return await File.ReadAllBytesAsync(kept, lifetime.Token);
         if (track.LocalPath is { } path)
         {
             var file = await StorageFile.GetFileFromPathAsync(path);

@@ -8,6 +8,8 @@ namespace JellycloudMusic;
 public sealed partial class MainWindow
 {
     private bool keepingUp, keepAgain;
+    // Nach „Aktualisieren“: auch die Cover, deren Datei gleich groß geblieben ist.
+    private bool renewKept;
     // Was nicht geklappt hat, kommt erst beim nächsten Start wieder dran.
     private readonly HashSet<string> keepFailed = new();
     // Downloads dieser Anmeldung; beim Abmelden brechen sie ab.
@@ -92,6 +94,27 @@ public sealed partial class MainWindow
             if (page == "Offline") Filter();
             Message(Notice, stored == 1 ? Lang.T("1 neuer Titel offline gespeichert") : Lang.F("{0} neue Titel offline gespeichert", stored));
         }
+        return await RenewKeptCovers(api, cache, ct);
+    }
+
+    // Die Kopien bekommen ein geändertes Cover nach; der Ton bleibt, wie er ist. Ohne Meldung: Wartet die
+    // Verbindung, holt es der nächste Stand der Mediathek nach.
+    private async Task<bool> RenewKeptCovers(Downtify api, Offline cache, CancellationToken ct)
+    {
+        var all = renewKept;
+        foreach (var track in cache.StaleCovers(library, all))
+        {
+            if (Waiting) return true;
+            ct.ThrowIfCancellationRequested();
+            if (api != server) return false;
+            if (keepFailed.Contains("cover " + track.Id)) continue;
+            try { await cache.SaveCover(api, track, ct); }
+            catch (Exception ex) when (Expired(ex)) { if (api == server) HandleError(ex); return false; }
+            catch (Exception ex) when (Refused(ex)) { keepFailed.Add("cover " + track.Id); }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException
+                || ex is OperationCanceledException && !ct.IsCancellationRequested) { return false; }
+        }
+        if (all) renewKept = false;
         return true;
     }
 

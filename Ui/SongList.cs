@@ -196,7 +196,7 @@ public sealed partial class MainWindow
         var date = DateTimeOffset.FromUnixTimeSeconds((long)added.Value).LocalDateTime.Date;
         return (DateTime.Today - date).Days switch
         {
-            <= 0 => Lang.T("Heute"), 1 => Lang.T("Gestern"), var days and < 31 => Lang.F("Vor {0} Tagen", days), _ => date.ToString("d", Lang.Culture)
+            <= 0 => Lang.T("Heute"), 1 => Lang.T("Gestern"), var days and < 31 => Lang.F("Vor {0} {0?Tag:Tagen}", days), _ => date.ToString("d", Lang.Culture)
         };
     }
 

@@ -390,8 +390,8 @@ public sealed partial class MainWindow
         PlayEntries(rows, queue.Shuffle ? -1 : 0, name, () => Open(reopen()));
     }
 
-    private static async Task<CatalogEntry[]> TopRows(Downtify api, string url, CancellationToken ct) =>
-        Entries((await api.Get("api/url/resolve?url=" + Downtify.Q(url), ct)).Items("tracks"));
+    private async Task<CatalogEntry[]> TopRows(Downtify api, string url, CancellationToken ct) =>
+        Allowed(Entries((await api.Get("api/url/resolve?url=" + Downtify.Q(url), ct)).Items("tracks")));
 
     private View TopView(ChartList chart, string nav) => new(nav, async kit =>
     {
@@ -399,7 +399,7 @@ public sealed partial class MainWindow
         kit.Hero("TOP 100", name, Lang.T("Die Charts von Deezer"), MixCovers.Chart(chart));
         var data = await kit.Api.Get("api/url/resolve?url=" + Downtify.Q(url), kit.Ct);
         var cover = data.Str("cover_url");
-        var rows = await FindOnServer(Entries(data.Items("tracks")), kit.Ct);
+        var rows = await FindOnServer(Allowed(Entries(data.Items("tracks"))), kit.Ct);
         if (rows.Length == 0) { kit.Note(Lang.T("Die Liste ist gerade nicht erreichbar."), true); return; }
         void Again() => Open(TopView(chart, nav));
         kit.Actions(

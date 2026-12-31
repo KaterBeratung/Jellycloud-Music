@@ -20,7 +20,7 @@ public sealed partial class MainWindow
             return;
         }
         var (data, items) = await kit.Api.Trash(kit.Ct);
-        kit.Note(Lang.F("{0} Einträge  ·  {1}  ·  Aufbewahrung {2} Tage", data.Int("total"), JsonRead.Size(data.Num("size")), capabilities.Int("retention_days", 30)));
+        kit.Note(Lang.F("{0} {0?Eintrag:Einträge}  ·  {1}  ·  Aufbewahrung {2} {2?Tag:Tage}", data.Int("total"), JsonRead.Size(data.Num("size")), capabilities.Int("retention_days", 30)));
         if (items.Length == 0) return;
         async Task Restore(string[] ids)
         {
@@ -145,13 +145,13 @@ public sealed partial class MainWindow
         kit.Heading(Lang.T("Abgleich der Beobachtungen"));
         var card = kit.Card();
         if (held.ValueKind == JsonValueKind.Object)
-            kit.Row(card, Lang.F("{0} Songs fehlen", held.Int("count")), Lang.T("So viele auf einmal vergisst Downtify nicht von selbst. Prüfe zuerst, ob der Musikordner erreichbar ist."), null, null,
+            kit.Row(card, Lang.F("{0} {0?Song fehlt:Songs fehlen}", held.Int("count")), Lang.T("So viele auf einmal vergisst Downtify nicht von selbst. Prüfe zuerst, ob der Musikordner erreichbar ist."), null, null,
                 kit.Button(Lang.T("Trotzdem vergessen"), async () =>
                 {
                     if (await ConfirmDelete(Lang.T("Fehlende Songs vergessen?"), Lang.T("Die Beobachtungen laden diese Songs erneut herunter."), Lang.T("Vergessen")))
                         await start("api/monitor/reconcile/forget", null);
                 }));
-        else kit.Row(card, Lang.T("Alles stimmig"), removed.Length > 0 ? Lang.F("{0} zuletzt vergessene Songs", removed.Length) : Lang.T("Keine Songs vergessen"), null, null,
+        else kit.Row(card, Lang.T("Alles stimmig"), removed.Length > 0 ? Lang.F("{0} zuletzt {0?vergessener Song:vergessene Songs}", removed.Length) : Lang.T("Keine Songs vergessen"), null, null,
             removed.Length > 0 ? kit.Button(Lang.T("Liste leeren"), () => start("api/monitor/reconcile/clear", null)) : null);
         foreach (var song in removed.Take(20))
             kit.Row(card, song.Str("title", song.Str("name", song.Str("file"))), string.Join("  ·  ", new[] { song.Str("artist"), song.Str("playlist"), song.When("at") }.Where(x => x.Length > 0)));
@@ -198,7 +198,7 @@ public sealed partial class MainWindow
                 foreach (var album in found.Take(80))
                 {
                     var body = new { albums = new[] { new { artist = album.Str("artist"), album = album.Str("title") } } };
-                    kit.Row(card, album.Str("title"), Lang.F("{0}  ·  {1} von {2} Titeln", album.Str("artist"), album.Int("owned"), album.Int("total")), null, null,
+                    kit.Row(card, album.Str("title"), Lang.F("{0}  ·  {1} von {2} {2?Titel:Titeln}", album.Str("artist"), album.Int("owned"), album.Int("total")), null, null,
                         kit.Button(Lang.T("Fehlende laden"), () => start("api/doctor/albums/download", body), Icons.ToServer),
                         kit.Menu((Lang.T("Ignorieren"), () => start("api/doctor/albums/ignore", body))));
                 }
@@ -211,7 +211,7 @@ public sealed partial class MainWindow
                 var convert = kind.Contains("format") || result.Has("formats");
                 kit.Actions(kit.Button(convert ? Lang.T("Alle umwandeln") : Lang.T("Alle neu laden"), async () =>
                 {
-                    if (await Confirm(Lang.F("{0} Dateien bearbeiten?", names.Length), convert ? Lang.T("Die Dateien werden umgewandelt.") : Lang.T("Die defekten Dateien werden erneut heruntergeladen."), Lang.T("Starten")))
+                    if (await Confirm(Lang.F("{0} {0?Datei:Dateien} bearbeiten?", names.Length), convert ? Lang.T("Die Dateien werden umgewandelt.") : Lang.T("Die defekten Dateien werden erneut heruntergeladen."), Lang.T("Starten")))
                         await start(convert ? "api/doctor/formats/convert" : "api/doctor/broken/redownload", new { files = names });
                 }, "\uE90F", true));
                 var card = kit.Card();
@@ -225,7 +225,7 @@ public sealed partial class MainWindow
             }
             var leftovers = result.Items("leftovers").Select(f => f.Str("file", f.Str("path"))).Where(f => f.Length > 0).ToArray();
             if (leftovers.Length > 0 && kind.Contains("broken"))
-                kit.Actions(kit.Button(Lang.F("{0} Restdateien entfernen", leftovers.Length), () => start("api/doctor/broken/leftovers/clean", new { files = leftovers }), "\uE74D"));
+                kit.Actions(kit.Button(Lang.F("{0} {0?Restdatei:Restdateien} entfernen", leftovers.Length), () => start("api/doctor/broken/leftovers/clean", new { files = leftovers }), "\uE74D"));
         }
     }
 
@@ -244,7 +244,7 @@ public sealed partial class MainWindow
                 kit.Row(card, members[0].Str("name"), string.Join("\n", members.Select(m => Lang.F("{0}  ·  {1} Titel", m.Str("path"), m.Int("songs")))) + Lang.F("\nZusammen: {0} Titel", group.Int("songs_after")), null, null,
                     kit.Button(Lang.T("Zusammenführen"), async () =>
                     {
-                        if (await Confirm(Lang.T("Playlists zusammenführen?"), Lang.F("Es bleibt eine Playlist mit {0} Titeln.", group.Int("songs_after")), Lang.T("Zusammenführen")))
+                        if (await Confirm(Lang.T("Playlists zusammenführen?"), Lang.F("Es bleibt eine Playlist mit {0} {0?Titel:Titeln}.", group.Int("songs_after")), Lang.T("Zusammenführen")))
                             await start("api/doctor/playlists/merge", new { paths });
                     }),
                     kit.Button(Lang.T("Getrennt lassen"), () => start("api/doctor/playlists/apply", new { merge = Array.Empty<string[]>(), apart = new[] { paths } })));
@@ -257,7 +257,7 @@ public sealed partial class MainWindow
         kit.Heading("Navidrome");
         var box = kit.Card();
         if (orphans.Length > 0)
-            kit.Row(box, Lang.F("{0} verwaiste Playlists", orphans.Length), string.Join(", ", orphans.Select(o => o.Str("name"))), null, null,
+            kit.Row(box, Lang.F("{0} {0?verwaiste Playlist:verwaiste Playlists}", orphans.Length), string.Join(", ", orphans.Select(o => o.Str("name"))), null, null,
                 kit.Button(Lang.T("Entfernen"), async () =>
                 {
                     if (await ConfirmOnce("orphans", Lang.T("Verwaiste Playlists entfernen?"),Lang.T("Sie werden in Navidrome gelöscht. Die Musik bleibt erhalten."), Lang.T("Entfernen")))
@@ -333,7 +333,7 @@ public sealed partial class MainWindow
         var yt = youtube.Obj("counts");
         var ytRunning = youtube.Bool("running");
         kit.Row(quality, Lang.T("YouTube-Downloads durch slskd ersetzen"),
-            Lang.F("{0} warten, {1} ersetzt, {2} fehlgeschlagen", yt.Int("waiting"), yt.Int("upgraded"), yt.Int("failed")) + (ytRunning ? Lang.T("  ·  läuft") : ""), null, null,
+            Lang.F("{0} {0?wartet:warten}, {1} ersetzt, {2} fehlgeschlagen", yt.Int("waiting"), yt.Int("upgraded"), yt.Int("failed")) + (ytRunning ? Lang.T("  ·  läuft") : ""), null, null,
             kit.Button(ytRunning ? Lang.T("Stoppen") : Lang.T("Starten"), () => Start(ytRunning ? "api/library/youtube-upgrade/stop" : "api/library/youtube-upgrade/start")),
             kit.Menu((Lang.T("Fehlgeschlagene erneut versuchen"), () => Start("api/library/youtube-upgrade/retry", new { })),
                 (Lang.T("Jede Nacht ausführen"), async () => { await kit.Api.Put("api/library/youtube-upgrade/nightly", new { on = true }, kit.Ct); Message(Notice, Lang.T("Läuft jede Nacht")); }),
@@ -346,7 +346,7 @@ public sealed partial class MainWindow
         kit.Row(files, Lang.T("Bibliothekspfade korrigieren"), Lang.T("Verschobene Dateien wiederfinden, veraltete Einträge entfernen"), null, null, kit.Button(Lang.T("Korrigieren"), async () =>
         {
             var result = await kit.Api.Post("api/library/reconcile", null, kit.Ct);
-            await Info(Lang.T("Fertig"), Lang.F("{0} Pfade korrigiert, {1} veraltete Einträge entfernt.", result.Int("paths_updated"), result.Int("pruned_stale")));
+            await Info(Lang.T("Fertig"), Lang.F("{0} {0?Pfad:Pfade} korrigiert, {1} {1?veralteter Eintrag:veraltete Einträge} entfernt.", result.Int("paths_updated"), result.Int("pruned_stale")));
             await RefreshLibrary();
         }));
         kit.Row(files, Lang.T("Vorhandene Musikordner einlesen"), Lang.T("Die Ordner aus den Server-Einstellungen"), null, null, kit.Button(Lang.T("Einlesen"), async () =>
@@ -359,7 +359,7 @@ public sealed partial class MainWindow
             var usage = await kit.Api.Get("api/library/usage?days=30", kit.Ct);
             var library = usage.Obj("library");
             var disk = usage.Obj("disk");
-            var text = Lang.F("{0} Dateien, {1}", library.Int("files"), JsonRead.Size(library.Num("bytes")));
+            var text = Lang.F("{0} {0?Datei:Dateien}, {1}", library.Int("files"), JsonRead.Size(library.Num("bytes")));
             foreach (var group in new[] { "by_format", "by_location", "by_provider" })
                 if (library.Obj(group) is { ValueKind: not JsonValueKind.Undefined } values)
                     text += "\n\n" + (values.ValueKind == JsonValueKind.Object
@@ -513,7 +513,7 @@ public sealed partial class MainWindow
                 {
                     if (await RestoreFlags(name) is not { } flags) return;
                     var result = await kit.Api.Post("api/backups/" + Downtify.Q(name) + "/restore?" + flags, null, kit.Ct);
-                    await Info(Lang.T("Wiederhergestellt"), Lang.F("{0} Beobachtungen ergänzt, {1} fehlende Songs werden geladen.", result.Int("watches_added"), result.Int("songs_queued")));
+                    await Info(Lang.T("Wiederhergestellt"), Lang.F("{0} {0?Beobachtung:Beobachtungen} ergänzt, {1} {1?fehlender Song wird:fehlende Songs werden} geladen.", result.Int("watches_added"), result.Int("songs_queued")));
                 }));
         }
     });

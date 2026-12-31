@@ -46,7 +46,7 @@ Check(queue.Peek(1,false) == null && queue.Peek(1,true) == tracks[0] && new Play
     Check(Lang.Culture.Name == "en-US" && Lang.T("Abbrechen") == "Cancel" && Lang.F("{0} Titel", 1) == "1 song" && Lang.F("{0} Titel", 1234) == "1234 songs"
         && Fade.Label(0) == "Off" && Fade.Label(2.5) == "2.5 s" && Lang.T("Ein Text, den es nicht gibt") == "Ein Text, den es nicht gibt",
         "Sprache: Englisch mit Einzahl, Mehrzahl und Zahlen");
-    Check(Lang.F("{0} Titel  ·  {1} Alben", 1, 2) == "1 song  ·  2 albums" && Lang.F("{0} Titel  ·  {1} Alben", 3, 1) == "3 songs  ·  1 album",
+    Check(Lang.F("{0} Titel  ·  {1} {1?Album:Alben}", 1, 2) == "1 song  ·  2 albums" && Lang.F("{0} Titel  ·  {1} {1?Album:Alben}", 3, 1) == "3 songs  ·  1 album",
         "Sprache: bei zwei Zahlen wählt jede ihre Form");
     Check(new Mix("Mix der Woche", [], []) { Kind = MixKind.Weekly } is { Title: "Weekly Mix", Id: "Mix der Woche" }
         && new Mix("Dein Mixtape 2", [], []) is { Title: "Your Mixtape 2" } && ChartLists.For("DE")[0].Name == "Top 100 Germany"
@@ -55,6 +55,10 @@ Check(queue.Peek(1,false) == null && queue.Peek(1,true) == tracks[0] && new Play
     Lang.Use("de", american);
     Check(Lang.Culture.Name == "de-DE" && Lang.T("Abbrechen") == "Abbrechen" && MixCovers.OfPlaylist("Top 100 Germany", null) is { Label: "Germany" or "Deutschland" },
         "Sprache: Deutsch auf englischem Windows");
+    Check(Lang.F("{0} Titel  ·  {1} {1?Album:Alben}", 3, 1) == "3 Titel  ·  1 Album" && Lang.F("  ·  {0} {0?Album:Alben}", 2) == "  ·  2 Alben"
+        && Lang.F("{0} Titel {0?wird:werden} auf den Server geladen", 1) == "1 Titel wird auf den Server geladen"
+        && Lang.F("{0:N0} {0?Fan:Fans}", 1L) == "1 Fan" && Lang.F("{0:N0} {0?Fan:Fans}", 1234L) == "1.234 Fans",
+        "Sprache: auch Deutsch zählt in der Einzahl richtig");
     (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = before;
     CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = null;
 
@@ -64,6 +68,8 @@ Check(queue.Peek(1,false) == null && queue.Peek(1,true) == tracks[0] && new Play
     Check(loose.Length == 0, "Sprache: kein deutscher Text geht an der Übersetzung vorbei" + (loose.Length == 0 ? "" : ": " + string.Join(" | ", loose)));
     var places = Languages.WrongPlaceholders();
     Check(places.Length == 0, "Sprache: die Platzhalter stimmen überein" + (places.Length == 0 ? "" : ": " + string.Join(" | ", places)));
+    var alone = Languages.WithoutSingular();
+    Check(alone.Length == 0, "Sprache: jede Anzahl hat eine Einzahl" + (alone.Length == 0 ? "" : "; es fehlt bei: " + string.Join(" | ", alone)));
     var edges = Languages.WrongSpacing();
     Check(edges.Length == 0, "Sprache: Leerzeichen am Rand stimmen überein" + (edges.Length == 0 ? "" : ": " + string.Join(" | ", edges)));
 }
@@ -1483,8 +1489,22 @@ if (args.Contains("--fixture"))
     Check(cache.Read().Single().LocalPath==cache.Find(list[0]),"Offline-Kopie komplett geschrieben");
     Check(cache.Kept([list[0], list[0] with { Id = "fehlt" }]) .Select(t => t.Id).SequenceEqual([list[0].Id]), "Offline-Stand vieler Titel auf einmal");
     Check(new Offline(client.Current! with {User="other"},Path.Combine(AppContext.BaseDirectory,"fixture")).Read().Length==0,"Lokale Kopien nach Konto getrennt");
+    var copy = cache.Read().Single();
+    Check(copy.HasCover && cache.Cover(copy) is { } picture && PictureCache.IsPicture(File.ReadAllBytes(picture)), "Die Offline-Kopie bringt ihr Cover mit");
+    var changed = list[0] with { Size = (list[0].Size ?? 0) + 1 };
+    Check(cache.StaleCovers([list[0]], false).Length == 0 && cache.StaleCovers([changed], false).Length == 1 && cache.StaleCovers([list[0]], true).Length == 1,
+        "Ein Offline-Cover kommt neu, wenn sich die Dateigröße ändert, oder beim Aktualisieren");
+    File.Delete(cache.Cover(copy)!);
+    Check(!cache.Read().Single().HasCover && cache.StaleCovers([list[0]], false).Length == 1, "Ältere Kopien ohne Cover holen es nach");
+    await cache.SaveCover(client, list[0], ct);
+    await cache.SaveCover(client, changed, ct);
+    Check(Directory.GetFiles(cache.Folder, "*.cover").Length == 1 && cache.StaleCovers([changed], false).Length == 0 && cache.Read().Single().HasCover,
+        "Das neue Offline-Cover ersetzt das alte");
+    await cache.SaveCover(client, changed with { HasCover = false }, ct);
+    Check(cache.Cover(copy) == null, "Ohne Cover auf dem Server geht auch das der Kopie");
+    await cache.SaveCover(client, list[0], ct);
     cache.Remove(list[0]);
-    Check(cache.Read().Length==0,"Lokale Kopie entfernt");
+    Check(cache.Read().Length==0 && Directory.GetFiles(cache.Folder, "*.cover").Length == 0,"Lokale Kopie entfernt");
     var uri = await client.StreamAsync(list[0],default);
     using var stream = Windows.Media.Core.MediaSource.CreateFromUri(uri);
     await stream.OpenAsync();

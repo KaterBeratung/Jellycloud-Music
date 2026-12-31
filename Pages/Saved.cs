@@ -92,7 +92,7 @@ public sealed partial class MainWindow
         Message(Notice, Lang.T("Wird geladen …"));
         var data = await api.Get("api/url/resolve?url=" + Downtify.Q(url), lifetime.Token);
         if (api != server) return;
-        var rows = Entries(data.Items("tracks"));
+        var rows = Listed(url, Entries(data.Items("tracks")));
         Message(Notice, rows.Length == 0 ? Lang.T("Unter diesem Link wurden keine Titel gefunden.") : "");
         var (title, cover) = (data.Str("name", name), data.Str("cover_url"));
         if (data.Str("kind") == "album") await Download(rows, title, asAlbum: true);

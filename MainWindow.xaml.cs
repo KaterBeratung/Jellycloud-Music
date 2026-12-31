@@ -521,7 +521,7 @@ public sealed partial class MainWindow : Window
         {
             var tracks = await source.LibraryAsync(true, lifetime.Token);
             // Wer selbst aktualisiert, will auch neue Cover: Die Reihe der neuen Alben bliebe sonst stehen.
-            if (source == server && !closed) { pictures.Expire(); drawnParts.Remove(HomeAdded); library = tracks; Reindex(); RenewCovers(all: true); RefreshView(); await SyncExtras(); }
+            if (source == server && !closed) { pictures.Expire(); renewKept = true; drawnParts.Remove(HomeAdded); library = tracks; Reindex(); RenewCovers(all: true); RefreshView(); await SyncExtras(); }
         }
         catch (Exception ex) { if (!closed && server == source) HandleError(ex); }
         finally { if (!closed) SetBusy(false); }
@@ -649,6 +649,9 @@ public sealed partial class MainWindow : Window
             var bmp = new BitmapImage { DecodePixelWidth = Decode(image, size) };
             Task<byte[]?>? renewed = null;
             if (covers.TryGetValue(key, out var ready)) bmp = ready;
+            // Eine Offline-Kopie bringt ihr Cover neben der Datei mit; das in der Datei kann veraltet sein.
+            else if (track.LocalPath != null && offline?.Cover(track) is { } kept)
+                await SetPicture(bmp, await File.ReadAllBytesAsync(kept, request.Token));
             else if (track.LocalPath is { } path)
             {
                 await coverSlots.WaitAsync(request.Token);

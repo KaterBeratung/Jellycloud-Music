@@ -160,7 +160,7 @@ public sealed partial class MainWindow
             .Select(p => new Dictionary<string, object> { ["source_id"] = p.Str("source_id"), ["revision"] = p.Str("revision") }).Take(50).ToArray();
         if (chosen.Length == 0) return;
         await api.Post("api/library/playlists/external", new { selected = chosen }, lifetime.Token);
-        await PlaylistsChanged(Lang.F("{0} Playlists übernommen", chosen.Length));
+        await PlaylistsChanged(Lang.F("{0} {0?Playlist:Playlists} übernommen", chosen.Length));
     }
 
     private void DetailMenuClick(object sender, RoutedEventArgs e)
@@ -202,7 +202,7 @@ public sealed partial class MainWindow
         if (name == null) return;
         var result = await api.Post("api/download/csv", new Dictionary<string, object>
         { ["csv"] = csv, ["playlist_name"] = name, ["generate_m3u"] = true }, lifetime.Token);
-        Message(Notice, Lang.F("{0} Titel werden auf den Server geladen · ", result.Int("count")) + name);
+        Message(Notice, Lang.F("{0} Titel {0?wird:werden} auf den Server geladen · ", result.Int("count")) + name);
     }
 
     private async Task StoreAll(Shelf item)

@@ -189,7 +189,7 @@ public sealed partial class MainWindow
     {
         var records = local.Tracks.Select(t => t.Album).Where(a => a.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         var count = (local.Tracks.Length == 1 ? Lang.T("1 Titel") : local.Tracks.Length + Lang.T(" Titel"))
-            + (records == 0 ? "" : records == 1 ? Lang.T(" · 1 Album") : Lang.F(" · {0} Alben", records));
+            + (records == 0 ? "" : Lang.F(" · {0} {0?Album:Alben}", records));
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
         text.Children.Add(new TextBlock { Text = Lang.T("Auf deinem Server"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         text.Children.Add(new TextBlock { Text = count, FontSize = 13, Foreground = Muted });

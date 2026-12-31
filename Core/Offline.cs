@@ -50,13 +50,14 @@ public sealed class Offline
     {
         if (!Directory.Exists(folder)) return [];
         var items = new List<Track>();
+        var covered = Covered();
         foreach (var file in Directory.EnumerateFiles(folder,"*.json"))
         {
             try
             {
                 var t = JsonSerializer.Deserialize<Track>(SealedFile.Read(file));
                 if (t != null && !string.IsNullOrEmpty(t.Id) && Find(t) is { } path)
-                    items.Add(t with { LocalPath=path,HasCover=false });
+                    items.Add(t with { LocalPath=path,HasCover=covered.Contains(Key(t.Id)) });
             }
             catch (Exception ex) when (ex is IOException or JsonException) { }
         }
@@ -77,6 +78,46 @@ public sealed class Offline
             File.Move(tmp,path+".json",true);
         }
         finally { File.Delete(tmp); }
+        // Ohne Bild bleibt die Kopie brauchbar; der nächste Stand der Mediathek holt es nach.
+        try { await SaveCover(api,track,ct); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException
+            or ApiException || ex is OperationCanceledException && !ct.IsCancellationRequested) { }
+    }
+
+    // Das Cover liegt neben der Kopie. Im Namen steht, zu welcher Dateigröße des Titels es gehört: Weicht die in der
+    // Mediathek ab, hat sich die Datei auf dem Server geändert und vielleicht auch ihr Bild.
+    private string CoverFile(Track t) => Prefix(t.Id) + "." + FormattableString.Invariant($"{t.Size ?? 0}") + ".cover";
+    private string[] CoverFiles(string id) => Directory.Exists(folder) ? Directory.GetFiles(folder, Key(id) + ".*.cover") : [];
+    public string? Cover(Track t) => File.Exists(CoverFile(t)) ? CoverFile(t) : CoverFiles(t.Id).FirstOrDefault();
+    // Für welche Titel überhaupt eines da ist, mit einem Blick in den Ordner.
+    private HashSet<string> Covered() => Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*.cover")
+        .Select(f => Path.GetFileName(f).Split('.')[0]).ToHashSet(StringComparer.OrdinalIgnoreCase) : [];
+
+    public async Task SaveCover(Downtify api, Track track, CancellationToken ct)
+    {
+        if (!track.HasCover) { foreach (var gone in CoverFiles(track.Id)) File.Delete(gone); return; }
+        var bytes = await api.CoverAsync(track,ct,600);
+        // Eine Fehlerseite ersetzt kein Bild.
+        if (!PictureCache.IsPicture(bytes)) return;
+        Directory.CreateDirectory(folder);
+        var target = CoverFile(track);
+        var tmp = target + "." + Guid.NewGuid() + ".part";
+        try
+        {
+            await File.WriteAllBytesAsync(tmp,bytes,ct);
+            File.Move(tmp,target,true);
+        }
+        finally { File.Delete(tmp); }
+        foreach (var old in CoverFiles(track.Id))
+            if (!string.Equals(old,target,StringComparison.OrdinalIgnoreCase)) File.Delete(old);
+    }
+
+    // Welche Kopien ihr Cover neu brauchen; die Mediathek sagt, was gilt. all: auch ohne Änderung an der Größe.
+    public Track[] StaleCovers(IEnumerable<Track> library, bool all)
+    {
+        var covered = Covered();
+        return Kept(library).DistinctBy(t => t.Id)
+            .Where(t => t.HasCover ? all || !File.Exists(CoverFile(t)) : covered.Contains(Key(t.Id))).ToArray();
     }
     public bool Any => Directory.Exists(folder) && Directory.EnumerateFiles(folder,"*.json").Any();
     public string Folder => folder;
@@ -140,5 +181,6 @@ public sealed class Offline
         var path = Prefix(track.Id);
         File.Delete(path+Ext(track));
         File.Delete(path+".json");
+        foreach (var cover in CoverFiles(track.Id)) File.Delete(cover);
     }
 }

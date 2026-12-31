@@ -207,7 +207,7 @@ public sealed partial class MainWindow
     {
         var all = lines.ToArray();
         const int shown = 6;
-        return string.Join("\n", all.Take(shown).Select(l => "• " + l)) + (all.Length > shown ? Lang.F("\n… und {0} weitere", all.Length - shown) : "");
+        return string.Join("\n", all.Take(shown).Select(l => "• " + l)) + (all.Length > shown ? Lang.F("\n… und {0} {0?weiterer:weitere}", all.Length - shown) : "");
     }
 
     // Mit eingerichtetem Papierkorb lässt sich das Löschen rückgängig machen, sonst nicht.
@@ -259,7 +259,7 @@ public sealed partial class MainWindow
             // Gleiche Gründe stehen einmal da, darunter die Titel.
             var why = string.Join("\n\n", result.Failed.GroupBy(f => f.Reason)
                 .Select(g => g.Key + "\n" + Listed(g.Select(f => f.Track.ToString()))));
-            var head = result.Gone.Length == 0 ? "" : Lang.F("{0} von {1} Titeln sind weg, der Rest nicht:\n\n", result.Gone.Length, tracks.Length);
+            var head = result.Gone.Length == 0 ? "" : Lang.F("{0} von {1} {1?Titel:Titeln} {0?ist:sind} weg, der Rest nicht:\n\n", result.Gone.Length, tracks.Length);
             await Info(result.Gone.Length == 0 ? Lang.T("Nicht gelöscht") : Lang.T("Nicht alles gelöscht"), head + why);
         }
         finally { removing = false; }

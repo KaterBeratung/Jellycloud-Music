@@ -434,6 +434,8 @@ public sealed partial class MainWindow
     private async Task<RandomAccessStreamReference?> SystemCover(Track track)
     {
         if (track.CoverUrl is { } url) return RandomAccessStreamReference.CreateFromUri(new Uri(url));
+        if (track.LocalPath != null && offline?.Cover(track) is { } kept)
+            return RandomAccessStreamReference.CreateFromFile(await StorageFile.GetFileFromPathAsync(kept));
         if (track.LocalPath is { } path)
             return RandomAccessStreamReference.CreateFromStream(await (await StorageFile.GetFileFromPathAsync(path))
                 .GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.MusicView, 300));

@@ -50,7 +50,7 @@ public sealed partial class MainWindow
         foreach (var show in shows)
         {
             var id = show.Int("id");
-            kit.Row(card, show.Str("name"), Lang.F("{0}  ·  {1} von {2} Folgen geladen", show.Str("author"), show.Int("downloaded_count"), show.Int("episode_count")),
+            kit.Row(card, show.Str("name"), Lang.F("{0}  ·  {1} von {2} {2?Folge:Folgen} geladen", show.Str("author"), show.Int("downloaded_count"), show.Int("episode_count")),
                 kit.Cover(show.Str("artwork_url"), show.Str("name"), 52), () => { Open(PodcastView(id)); return Task.CompletedTask; },
                 kit.Icon("\uE713", Lang.T("Verwalten"), () => { Open(PodcastView(id)); return Task.CompletedTask; }));
         }

@@ -87,6 +87,7 @@ public sealed partial class MainWindow
         CacheSection.Visibility = V(server != null);
         ShowCache();
         ShowAsking();
+        ShowClearRecent();
     }
 
     private void ShowStorage()

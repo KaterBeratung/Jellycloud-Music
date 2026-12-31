@@ -161,7 +161,7 @@ public sealed partial class MainWindow
         var card = kit.Card();
         var set = data.Bool("token_set");
         kit.Row(card, set ? Lang.T("Verbunden") + (data.Str("user_name") is { Length: > 0 } user ? Lang.T(" als ") + user : "") : Lang.T("Nicht verbunden"),
-            set ? Lang.F("Token {0}  ·  {1} übertragen, {2} warten", data.Str("token_hint"), data.Int("sent"), data.Int("pending")) : Lang.T("Hinterlege dein User-Token von listenbrainz.org."),
+            set ? Lang.F("Token {0}  ·  {1} übertragen, {2} {2?wartet:warten}", data.Str("token_hint"), data.Int("sent"), data.Int("pending")) : Lang.T("Hinterlege dein User-Token von listenbrainz.org."),
             null, null, kit.Button(set ? Lang.T("Token ändern") : Lang.T("Verbinden"), async () =>
             {
                 var input = await Ask("ListenBrainz", Lang.T("Speichern"), new Input(Lang.T("User-Token"), Secret: true),
@@ -248,7 +248,7 @@ public sealed partial class MainWindow
             var space = storage.Items("users").FirstOrDefault(s => s.Int("id") == id);
             var info = admin ? "Administrator" : Lang.T("Benutzer");
             if (figures.ValueKind == JsonValueKind.Object)
-                info += Lang.F("  ·  {0} Titel  ·  {1}  ·  {2} Playlists", figures.Int("tracks"), JsonRead.Size(figures.Num("bytes")), figures.Int("playlists"));
+                info += Lang.F("  ·  {0} Titel  ·  {1}  ·  {2} {2?Playlist:Playlists}", figures.Int("tracks"), JsonRead.Size(figures.Num("bytes")), figures.Int("playlists"));
             if (space.ValueKind == JsonValueKind.Object && space.Num("limit") > 0) info += Lang.T("  ·  Grenze ") + JsonRead.Size(space.Num("limit"));
             async Task Change(object body)
             {

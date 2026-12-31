@@ -27,6 +27,9 @@ public static partial class ChartLists
 
     public static ChartCountry? Country(string region) => Countries.GetValueOrDefault(region.ToUpperInvariant());
 
+    // Ob unter der Adresse eine der gezeigten Top-Listen liegt.
+    public static bool IsChart(string url) => For(Region).Any(list => list.Url == url);
+
     // In der Reihenfolge, in der sie in „Entdecken“ stehen. Was es für das Land nicht gibt, fehlt.
     public static ChartList[] For(string region)
     {

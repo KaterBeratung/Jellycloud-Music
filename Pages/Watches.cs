@@ -15,7 +15,7 @@ public sealed partial class MainWindow
     ];
 
     private static string Interval(int minutes) =>
-        Intervals.FirstOrDefault(i => i.Value == minutes.ToString()).Label ?? Lang.F("Alle {0} Minuten", minutes);
+        Intervals.FirstOrDefault(i => i.Value == minutes.ToString()).Label ?? Lang.F("{0?Jede:Alle} {0} {0?Minute:Minuten}", minutes);
 
     private async Task AddWatch(string url, string kind, string name)
     {
@@ -147,7 +147,7 @@ public sealed partial class MainWindow
         var data = await kit.Api.Get($"api/monitor/playlists/{id}/tracks", kit.Ct);
         var tracks = data.Items("tracks");
         var failures = data.Items("failures");
-        kit.Title(name, Lang.F("{0} geladen  ·  {1} fehlen", tracks.Length, data.Int("missing")), Lang.T("BEOBACHTUNG"));
+        kit.Title(name, Lang.F("{0} geladen  ·  {1} {1?fehlt:fehlen}", tracks.Length, data.Int("missing")), Lang.T("BEOBACHTUNG"));
         if (failures.Length > 0)
         {
             kit.Heading(Lang.T("Fehlgeschlagen"), kit.Button(Lang.T("Liste zurücksetzen"), async () =>
@@ -184,7 +184,7 @@ public sealed partial class MainWindow
         var releases = data.Items("releases");
         var inventory = data.Obj("inventory");
         var running = inventory.Bool("running") || data.Bool("checking");
-        kit.Title(name, Lang.F("{0} Veröffentlichungen  ·  {1} Titel fehlen", releases.Length, data.Obj("missing").Int("tracks"))
+        kit.Title(name, Lang.F("{0} {0?Veröffentlichung:Veröffentlichungen}  ·  {1} Titel {1?fehlt:fehlen}", releases.Length, data.Obj("missing").Int("tracks"))
             + (running ? Lang.F("  ·  Bestand wird geprüft {0}/{1}", inventory.Int("done"), inventory.Int("total")) : ""), Lang.T("VERÖFFENTLICHUNGEN"));
         kit.Actions(
             kit.Button(Lang.T("Künstlerseite"), () => { ShowArtist(name, false); return Task.CompletedTask; }, "\uE77B"),
@@ -251,7 +251,7 @@ public sealed partial class MainWindow
             var missing = artist.Obj("missing");
             var id = watch.Int("id");
             var name = watch.Str("name");
-            kit.Row(card, name, Lang.F("{0} Veröffentlichungen  ·  {1} Titel fehlen", missing.Int("releases"), missing.Int("tracks")) + (artist.Int("unchecked") > 0 ? Lang.F("  ·  {0} ungeprüft", artist.Int("unchecked")) : ""),
+            kit.Row(card, name, Lang.F("{0} {0?Veröffentlichung:Veröffentlichungen}  ·  {1} Titel {1?fehlt:fehlen}", missing.Int("releases"), missing.Int("tracks")) + (artist.Int("unchecked") > 0 ? Lang.F("  ·  {0} ungeprüft", artist.Int("unchecked")) : ""),
                 kit.Face(name), () => { Open(ReleasesView(id, name)); return Task.CompletedTask; });
         }
     });
@@ -270,7 +270,7 @@ public sealed partial class MainWindow
             foreach (var item in items)
             {
                 var name = item.Str("name");
-                kit.Row(card, name, Lang.F("{0} Titel  ·  {1} Alben", item.Int("track_count"), item.Int("album_count")) + (item.Int("plays") > 0 ? Lang.F("  ·  {0}-mal gehört", item.Int("plays")) : ""),
+                kit.Row(card, name, Lang.F("{0} Titel  ·  {1} {1?Album:Alben}", item.Int("track_count"), item.Int("album_count")) + (item.Int("plays") > 0 ? Lang.F("  ·  {0}-mal gehört", item.Int("plays")) : ""),
                     kit.Face(name), () => { ShowArtist(name, false); return Task.CompletedTask; },
                     kit.Button(Lang.T("Beobachten"), async () => { await WatchArtist(name); }));
             }

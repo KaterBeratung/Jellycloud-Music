@@ -1,4 +1,5 @@
 using JellycloudMusic.Core;
+using Microsoft.UI.Xaml;
 
 namespace JellycloudMusic;
 
@@ -23,8 +24,8 @@ public sealed partial class MainWindow
         if (file == null) return;
         recentSongs = Memory.Load<RecentSong>(file);
         // Nach dem Update auf diese Version nicht mit leerer Liste anfangen: Für die Mixe merkte sich die App schon,
-        // was zuletzt lief.
-        if (recentSongs.Count == 0 && !File.Exists(file) && Book is { } mixes)
+        // was zuletzt lief. Nur solange es noch nie eine Liste gab, sonst käme eine geleerte zurück.
+        if (recentSongs.Count == 0 && !Directory.Exists(Path.GetDirectoryName(file)) && Book is { } mixes)
             recentSongs = mixes.Heard.Select(h => new RecentSong(h.Id, h.Title, h.Artist, "")).ToList();
     }
 
@@ -57,6 +58,30 @@ public sealed partial class MainWindow
         recent.Clear();
         recent.AddRange(found);
         if (renamed) SaveRecent();
+        ShowClearRecent();
+    }
+
+    // In den Einstellungen; ohne Einträge gibt es nichts zu leeren.
+    private void ShowClearRecent() => ClearRecentButton.IsEnabled = recentSongs.Count > 0;
+
+    private async void ClearRecent(object sender, RoutedEventArgs e)
+    {
+        if (recentFile is not { } file) return;
+        if (!await ConfirmDelete(Lang.T("„Zuletzt gehört“ leeren?"), Lang.T("Die Liste auf diesem Gerät wird gelöscht."), Lang.T("Leeren"))
+            || file != recentFile) return;
+        recentSongs.Clear();
+        passing.Clear();
+        recent.Clear();
+        try
+        {
+            // Der Ordner bleibt: Er zeigt, dass nichts mehr aus den Mixen übernommen werden soll.
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.Delete(file);
+            Message(Notice, Lang.T("„Zuletzt gehört“ ist geleert"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { Message(Notice, Lang.T("Die Liste konnte nicht gelöscht werden.")); }
+        ShowClearRecent();
     }
 
     private void DropRecent(IReadOnlySet<string> ids)

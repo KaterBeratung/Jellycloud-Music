@@ -153,8 +153,8 @@ public sealed partial class MainWindow
         var day = data.Obj("busiest_day");
         var first = data.Obj("first_song");
         var card = kit.Card();
-        if (streak.Int("days") > 0) kit.Fact(card, Lang.T("Längste Serie"), Lang.F("{0} Tage am Stück", streak.Int("days")));
-        if (day.ValueKind == JsonValueKind.Object) kit.Fact(card, Lang.T("Fleißigster Tag"), day.Str("date") + " · " + Lang.F("{0} Wiedergaben", day.Int("plays")));
+        if (streak.Int("days") > 0) kit.Fact(card, Lang.T("Längste Serie"), Lang.F("{0} {0?Tag:Tage} am Stück", streak.Int("days")));
+        if (day.ValueKind == JsonValueKind.Object) kit.Fact(card, Lang.T("Fleißigster Tag"), day.Str("date") + " · " + Lang.F("{0} {0?Wiedergabe:Wiedergaben}", day.Int("plays")));
         if (first.ValueKind == JsonValueKind.Object) kit.Fact(card, Lang.T("Erster Song"), first.Str("title") + " – " + first.Str("artist"));
         kit.Fact(card, Lang.T("Neue Künstler"), data.Obj("new_artists").Int("count").ToString());
         Ranking(kit, Lang.T("Deine Top-Künstler"), data.Items("top_artists"), r => r.Str("name"), _ => "", OpenRankedArtist);

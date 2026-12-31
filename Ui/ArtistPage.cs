@@ -48,7 +48,7 @@ public sealed partial class MainWindow
             void Again() => Open(ArtistView(key, title));
             void Play(int start) => PlayEntries(top, start, title, Again);
 
-            kit.Add(Banner(title, string.Join("  ·  ", new[] { fans > 0 ? Lang.F("{0:N0} Fans", fans) : "", releases.Length > 0 ? Lang.F("{0} Veröffentlichungen", releases.Length) : "" }.Where(x => x.Length > 0)),
+            kit.Add(Banner(title, string.Join("  ·  ", new[] { fans > 0 ? Lang.F("{0:N0} {0?Fan:Fans}", (long)fans) : "", releases.Length > 0 ? Lang.F("{0} {0?Veröffentlichung:Veröffentlichungen}", releases.Length) : "" }.Where(x => x.Length > 0)),
                 Remote(cover, title)));
 
             var play = RoundPlay();
@@ -145,7 +145,7 @@ public sealed partial class MainWindow
         var panel = new StackPanel { Spacing = 18, Margin = new Thickness(12, 14, 12, 0) };
         var records = albums.Count(a => a.Tracks.Any(item.Tracks.Contains));
         var line = (item.Tracks.Length == 1 ? Lang.T("1 Titel") : item.Tracks.Length + Lang.T(" Titel"))
-            + (records == 0 ? "" : records == 1 ? Lang.T("  ·  1 Album") : Lang.F("  ·  {0} Alben", records)) + Lang.T(" in deiner Mediathek");
+            + (records == 0 ? "" : Lang.F("  ·  {0} {0?Album:Alben}", records)) + Lang.T(" in deiner Mediathek");
 
         // Ein auf dem Server gespeichertes Foto geht vor. Sonst steht mit Verbindung zum Netz hier das Künstlerfoto,
         // ohne sie eines der eigenen Cover.
@@ -474,7 +474,7 @@ public sealed partial class MainWindow
     private Grid AboutCard(string name, double fans, string bio, string cover)
     {
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 8 };
-        if (fans > 0) text.Children.Add(new TextBlock { Text = Lang.F("{0:N0} Fans", fans), FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        if (fans > 0) text.Children.Add(new TextBlock { Text = Lang.F("{0:N0} {0?Fan:Fans}", (long)fans), FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         text.Children.Add(new TextBlock { Text = bio, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis });
         text.Children.Add(new TextBlock { Text = Lang.T("Mehr lesen"), FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = (Brush)Application.Current.Resources["Accent"] });
         var frame = new Border { Width = 148, Height = 148, CornerRadius = new CornerRadius(16), Background = Ink(30, 30, 38), Child = Remote(cover, name) };

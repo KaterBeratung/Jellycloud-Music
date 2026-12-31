@@ -57,7 +57,7 @@ public sealed partial class MainWindow
         Message(Notice);
         if (report.Int("active_in_queue") is var active and > 0)
         {
-            Message(Notice, Lang.F("{0} Titel stehen noch in der Download-Warteschlange.", active) + await Held(api));
+            Message(Notice, Lang.F("{0} Titel {0?steht:stehen} noch in der Download-Warteschlange.", active) + await Held(api));
             return;
         }
         var missing = report.Items("missing_tracks");
@@ -72,7 +72,7 @@ public sealed partial class MainWindow
         panel.Children.Add(new TextBlock { Text = Lang.F("Bei Spotify {0} Titel, in der Playlist {1}.", expected, list.TrackIds.Length), Foreground = muted, TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new TextBlock
         {
-            Text = lacking == 0 ? Lang.F("{0} davon liegen schon auf dem Server und fehlen nur in der Playlist.", unlisted)
+            Text = lacking == 0 ? Lang.F("{0} davon {0?liegt:liegen} schon auf dem Server und {0?fehlt:fehlen} nur in der Playlist.", unlisted)
                 : lacking == 1 ? Lang.T("1 Titel fehlt auf deinem Server:") : Lang.F("{0} Titel fehlen auf deinem Server:", lacking),
             TextWrapping = TextWrapping.Wrap
         });
@@ -87,7 +87,7 @@ public sealed partial class MainWindow
                 row.Children.Add(new TextBlock { Text = song.By, FontSize = 12, Foreground = muted, TextTrimming = TextTrimming.CharacterEllipsis });
                 rows.Children.Add(row);
             }
-            if (missing.Length > 100) rows.Children.Add(new TextBlock { Text = Lang.F("und {0} weitere", missing.Length - 100), Foreground = muted });
+            if (missing.Length > 100) rows.Children.Add(new TextBlock { Text = Lang.F("und {0} {0?weiterer:weitere}", missing.Length - 100), Foreground = muted });
             panel.Children.Add(Scrolling(rows, 300));
         }
         if (!await ShowDialog(Lang.T("Neue Titel · ") + list.Title, panel, lacking > 0 ? Icons.ServerText : Lang.T("Hinzufügen"), Lang.T("Schließen"))) return;
@@ -119,7 +119,7 @@ public sealed partial class MainWindow
             if (now.ValueKind != JsonValueKind.Object) return;
             if (now.Str("last_checked") == stamp) continue;
             var added = now.Int("last_track_count") - before;
-            await PlaylistsChanged(added > 0 ? Lang.F("Die Quelle hat {0} Titel mehr · neue werden geladen", added) : Lang.T("Geprüft · keine neuen Titel"));
+            await PlaylistsChanged(added > 0 ? Lang.F("Die Quelle hat {0} Titel mehr · {0?der neue wird:neue werden} geladen", added) : Lang.T("Geprüft · keine neuen Titel"));
             return;
         }
     }

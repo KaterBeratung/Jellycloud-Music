@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using JellycloudMusic.Core;
 
 namespace JellycloudMusic;
@@ -16,6 +17,10 @@ public sealed partial class MainWindow
     private bool Blocked(string artist) => blockedKeys.Count > 0 && blockedKeys.Contains(Downtify.ArtistKey(artist));
     private bool Blocked(CatalogEntry entry) => blockedKeys.Count > 0 && (Blocked(entry.By) || Names(entry).Any(Blocked));
     private CatalogEntry[] Allowed(IEnumerable<CatalogEntry> rows) => rows.Where(r => !Blocked(r)).ToArray();
+    // Top-Listen sind Vorschläge aus dem Netz. Andere Links zeigen alles, was darin steht.
+    private CatalogEntry[] Listed(string url, IEnumerable<CatalogEntry> rows) => ChartLists.IsChart(url) ? Allowed(rows) : rows.ToArray();
+    // Die Kacheln unter den Charts und Empfehlungen.
+    private IEnumerable<JsonElement> Unblocked(IEnumerable<JsonElement> releases) => releases.Where(r => !Blocked(new CatalogEntry(r)));
 
     private async Task LoadBlocked(Downtify api, CancellationToken ct)
     {

@@ -546,6 +546,10 @@
          <Button x:Name="AccountButton" Grid.Column="1" VerticalAlignment="Center" Click="AccountAction"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Zuletzt gehört'}"/><TextBlock Text="{local:Tr De='Die Liste der zuletzt gehörten Titel auf diesem PC'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+         <Button x:Name="ClearRecentButton" Grid.Column="1" Content="{local:Tr De='„Zuletzt gehört“ leeren'}" VerticalAlignment="Center" Click="ClearRecent"/>
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
          <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Rückfragen vor dem Entfernen'}"/><TextBlock x:Name="AskHint" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
          <Button x:Name="AskAgainButton" Grid.Column="1" Content="{local:Tr De='Wieder einschalten'}" VerticalAlignment="Center" Click="AskAgain"/>
         </Grid>

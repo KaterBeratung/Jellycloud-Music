@@ -110,6 +110,12 @@ internal static partial class Languages
     public static string[] WrongPlaceholders() => Lang.Table.Where(pair =>
         !Places(pair.Key).SetEquals(Places(pair.Value))).Select(pair => pair.Key).ToArray();
 
+    // „1 Alben“: Steht eine Zahl vor einem Wort, das in der Einzahl anders lautet, braucht es beide Formen.
+    [GeneratedRegex(@"\{\d(:N0)?\} (Alben|Folgen|Tage|Tagen|Wiedergaben|Veröffentlichungen|Dateien|Einträge|Playlists|Pfade|Versuche|Beobachtungen|Restdateien|Songs|Minuten|Fans|Titeln)\b")]
+    private static partial Regex Counted();
+
+    public static string[] WithoutSingular() => Lang.Table.Keys.Where(key => Counted().IsMatch(key)).Select(key => "„" + key + "“").ToArray();
+
     // Viele Texte werden an andere angehängt: Leerzeichen und Umbrüche am Rand müssen auch englisch dastehen.
     public static string[] WrongSpacing() => Lang.Table.Where(pair => pair.Value.Split('‖')
         .Any(form => Edges(form) != Edges(pair.Key))).Select(pair => "„" + pair.Key + "“").ToArray();

@@ -61,7 +61,7 @@ public sealed partial class MainWindow
                 page.Heading(Counted(title, items.Length), buttons);
                 var card = page.Card();
                 foreach (var item in items.Take(DownloadRows)) row(card, item);
-                if (items.Length > DownloadRows) page.Note(Lang.F("Und {0} weitere.", items.Length - DownloadRows));
+                if (items.Length > DownloadRows) page.Note(Lang.F("Und {0} {0?weiterer:weitere}.", items.Length - DownloadRows));
             }
 
             // Ein Auftrag der Warteschlange. Was gerade lädt, lässt sich nicht mehr herausnehmen.
@@ -107,7 +107,7 @@ public sealed partial class MainWindow
                     {
                         var row = song.Obj("song");
                         var artists = DownloadList.ArtistsOf(song);
-                        page.LinkedRow(card, song.Str("name"), Under(artists.Length > 0 ? artists.Split(", ") : [], song.Str("error") + Lang.F("  ·  {0} Versuche", song.Int("attempts")), true),
+                        page.LinkedRow(card, song.Str("name"), Under(artists.Length > 0 ? artists.Split(", ") : [], song.Str("error") + Lang.F("  ·  {0} {0?Versuch:Versuche}", song.Int("attempts")), true),
                             page.Cover(row.Str("cover_url"), song.Str("name"), 44), null,
                             row.ValueKind == JsonValueKind.Object ? page.Button(Lang.T("Erneut"), () => Change(() => Retry(kit.Api, row))) : null);
                     });
