@@ -251,7 +251,9 @@ public sealed partial class MainWindow
             }
             next.Visibility = V(drawn < matching.Length);
             nothing.Visibility = V(matching.Length == 0);
-            ((Border)list.Parent).Visibility = V(matching.Length > 0);
+            // Ist die Seite schon fertig, bevor sie im Fenster hängt, kennt die Liste ihren Rahmen noch nicht.
+            // Dann wird zum ersten Mal gezeichnet, und da steht immer etwas darin.
+            if (list.Parent is Border box) box.Visibility = V(matching.Length > 0);
         }
         next = kit.Button(Lang.T("Weitere Folgen anzeigen"), () => { Draw(100); return Task.CompletedTask; });
         kit.Add(next);

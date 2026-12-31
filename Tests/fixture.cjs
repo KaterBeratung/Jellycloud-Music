@@ -138,6 +138,7 @@ const server=http.createServer(async(req,res)=>{
    return send({kind:"playlist",name:"Testliste",cover_url:"",tracks:Array.from({length:100},(_,i)=>netz("Titel "+list.slice(-4)+" "+(i+1),"Gast "+(i%9),i))});
  }
  if(path==="/api/podcasts/shows")return send([{id:1,name:"Studiogespräche",episode_count:1}]);
+ if(path==="/api/podcasts/shows/1")return send({id:1,name:"Studiogespräche",author:"Studio Nord",description:"Gespräche aus dem Studio.",episode_count:1,enabled:true,interval_minutes:720});
  if(path==="/api/podcasts/shows/1/episodes")return send({episodes:[episode]});
  if(path==="/api/podcasts/episodes/1/playback")return send(Object.assign(episode,body));
  if(path==="/api/podcasts/episodes/1/download")return send(episode);
