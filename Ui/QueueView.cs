@@ -432,24 +432,31 @@ public sealed partial class MainWindow
     {
         if (e.OriginalSource is not FrameworkElement source) return;
         var container = source as ListViewItem ?? Ancestor<ListViewItem>(source);
-        if (container == null || QueueList.ItemFromContainer(container) is not QueueRow { Track: { } t } row) return;
+        if (container == null || QueueList.ItemFromContainer(container) is not QueueRow { Track: not null }) return;
         e.Handled = true;
-        var menu = new MenuFlyout();
-        void Item(string label, Action action)
-        {
-            var option = new MenuFlyoutItem { Text = label };
-            option.Click += (_, _) => action();
-            menu.Items.Add(option);
-        }
-        if (row.Movable) Item(Lang.T("Aus der Warteschlange entfernen"), () => RemoveQueued(t));
-        if (t.Stream is { } entry && server is { LibraryOnly: false }) menu.Items.Add(ServerItem(entry, false));
-        if (t.Podcast == null && t.Artist.Length > 0) Item(Lang.T("Link zum Teilen kopieren"), () => Run(() => ShareTrack(t)));
-        if (FindAlbum(t) != null) Item(Lang.T("Zum Album"), () => OpenAlbum(t));
-        Item(Lang.T("Zum Künstler"), () => OpenArtist(t));
-        if (ShowInPlaylist(t) is { } shown) menu.Items.Add(shown);
-        menu.ShowAt(container);
+        QueueMenu(container, container, e.TryGetPosition(container, out var at) ? at : null);
     }
 
+    private void QueueMore(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && Ancestor<ListViewItem>(button) is { } container) QueueMenu(container, button, null);
+    }
+
+    // Das Menü eines Titels, bei dem, was noch folgt, mit den Einträgen der Warteschlange vorn.
+    private void QueueMenu(ListViewItem container, FrameworkElement anchor, Windows.Foundation.Point? at)
+    {
+        if (QueueList.ItemFromContainer(container) is not QueueRow { Track: { } t } row) return;
+        // Ein Titel des anderen Geräts, den es hier nicht gibt: nur, was mit seinen Namen geht.
+        if (mirror != null && t.InLibrary && !index.ContainsKey(t.Id)) { NamedSongMenu(t.Title, t.Artist, null, anchor, at); return; }
+        var lead = new List<(string Label, string Glyph, Action Run)>();
+        if (row.Movable)
+        {
+            lead.Add((Lang.T("Aus der Warteschlange entfernen"), "\uE738", () => RemoveQueued(t)));
+            if (queue.IndexOf(t) > queue.Index + 1)
+                lead.Add((Lang.T("Als Nächstes spielen"), "\uE893", () => { queue.Reorder(queue.IndexOf(t), queue.Index + 1); RefreshQueue(); }));
+        }
+        ShowSongMenu(t, anchor, current: row.Kind == QueueKind.Now, at: at, lead: lead.ToArray(), queued: row.Movable);
+    }
     // Zufall, Wiederholen, Endlos und Ähnliche, darunter, was folgt.
     private sealed partial class QueueHeading : StackPanel
     {

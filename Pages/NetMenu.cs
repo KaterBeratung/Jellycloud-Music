@@ -11,7 +11,11 @@ public sealed partial class MainWindow
     // Download: wie der Laden-Knopf auf der Seite der Liste. Link: ihre öffentliche Adresse; ohne sie wird die
     // Titelliste geteilt. Remove: nur, was sich entfernen lässt.
     private sealed record NetList(string Name, Func<Downtify, Task<CatalogEntry[]>> Rows, Func<Task> Download, Func<View> Page,
-        string? Link = null, (string Label, Func<Task> Run)? Remove = null, string? Loading = null);
+        string? Link = null, (string Label, Func<Task> Run)? Remove = null, string? Loading = null)
+    {
+        // Bei Alben der Künstler.
+        public string By { get; init; } = "";
+    }
 
     // Eine Playlist oder ein Album unter ihrer Adresse.
     private NetList LinkList(string url, string name) => new(name,
@@ -56,6 +60,12 @@ public sealed partial class MainWindow
         Item(Lang.T("Als Nächstes spielen"), "\uE893", () => QueueNet(list, true));
         Item(Lang.T("Zur Warteschlange hinzufügen"), "\uE8FD", () => QueueNet(list, false));
         menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(Entry(Lang.T("Öffnen"), "\uE8A7", () => Open(list.Page())));
+        if (list.By.Length > 0)
+        {
+            menu.Items.Add(Entry(Lang.T("Zum Künstler"), "\uE77B", () => ShowArtist(list.By, false)));
+            if (LocalAlbum(list.By, list.Name) is { } local) menu.Items.Add(Entry(Lang.T("In der Mediathek öffnen"), "\uE8F1", () => Enter(local)));
+        }
         Item(Icons.ServerText, Icons.ToServer, list.Download);
         Item(Lang.T("Teilen"), "\uE72D", () => ShareNet(list));
         if (list.Remove is { } remove)

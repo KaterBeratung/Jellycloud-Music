@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace JellycloudMusic.Core;
 
 // Mix: Name eines Mixes aus „Für dich gemixt“, sonst leer.
-public sealed record Shelf(string Name, string Subtitle, Track[] Tracks, Playlist? List = null, Show? Podcast = null, bool Portrait = false, string? Mix = null)
+public sealed record Shelf(string Name, string Subtitle, Track[] Tracks, Playlist? List = null, Show? Podcast = null, bool Portrait = false, string? Mix = null, bool Song = false)
 {
     // Ein Podcast zeigt das Bild der Sendung, nicht das irgendeiner Folge.
     public Track? Art => Podcast != null ? Music.ShowArt(Podcast) : Tracks.FirstOrDefault(x => x.HasCover) ?? Tracks.FirstOrDefault();

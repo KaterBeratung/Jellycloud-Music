@@ -25,13 +25,7 @@ public sealed partial class MainWindow
         var expanded = false;
         return new View("Discover", async kit =>
         {
-            var key = id;
-            if (key == null)
-            {
-                var found = await kit.Api.Get($"api/finder/search?query={Downtify.Q(name)}&limit=10", kit.Ct);
-                var match = Music.Namesakes(found.Items("artists"), name, a => a.Str("name")).FirstOrDefault();
-                key = match.Str("artist_id");
-            }
+            var key = id ?? await ArtistId(kit.Api, name, kit.Ct);
             if (key.Length == 0)
             {
                 kit.Title(name, Lang.T("Kein passender Künstler gefunden."), Lang.T("KÜNSTLER"));
@@ -60,13 +54,8 @@ public sealed partial class MainWindow
             watch.Background = Ink(0, 0, 0, 0);
             watch.BorderBrush = Ink(255, 255, 255, 90);
             watch.BorderThickness = new Thickness(1);
-            var extra = new List<(string, Func<Task>)>
-            {
-                (Lang.T("Künstler-Radio"), () => ArtistRadio(title)),
-                (Lang.T("Alles auf den Server laden"), () => DownloadReleases(title, releases.Select(a => a.Str("url")).Where(u => u.Length > 0).ToArray()))
-            };
-            if (BlockEntry(title) is { } block) extra.Add(block);
-            var actionRow = kit.Add(ActionRow(play, shuffle, watch, kit.Menu(extra.ToArray())));
+            var more = MoreButton((anchor, at) => NetArtistMenu(title, key, anchor, at, here: true), Lang.T("Weitere Optionen"));
+            var actionRow = kit.Add(ActionRow(play, shuffle, watch, more));
             if (FindArtist(title) is { Tracks.Length: > 0 } local) kit.Add(OnServerRow(kit, local));
             Pin(title, actionRow, top.Length > 0 ? () => Play(queue.Shuffle ? -1 : 0) : null);
 
@@ -76,15 +65,15 @@ public sealed partial class MainWindow
                 kit.Heading(Lang.T("Beliebt"));
                 var lines = kit.Add(new StackPanel());
                 var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24, Margin = new Thickness(12, -4, 0, 0) };
-                var more = TextLink("");
+                var fold = TextLink("");
                 void Fill()
                 {
                     lines.Children.Clear();
                     TrackLines(kit, lines, top, 0, expanded ? top.Length : 5, title, Again);
-                    more.Content = expanded ? Lang.T("Weniger anzeigen") : Lang.T("Mehr anzeigen");
+                    fold.Content = expanded ? Lang.T("Weniger anzeigen") : Lang.T("Mehr anzeigen");
                 }
-                more.Click += (_, _) => { expanded = !expanded; Fill(); };
-                if (top.Length > 5) links.Children.Add(more);
+                fold.Click += (_, _) => { expanded = !expanded; Fill(); };
+                if (top.Length > 5) links.Children.Add(fold);
                 var all = TextLink(Lang.T("Alle Titel"));
                 all.Click += (_, _) => Open(ArtistSongsView(key, title, top));
                 links.Children.Add(all);
@@ -119,7 +108,7 @@ public sealed partial class MainWindow
         play.Click += (_, _) => PlayEntries(rows, queue.Shuffle ? -1 : 0, name, Again);
         var shuffle = BigIcon("\uE8B1", Lang.T("Zufällig abspielen"), () => { SetShuffle(true); PlayEntries(rows, -1, name, Again); });
         shuffle.IsEnabled = rows.Length > 1;
-        var actionRow = kit.Add(ActionRow(play, shuffle));
+        var actionRow = kit.Add(rows.Length > 0 ? ActionRow(play, shuffle, ListMore(rows, name)) : ActionRow(play, shuffle));
         Pin(name + Lang.T(" · Alle Titel"), actionRow, rows.Length > 0 ? () => PlayEntries(rows, queue.Shuffle ? -1 : 0, name, Again) : null);
 
         WishAhead(rows);
@@ -355,20 +344,6 @@ public sealed partial class MainWindow
         };
         Place(time, 4);
 
-        var hidden = new List<FrameworkElement>();
-        Button Small(string glyph, string label, int column)
-        {
-            var button = new Button
-            {
-                Content = new FontIcon { Glyph = glyph, FontSize = 15 }, Style = (Style)Application.Current.Resources["IconButton"],
-                Width = 36, Height = 36, Opacity = 0
-            };
-            Label(button, label);
-
-            hidden.Add(button);
-            Place(button, column);
-            return button.Press(1.14f, .9f);
-        }
         Action<bool>? over = null;
         if (known != null) Place(ServerMark(), 5);
         else
@@ -380,18 +355,14 @@ public sealed partial class MainWindow
         }
         var heart = EntryHeart(entry, quiet: true);
         Place(heart.Button, 6);
-        var menu = new MenuFlyout();
-        foreach (var (label, action) in EntryMenu(entry))
-        {
-            var item = new MenuFlyoutItem { Text = label };
-            item.Click += (_, _) => Run(action);
-            menu.Items.Add(item);
-        }
-        AddFavoriteItem(menu, entry, 2);
-        Small("\uE712", Lang.T("Titeloptionen"), 7).Flyout = menu;
+        // „⋯“ steht immer da, wie in der Titelliste.
+        var more = MoreButton((anchor, at) => EntryMenu(entry, anchor, at), size: 15);
+        more.Width = more.Height = 36;
+        Place(more, 7);
 
         Hover.Whole(grid, Play);
-        void Show(bool on) { foreach (var element in hidden) element.Opacity = on ? 1 : 0; over?.Invoke(on); heart.Over(on); }
+        RightClick(grid, (anchor, at) => EntryMenu(entry, anchor, at));
+        void Show(bool on) { over?.Invoke(on); heart.Over(on); }
         grid.PointerEntered += (_, _) => Show(true);
         grid.PointerExited += (_, _) => Show(false);
         grid.GotFocus += (_, _) => Show(true);

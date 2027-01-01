@@ -78,7 +78,8 @@ public sealed partial class MainWindow
                 page.LinkedRow(card, CatalogEntry.NameOf(song), Under(Names(new CatalogEntry(song)), text, status == "error"),
                     page.Cover(song.Str("cover_url"), CatalogEntry.NameOf(song), 44), null,
                     status == "error" ? page.Icon("\uE72C", Lang.T("Erneut versuchen"), () => Change(() => Retry(kit.Api, song))) : null,
-                    status == "downloading" ? null : page.Icon("\uE711", Lang.T("Aus der Liste entfernen"), () => Change(() => kit.Api.Delete("api/queue/item?song_id=" + Downtify.Q(key), kit.Ct))));
+                    status == "downloading" ? null : page.Icon("\uE711", Lang.T("Aus der Liste entfernen"), () => Change(() => kit.Api.Delete("api/queue/item?song_id=" + Downtify.Q(key), kit.Ct))),
+                    QueuedMore(song));
                 if (status == "downloading") page.Bar(card, progress);
             }
 
@@ -109,7 +110,8 @@ public sealed partial class MainWindow
                         var artists = DownloadList.ArtistsOf(song);
                         page.LinkedRow(card, song.Str("name"), Under(artists.Length > 0 ? artists.Split(", ") : [], song.Str("error") + Lang.F("  ·  {0} {0?Versuch:Versuche}", song.Int("attempts")), true),
                             page.Cover(row.Str("cover_url"), song.Str("name"), 44), null,
-                            row.ValueKind == JsonValueKind.Object ? page.Button(Lang.T("Erneut"), () => Change(() => Retry(kit.Api, row))) : null);
+                            row.ValueKind == JsonValueKind.Object ? page.Button(Lang.T("Erneut"), () => Change(() => Retry(kit.Api, row))) : null,
+                            row.ValueKind == JsonValueKind.Object ? QueuedMore(row) : null);
                     });
                     Section(Lang.T("Unvollständige Playlists"), batches, (card, batch) =>
                     {
@@ -149,6 +151,13 @@ public sealed partial class MainWindow
             Choose();
             kit.Every(list.Running > 0 ? 3 : 20);
         });
+    }
+
+    // Das Menü eines Titels der Warteschlange. Ohne Katalog nur, wenn er schon in der Mediathek liegt.
+    private Button? QueuedMore(JsonElement song)
+    {
+        var entry = new CatalogEntry(song);
+        return Online || Known(entry) != null ? MoreButton((anchor, at) => EntryMenu(entry, anchor, at)) : null;
     }
 
     private static Task Retry(Downtify api, params JsonElement[] songs) => api.Post("api/download/batch",

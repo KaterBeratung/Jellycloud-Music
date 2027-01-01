@@ -291,7 +291,7 @@
          er sieht deshalb gleich aus, ob die Musik hier oder auf einem anderen Gerät läuft. -->
     <Grid x:Name="Expanded" Grid.Row="1" ColumnDefinitions="9*,11*" RowDefinitions="*,Auto" ColumnSpacing="22" Padding="24,0,24,14" Visibility="Collapsed" SizeChanged="SizeBig">
      <Grid x:Name="LargeArt" Grid.RowSpan="2" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" VerticalAlignment="Center">
-      <Grid x:Name="BigArt">
+      <Grid x:Name="BigArt" ContextRequested="CurrentContext">
        <Border CornerRadius="26" Background="#282737" HorizontalAlignment="Center" VerticalAlignment="Center" x:Name="BigFrame"><Grid><FontIcon Glyph="&#xE8D6;" FontSize="64" Foreground="{StaticResource Accent}"/><Image x:Name="LargeImage" Stretch="UniformToFill"/></Grid></Border>
        <Border x:Name="VideoBox" CornerRadius="20" Background="Black" Height="240" Visibility="Collapsed" DoubleTapped="FullScreenTapped">
         <Grid>
@@ -303,7 +303,7 @@
         </Grid>
        </Border>
       </Grid>
-      <StackPanel x:Name="BigInfo" Grid.Row="1" Spacing="6" SizeChanged="SizeBig">
+      <StackPanel x:Name="BigInfo" Grid.Row="1" Spacing="6" SizeChanged="SizeBig" ContextRequested="CurrentContext">
        <local:LinkButton x:Name="BigTitle" Style="{StaticResource Link}" FontSize="26" FontWeight="SemiBold" Foreground="#F5F5F7" HorizontalAlignment="Center" Click="CurrentAlbum"/>
        <local:LinkButton x:Name="BigArtist" Style="{StaticResource Link}" FontSize="16" Foreground="#D8D6E0" HorizontalAlignment="Center" Click="CurrentArtist"/>
        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
@@ -338,7 +338,7 @@
          <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent"/>
          <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="Transparent"/>
          <DataTemplate x:Key="QueueSong" x:DataType="local:QueueRow">
-          <Grid DataContext="{x:Bind Track}" ColumnDefinitions="48,*,Auto,Auto" ColumnSpacing="12" Height="60" Padding="8,0" CornerRadius="16">
+          <Grid DataContext="{x:Bind Track}" ColumnDefinitions="48,*,Auto,Auto,Auto" ColumnSpacing="12" Height="60" Padding="8,0" CornerRadius="16">
            <Border Width="48" Height="48" CornerRadius="10" Background="#1E1E2A">
             <Grid><FontIcon Glyph="&#xE8D6;" Foreground="{StaticResource Accent}" FontSize="17"/><Image Stretch="UniformToFill" DataContextChanged="LoadCover" Unloaded="UnloadCover"/><local:PlayBadge/></Grid>
            </Border>
@@ -353,11 +353,12 @@
             </Grid>
            </StackPanel>
            <TextBlock Grid.Column="2" Text="{x:Bind Track.Time}" Foreground="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center"/>
-           <FontIcon Grid.Column="3" Visibility="{x:Bind Movable}" Glyph="&#xE700;" FontSize="14" Width="20" Foreground="#66FFFFFF" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"/>
+           <Button Grid.Column="3" Style="{StaticResource IconButton}" Width="32" Height="32" Margin="-4,0" Click="QueueMore" AutomationProperties.Name="{local:Tr De='Titeloptionen'}" ToolTipService.ToolTip="{local:Tr De='Titeloptionen'}"><FontIcon Glyph="&#xE712;" FontSize="14"/></Button>
+           <FontIcon Grid.Column="4" Visibility="{x:Bind Movable}" Glyph="&#xE700;" FontSize="14" Width="20" Foreground="#66FFFFFF" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"/>
           </Grid>
          </DataTemplate>
          <DataTemplate x:Key="QueueNow" x:DataType="local:QueueRow">
-          <Grid DataContext="{x:Bind Track}" ColumnDefinitions="56,*,Auto" ColumnSpacing="12" Height="68" Padding="8,0" CornerRadius="18" Background="#14FFFFFF">
+          <Grid DataContext="{x:Bind Track}" ColumnDefinitions="56,*,Auto,Auto" ColumnSpacing="12" Height="68" Padding="8,0" CornerRadius="18" Background="#14FFFFFF">
            <Border Width="56" Height="56" CornerRadius="12" Background="#1E1E2A">
             <Grid><FontIcon Glyph="&#xE8D6;" Foreground="{StaticResource Accent}" FontSize="19"/><Image Stretch="UniformToFill" DataContextChanged="LoadCover" Unloaded="UnloadCover"/></Grid>
            </Border>
@@ -366,6 +367,7 @@
             <local:LinkButton Content="{x:Bind Track.Artist}" Style="{StaticResource Link}" Click="ArtistClick"/>
            </StackPanel>
            <FontIcon Grid.Column="2" Glyph="&#xE767;" FontSize="16" Margin="0,0,6,0" Foreground="{StaticResource Accent}" VerticalAlignment="Center" AutomationProperties.Name="{local:Tr De='Läuft gerade'}"/>
+           <Button Grid.Column="3" Style="{StaticResource IconButton}" Width="32" Height="32" Margin="-4,0" Click="QueueMore" AutomationProperties.Name="{local:Tr De='Titeloptionen'}" ToolTipService.ToolTip="{local:Tr De='Titeloptionen'}"><FontIcon Glyph="&#xE712;" FontSize="14"/></Button>
           </Grid>
          </DataTemplate>
          <DataTemplate x:Key="QueuePart" x:DataType="local:QueueRow"><Border/></DataTemplate>

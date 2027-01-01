@@ -173,7 +173,8 @@ public sealed partial class MainWindow
             void Play() => PlayNow(local!);
             var cover = kit.Cover(local, row.Str("title"), 44);
             kit.LinkedRow(card, row.Str("title", file), Under(Names(row.Str("artist")), row.Obj("watch").When("added_at"), library: true), local == null ? cover : Playable(cover, Play),
-                local == null ? null : () => { Play(); return Task.CompletedTask; });
+                local == null ? null : () => { Play(); return Task.CompletedTask; },
+                MoreButton((anchor, at) => NamedSongMenu(row.Str("title", file), row.Str("artist"), local, anchor, at)));
         }
     });
 
@@ -257,7 +258,8 @@ public sealed partial class MainWindow
             var id = watch.Int("id");
             var name = watch.Str("name");
             kit.Row(card, name, Lang.F("{0} {0?Veröffentlichung:Veröffentlichungen}  ·  {1} Titel {1?fehlt:fehlen}", missing.Int("releases"), missing.Int("tracks")) + (artist.Int("unchecked") > 0 ? Lang.F("  ·  {0} ungeprüft", artist.Int("unchecked")) : ""),
-                kit.Face(name), () => { Open(ReleasesView(id, name)); return Task.CompletedTask; });
+                kit.Face(name), () => { Open(ReleasesView(id, name)); return Task.CompletedTask; },
+                MoreButton((anchor, at) => NamedArtistMenu(name, anchor, at), Lang.T("Weitere Optionen")));
         }
     });
 
@@ -277,7 +279,8 @@ public sealed partial class MainWindow
                 var name = item.Str("name");
                 kit.Row(card, name, Lang.F("{0} Titel  ·  {1} {1?Album:Alben}", item.Int("track_count"), item.Int("album_count")) + (item.Int("plays") > 0 ? Lang.F("  ·  {0}-mal gehört", item.Int("plays")) : ""),
                     kit.Face(name), () => { ShowArtist(name, false); return Task.CompletedTask; },
-                    kit.Button(Lang.T("Beobachten"), async () => { await WatchArtist(name); }));
+                    kit.Button(Lang.T("Beobachten"), async () => { await WatchArtist(name); }),
+                    MoreButton((anchor, at) => NamedArtistMenu(name, anchor, at), Lang.T("Weitere Optionen")));
             }
         }
     });

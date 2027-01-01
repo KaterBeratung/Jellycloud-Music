@@ -777,6 +777,7 @@ public static partial class Lang
         ["In den Papierkorb verschoben · "] = "Moved to trash · ",
         ["In den Papierkorb?"] = "Move to trash?",
         ["In der App enthalten"] = "Included in the app",
+        ["In der Mediathek öffnen"] = "Open in library",
         ["In der Weboberfläche"] = "In the web interface",
         ["In der Weboberfläche auch Alben suchen und als Ganzes laden"] = "Also search albums in the web interface and download them as a whole",
         ["In die Warteschlange"] = "Add to queue",

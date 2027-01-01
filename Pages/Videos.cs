@@ -134,7 +134,9 @@ public sealed partial class MainWindow
             var picture = new Image { Stretch = Stretch.UniformToFill };
             if (video.Poster != null) ShowPoster(picture, video.Title, kit.Api, video.Poster, kit.Ct);
             else picture.Source = Fallback(video.Title);
-            wall.Children.Add(VideoCard(picture, video.Title, video.Artist, video.Duration, () => PlayVideos(shown, at), null));
+            var card = VideoCard(picture, video.Title, video.Artist, video.Duration, () => PlayVideos(shown, at), null);
+            RightClick(card, (anchor, point) => ShowSongMenu(VideoTrack(video), anchor, at: point));
+            wall.Children.Add(card);
         }
         kit.Add(wall);
     });

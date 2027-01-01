@@ -136,7 +136,10 @@ public sealed partial class MainWindow
     }
     // current: das Menü des laufenden Titels. Ihn reiht man nicht noch einmal ein; dafür stehen Album und
     // Künstler mit Namen da.
-    private void ShowSongMenu(Track t,FrameworkElement anchor,bool current=false,Windows.Foundation.Point? at=null)
+    // fromNet: aus einer Liste aus dem Netz, dort gehört „nicht mehr vorschlagen“ auch zu Titeln der Mediathek.
+    // lead: Einträge, die vorn stehen. queued: Der Titel steht schon in der Warteschlange und wird nicht noch einmal eingereiht.
+    private void ShowSongMenu(Track t,FrameworkElement anchor,bool current=false,Windows.Foundation.Point? at=null,
+        bool fromNet=false,(string Label,string Glyph,Action Run)[]? lead=null,bool queued=false)
     {
         var fly=new MenuFlyout();
         void Item(string label,string glyph,Action action)=>fly.Items.Add(Entry(label,glyph,action));
@@ -144,9 +147,10 @@ public sealed partial class MainWindow
         // Ein Radiosender ist kein Titel der Mediathek: kein Speichern, keine Playlist, keine Angaben zur Datei.
         var station=t.Id=="radio:live";
         var own=t.InLibrary && !station;
+        foreach(var (label,glyph,action) in lead ?? []) Item(label,glyph,action);
         if(t.Podcast is {Filename:null})
             Item(Lang.T("Folge auf den Server laden"),Icons.ToServer,()=>DownloadEpisode(t,false));
-        else if(!current)
+        else if(!current && !queued)
         {
             Item(Lang.T("Als Nächstes spielen"),"\uE893",()=>AddQueue(t,true));
             Item(Lang.T("Zur Warteschlange hinzufügen"),"\uE8FD",()=>AddQueue(t,false));
@@ -158,7 +162,7 @@ public sealed partial class MainWindow
         {
             if(HasHeart(t)) Item(Liked(t)?Lang.T("Aus Favoriten entfernen"):Lang.T("Zu Favoriten hinzufügen"),Liked(t)?"\uEB52":"\uEB51",()=>ToggleHeart(t));
             fly.Items.Add(ServerItem(entry,true));
-            if(current && t.Album.Length>0) Under(Lang.T("Zum Album"),t.Album,"\uE93C",()=>OpenAlbum(t));
+            if(t.Album.Length>0) Under(Lang.T("Zum Album"),t.Album,"\uE93C",()=>OpenAlbum(t));
             Under(Lang.T("Zum Künstler"),t.Artist,"\uE77B",()=>OpenArtist(t,anchor));
             if(BlockEntry(Names(t).FirstOrDefault()) is { } block) fly.Items.Add(MenuItem(block.Label,block.Run,"\uE8F8"));
         }
@@ -200,9 +204,8 @@ public sealed partial class MainWindow
         }
         if(ShowInPlaylist(t) is {} shown) fly.Items.Add(shown);
         if(!station) ExtendSongMenu(t,fly.Items);
-        if(fly.Items.Count==0)return;
-        if(at is { } point) fly.ShowAt(anchor,new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions{Position=point});
-        else fly.ShowAt(anchor);
+        if(fromNet && t.Stream==null && BlockEntry(Names(t).FirstOrDefault()) is { } unwanted) fly.Items.Add(MenuItem(unwanted.Label,unwanted.Run,"\uE8F8"));
+        ShowMenu(fly,anchor,at);
     }
 
     // Die Angaben zum laufenden Titel stehen im großen Player.

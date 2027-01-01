@@ -39,7 +39,7 @@ public sealed partial class MainWindow
         ShowCover(Backdrop, albums.FirstOrDefault()?.Art ?? library.FirstOrDefault());
         ShowForYou();
         Fill(HomeRecent, [index, server, .. recent.Select(t => t.Id)],
-            () => CoverRow(Lang.T("Zuletzt gehört"), recent.Select(t => new Shelf(t.Title, t.Artist, [t])), "Recent"));
+            () => CoverRow(Lang.T("Zuletzt gehört"), recent.Select(t => new Shelf(t.Title, t.Artist, [t], Song: true)), "Recent"));
         // Wie die Seite „Zuletzt hinzugefügt“: albums steht schon mit dem Neuesten vorn. Eigene Dateien haben kein
         // Datum, da gäbe es kein „zuletzt“. Verglichen werden die gezeigten Titel selbst: Ändert sich anderswo etwas,
         // bleibt die Reihe stehen, wie sie ist.
@@ -88,7 +88,7 @@ public sealed partial class MainWindow
             else if (nothing)
             {
                 var row = albums.Length > 0 ? CoverRow(Lang.T("Deine Alben"), albums, "Albums")
-                    : CoverRow(Lang.T("Deine Titel"), library.Take(24).Select(t => new Shelf(t.Title, t.Artist, [t])), "Tracks");
+                    : CoverRow(Lang.T("Deine Titel"), library.Take(24).Select(t => new Shelf(t.Title, t.Artist, [t], Song: true)), "Tracks");
                 foreach (var element in row) yield return element;
             }
         }

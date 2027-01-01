@@ -94,8 +94,7 @@ public sealed partial class MainWindow
                 Label(here, ServerHint(entry, known));
                 here.Click += (_, _) => PlayEntries(rows, position, source, reopen);
             }
-            var more = kit.Menu(EntryMenu(entry));
-            AddFavoriteItem((MenuFlyout)more.Flyout, entry, 2);
+            var more = MoreButton((anchor, at) => EntryMenu(entry, anchor, at));
             var row = kit.LinkedRow(card, (numbered ? position + 1 + ".  " : "") + entry.Name, Tagged(ByLine(Names(entry), entry.Album), known), cover,
                 () => { PlayEntries(rows, position, source, reopen); return Task.CompletedTask; },
                 entry.Duration > 0 ? kit.Value(Track.Clock(entry.Duration)) : null,
@@ -107,16 +106,6 @@ public sealed partial class MainWindow
         }
     }
 
-    private (string, Func<Task>)[] EntryMenu(CatalogEntry entry) =>
-    [
-        (Lang.T("Als Nächstes spielen"), () => { AddQueue(StreamTrack(entry), true); return Task.CompletedTask; }),
-        (Lang.T("In die Warteschlange"), () => { AddQueue(StreamTrack(entry), false); return Task.CompletedTask; }),
-        (Lang.T("Link zum Teilen kopieren"), () => ShareTrack(entry.ToTrack())),
-        (Lang.T("Zum Künstler"), () => { Open(ArtistView(null, entry.By.Split(',')[0].Trim())); return Task.CompletedTask; }),
-        (Lang.T("Ähnliche Titel"), () => { Open(SimilarPage(entry.By.Split(',')[0].Trim(), entry.Name)); return Task.CompletedTask; }),
-        (Lang.T("Kaufen"), () => BuyLinks(entry.By, entry.Name, entry.Album)),
-        .. BlockEntry(Names(entry).FirstOrDefault()) is { } block ? [block] : Array.Empty<(string, Func<Task>)>()
-    ];
 
     // Die Reihe fasst höchstens 40 Cover; was nicht auf den ersten Blick passt, steht zusätzlich auf einer eigenen Seite.
     private void ReleaseRail(PageKit kit, string artist, string title, JsonElement[] releases)
@@ -141,10 +130,11 @@ public sealed partial class MainWindow
         var year = album.Str("year");
         var kind = album.Str("release_type");
         var names = album.Strings("artists") is { Length: > 0 } list && album.Str("artist").Length == 0 ? list : Names(by);
+        var first = names.FirstOrDefault() ?? "";
         return new Tile(name, string.Join(" · ", new[] { by, year, kind }.Where(x => x.Length > 0)), album.Str("cover_url"),
             () => { Open(LinkView(url)); return Task.CompletedTask; }, OnServer: OnServer(name, by, kind),
             Line: names.Length > 0 ? ByLine(names, rest: string.Join(" · ", new[] { year, kind }.Where(x => x.Length > 0))) : null,
-            Net: LinkList(url, name));
+            Net: LinkList(url, name) with { By = first });
     }
 
     private bool InLibraryAlbum(string name, string artist)
@@ -164,7 +154,7 @@ public sealed partial class MainWindow
             artist.Str("cover_url", artist.Str("picture_url")),
             () => { Open(ArtistView(id.Length > 0 && id.All(char.IsDigit) ? id : null, name)); return Task.CompletedTask; }, Round: true,
             OnServer: FindArtist(name) != null,
-            Context: BlockEntry(name) is { } block ? [(block.Label, "\uE8F8", block.Run)] : null);
+            Menu: (anchor, at) => NetArtistMenu(name, id.Length > 0 && id.All(char.IsDigit) ? id : null, anchor, at));
     }
 
     private Tile PlaylistTile(JsonElement list)
@@ -294,7 +284,8 @@ public sealed partial class MainWindow
         kit.Actions(
             kit.Play(() => PlayEntries(tracks, 0, "Charts", () => Open(ChartView(tracks)))),
             kit.Shuffle(() => { SetShuffle(true); PlayEntries(tracks, -1, "Charts", () => Open(ChartView(tracks))); }),
-            kit.Button(Lang.T("Alle laden"), () => Download(tracks, Lang.T("Aktuelle Charts")), Icons.ToServer));
+            kit.Button(Lang.T("Alle laden"), () => Download(tracks, Lang.T("Aktuelle Charts")), Icons.ToServer),
+            ListMore(tracks, Lang.T("Aktuelle Charts")));
         OnlineSongs(kit, tracks, "Charts", () => Open(ChartView(tracks)), numbered: true);
         return Task.CompletedTask;
     });
@@ -307,7 +298,8 @@ public sealed partial class MainWindow
         if (rows.Length == 0) { kit.Note(Lang.T("Keine ähnlichen Titel gefunden.")); return; }
         kit.Actions(
             kit.Play(() => PlayEntries(rows, 0, Lang.T("Ähnlich wie ") + title, () => Open(SimilarPage(artist, title)))),
-            kit.Button(Lang.T("Alle laden"), () => Download(rows, Lang.T("Ähnlich wie ") + title), Icons.ToServer));
+            kit.Button(Lang.T("Alle laden"), () => Download(rows, Lang.T("Ähnlich wie ") + title), Icons.ToServer),
+            ListMore(rows, Lang.T("Ähnlich wie ") + title));
         OnlineSongs(kit, rows, Lang.T("Ähnlich wie ") + title, () => Open(SimilarPage(artist, title)));
     });
 
@@ -344,7 +336,8 @@ public sealed partial class MainWindow
         {
             kit.Hero(Lang.T("KÜNSTLER"), name, data.Str("subtitle"), cover, true,
                 kit.Button(Lang.T("Beobachten"), () => AddWatch(url, "artist", name), "\uE7B3", true),
-                kit.Button(Lang.T("Alle Veröffentlichungen laden"), () => DownloadReleases(name, releases.Select(a => a.Str("url")).ToArray()), Icons.ToServer, enabled: releases.Length > 0));
+                kit.Button(Lang.T("Alle Veröffentlichungen laden"), () => DownloadReleases(name, releases.Select(a => a.Str("url")).ToArray()), Icons.ToServer, enabled: releases.Length > 0),
+                MoreButton((anchor, at) => NetArtistMenu(name, null, anchor, at, here: true), Lang.T("Weitere Optionen")));
             var top = await Optional(kit.Api.Get("api/artists/top_songs/url?url=" + Downtify.Q(url), kit.Ct), kit.Ct);
             var songs = await FindOnServer(Entries(top.Items("songs")), kit.Ct);
             if (songs.Length > 0)
@@ -371,6 +364,7 @@ public sealed partial class MainWindow
             actions.Add(SaveButton(kit, new(link, name, cover.Length > 0 ? cover : rows.FirstOrDefault()?.Cover ?? "")));
         // Bei Alben und Titeln steht vorn der Künstler, bei Playlists nur, wer sie angelegt hat.
         var by = kind == "playlist" ? [] : Names(data.Str("subtitle"));
+        if (rows.Length > 0) actions.Add(ListMore(rows, name, url, by.FirstOrDefault() ?? ""));
         var head = kit.Hero(label, name, by.Length > 0 ? "" : subtitle, cover.Length > 0 ? cover : rows.FirstOrDefault()?.Cover, false, actions.ToArray());
         if (by.Length > 0)
             head.Children.Insert(2, ByLine(by, rest: string.Join(" · ", new[] { data.Str("year"), rows.Length == 1 ? Lang.T("1 Titel") : rows.Length + Lang.T(" Titel"), owned }.Where(x => x.Length > 0)), size: 14));

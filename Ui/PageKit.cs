@@ -15,7 +15,7 @@ public sealed partial class MainWindow
 
     private sealed record Tile(string Title, string Subtitle, string? Image, Func<Task> Open,
         bool Round = false, bool OnServer = false, FrameworkElement? Line = null, Track? Art = null,
-        PickedList? Drawn = null, (string Label, string Glyph, Func<Task> Run)[]? Context = null, MixStyle? Style = null, NetList? Net = null);
+        PickedList? Drawn = null, Action<FrameworkElement, Windows.Foundation.Point?>? Menu = null, MixStyle? Style = null, NetList? Net = null);
 
     private sealed class PageKit(MainWindow window, StackPanel panel, Downtify? api, CancellationToken token)
     {
@@ -333,6 +333,9 @@ public sealed partial class MainWindow
                 if (element != null) buttons.Children.Add(element);
             Grid.SetColumn(buttons, 2);
             grid.Children.Add(buttons);
+            // Was „⋯“ zeigt, zeigt auch der Rechtsklick auf die Zeile.
+            if (trail.OfType<Button>().FirstOrDefault(b => b.Tag is Action<FrameworkElement, Windows.Foundation.Point?> || b.Flyout is MenuFlyout) is { } more)
+                RightClick(grid, more.Tag as Action<FrameworkElement, Windows.Foundation.Point?> ?? ((anchor, at) => ShowMenu((MenuFlyout)more.Flyout, anchor, at)));
             // Breite Eingaben drückten in schmalen Fenstern den Text weg und ragten hinaus: Dann stehen sie darunter.
             grid.RowDefinitions.Add(new RowDefinition());
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -477,14 +480,7 @@ public sealed partial class MainWindow
             if (tile.Line is { } line) card.Children.Add(line);
             else card.Children.Add(new TextBlock { Text = tile.Subtitle, FontSize = 13, Foreground = Muted, TextTrimming = TextTrimming.CharacterEllipsis });
             if (tile.Net is { } menuFor) window.Attach(menuFor, card);
-            if (tile.Context is { } entries)
-                card.ContextRequested += (_, e) =>
-                {
-                    e.Handled = true;
-                    var menu = new MenuFlyout();
-                    foreach (var (label, glyph, run) in entries) menu.Items.Add(window.MenuItem(label, run, glyph));
-                    menu.ShowAt(card);
-                };
+            if (tile.Menu is { } show) RightClick(card, show);
             return card;
         }
         // Neu bauen, ohne zu springen. Etwa nach einer Änderung.

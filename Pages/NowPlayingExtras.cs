@@ -129,6 +129,7 @@ public sealed partial class MainWindow
         open.Click += (_, _) => Play();
         Hover.Quiet(open);
         Hover.Whole(grid, Play);
+        RightClick(grid, (anchor, at) => ShowSongMenu(track, anchor, at: at));
         text.Children.Add(open);
         text.Children.Add(Tagged(ByLine(Names(track), library: track.Stream == null), track));
         Grid.SetColumn(text, 1);

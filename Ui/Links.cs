@@ -35,11 +35,13 @@ public sealed partial class MainWindow
 
     private void ShowAlbum(string artist, string album, bool library)
     {
-        var local = albums.FirstOrDefault(a => a.Name.Equals(album, StringComparison.OrdinalIgnoreCase)
-            && (artist.Length == 0 || a.Subtitle.Contains(artist, StringComparison.OrdinalIgnoreCase) || artist.Contains(a.Subtitle, StringComparison.OrdinalIgnoreCase)));
+        var local = LocalAlbum(artist, album);
         if (local != null && (library || !Online)) Enter(local);
         else if (Online) Run(() => FindAlbumOnline(artist, album));
     }
+
+    private Shelf? LocalAlbum(string artist, string album) => albums.FirstOrDefault(a => a.Name.Equals(album, StringComparison.OrdinalIgnoreCase)
+        && (artist.Length == 0 || a.Subtitle.Contains(artist, StringComparison.OrdinalIgnoreCase) || artist.Contains(a.Subtitle, StringComparison.OrdinalIgnoreCase)));
 
     // Bei mehreren Namen hinter einem Link fragt ein kleines Menü, wer gemeint ist.
     private void PickArtist(string[] names, FrameworkElement at, bool library)

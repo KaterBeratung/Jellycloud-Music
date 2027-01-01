@@ -325,7 +325,8 @@ public sealed partial class MainWindow
             {
                 var track = entry.Obj("track");
                 kit.LinkedRow(card, track.Str("title"), Under(Names(track.Str("artist")), $"{entry.Str("username")}  ·  {entry.Str("client")}" + (entry.Bool("paused") ? Lang.T("  ·  pausiert") : ""), library: true),
-                    kit.Cover(index.GetValueOrDefault(track.Str("track_id")), track.Str("title"), 44));
+                    kit.Cover(index.GetValueOrDefault(track.Str("track_id")), track.Str("title"), 44), null,
+                    MoreButton((anchor, at) => NamedSongMenu(track.Str("title"), track.Str("artist"), index.GetValueOrDefault(track.Str("track_id")), anchor, at)));
             }
         }
         var entries = (await kit.Api.Get("api/activity?limit=150" + (activityKind.Length > 0 ? "&kind=" + activityKind : ""), kit.Ct)).Items("entries");

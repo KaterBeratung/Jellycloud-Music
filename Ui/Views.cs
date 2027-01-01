@@ -114,13 +114,15 @@ public sealed partial class MainWindow
         try { await Task.Delay(TimeSpan.FromSeconds(seconds), ct); }
         catch (OperationCanceledException) { return; }
         // Während eines Dialogs oder einer Eingabe nichts unter den Fingern wegziehen.
-        while (dialogOpen || Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox or PasswordBox)
+        while (dialogOpen || MenuOpen || Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox or PasswordBox)
         {
             try { await Task.Delay(1000, ct); }
             catch (OperationCanceledException) { return; }
         }
         if (!ct.IsCancellationRequested) await BuildView(true);
     }
+
+    private bool MenuOpen => Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Any(p => p.Child is MenuFlyoutPresenter);
 
     // Die geänderte Anmeldung nur behalten, wenn sie schon gespeichert war.
     private void KeepSession()

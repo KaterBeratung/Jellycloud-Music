@@ -73,7 +73,8 @@ public sealed partial class MainWindow
         kit.Actions(
             kit.Play(() => PlayEntries(rows, 0, title, Again)),
             kit.Shuffle(() => { SetShuffle(true); PlayEntries(rows, -1, title, Again); }),
-            kit.Button(Lang.T("Als Playlist laden"), () => Download(rows, title, playlist: title), Icons.ToServer));
+            kit.Button(Lang.T("Als Playlist laden"), () => Download(rows, title, playlist: title), Icons.ToServer),
+            ListMore(rows, title));
         OnlineSongs(kit, rows, title, Again);
     });
 }

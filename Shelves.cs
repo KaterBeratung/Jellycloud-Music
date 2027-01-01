@@ -246,8 +246,14 @@ public sealed partial class MainWindow
         PlayChosen(queue.Current!);
     }
 
-    private void ShelfMenu(Shelf item, FrameworkElement anchor)
+    private void ShelfMenu(Shelf item, FrameworkElement anchor, Windows.Foundation.Point? at = null)
     {
+        // Eine Kachel mit einem einzelnen Titel zeigt dessen Menü, nicht das eines Albums.
+        if (item.Song)
+        {
+            ShowSongMenu(item.Tracks[0], anchor, at: at, lead: [(Lang.T("Abspielen"), "\uF5B0", () => PlayShelf(item, false))]);
+            return;
+        }
         var menu = new MenuFlyout();
         void Item(string label, string glyph, Action action) => menu.Items.Add(Entry(label, glyph, action));
         if (server is { IsSubsonic: false } && item.List is { Liked: false } own)
@@ -274,7 +280,7 @@ public sealed partial class MainWindow
         if (!item.Portrait && item.List == null && item.Podcast == null && item.Mix == null && item.Art is { } art && art.Credit.Length > 0)
             Item(Lang.T("Zum Künstler"), "\uE77B", () => OpenArtist(art with { Artist = art.Credit }, anchor));
         ExtendMenu(item, menu.Items);
-        menu.ShowAt(anchor);
+        ShowMenu(menu, anchor, at);
     }
 
     private void TileEnter(object sender, PointerRoutedEventArgs e) => ShowTilePlay(sender, true);

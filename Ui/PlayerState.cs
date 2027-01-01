@@ -125,7 +125,7 @@ public sealed partial class MainWindow
         if (Shown is { } track) ShowSongMenu(track, (FrameworkElement)sender, current: true);
     }
 
-    // Rechtsklick (oder langer Druck, Umschalt+F10) auf Cover, Titel oder Künstler in der Leiste.
+    // Rechtsklick (oder langer Druck, Umschalt+F10) auf Cover, Titel oder Künstler in der Leiste und im großen Player.
     private void CurrentContext(UIElement sender, ContextRequestedEventArgs e)
     {
         if (Shown is not { } track) return;

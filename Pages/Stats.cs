@@ -30,11 +30,11 @@ public sealed partial class MainWindow
             (listening.Int("tracks").ToString("N0"), Lang.T("Titel")), (listening.Int("artists").ToString("N0"), Lang.T("Künstler")),
             (downloads.Int("songs").ToString("N0"), Lang.T("Neu geladen")), (JsonRead.Size(downloads.Num("bytes")), Lang.T("Speicher")));
         Chart(kit, data.Items("series"), data.Str("unit"));
-        Ranking(kit, Lang.T("Meistgehörte Titel"), listening.Items("top_tracks"), r => r.Str("title"), r => r.Str("artist"), PlayRanked(r => r.Str("title")));
+        Ranking(kit, Lang.T("Meistgehörte Titel"), listening.Items("top_tracks"), r => r.Str("title"), r => r.Str("artist"), PlayRanked(r => r.Str("title")), menu: RankedSongMenu(r => r.Str("title")));
         SaveTopSongs(kit, listening.Items("top_tracks"), r => r.Str("title"));
-        Ranking(kit, Lang.T("Meistgehörte Künstler"), listening.Items("top_artists"), r => r.Str("name"), _ => "", OpenRankedArtist);
+        Ranking(kit, Lang.T("Meistgehörte Künstler"), listening.Items("top_artists"), r => r.Str("name"), _ => "", OpenRankedArtist, menu: RankedArtistMenu);
         SaveTopArtists(kit, listening.Items("top_artists"));
-        Ranking(kit, Lang.T("Meistgehörte Alben"), listening.Items("top_albums"), r => r.Str("name"), r => r.Str("artist"), OpenRankedAlbum(r => r.Str("name")));
+        Ranking(kit, Lang.T("Meistgehörte Alben"), listening.Items("top_albums"), r => r.Str("name"), r => r.Str("artist"), OpenRankedAlbum(r => r.Str("name")), menu: RankedAlbumMenu(r => r.Str("name")));
         GenreRanking(kit, "Genres", listening.Items("genres"));
         kit.Actions(kit.Button(Lang.T("Hörverlauf löschen"), async () =>
         {
@@ -118,8 +118,18 @@ public sealed partial class MainWindow
     private Func<JsonElement, Func<Task>?> OpenRankedAlbum(Func<JsonElement, string> name) => row =>
         () => { ShowAlbum(row.Str("artist"), name(row), true); return Task.CompletedTask; };
 
+    private Func<JsonElement, Action<FrameworkElement, Windows.Foundation.Point?>> RankedSongMenu(Func<JsonElement, string> title) => row =>
+        (anchor, at) => NamedSongMenu(title(row), row.Str("artist"), RankedTrack(title(row), row.Str("artist")), anchor, at);
+
+    private Action<FrameworkElement, Windows.Foundation.Point?> RankedArtistMenu(JsonElement row) =>
+        (anchor, at) => NamedArtistMenu(row.Str("name"), anchor, at);
+
+    private Func<JsonElement, Action<FrameworkElement, Windows.Foundation.Point?>> RankedAlbumMenu(Func<JsonElement, string> name) => row =>
+        (anchor, at) => NamedAlbumMenu(name(row), row.Str("artist"), anchor, at);
+
     private void Ranking(PageKit kit, string title, JsonElement[] rows, Func<JsonElement, string> name, Func<JsonElement, string> detail,
-        Func<JsonElement, Func<Task>?>? open = null, Func<JsonElement, UIElement?>? mark = null)
+        Func<JsonElement, Func<Task>?>? open = null, Func<JsonElement, UIElement?>? mark = null,
+        Func<JsonElement, Action<FrameworkElement, Windows.Foundation.Point?>>? menu = null)
     {
         if (rows.Length == 0) return;
         kit.Heading(title);
@@ -132,8 +142,9 @@ public sealed partial class MainWindow
             var plays = row.Int("plays");
             var count = plays == 1 ? Lang.T("1 Wiedergabe") : plays + Lang.T(" Wiedergaben");
             var label = place++ + ".  " + name(row);
-            if (text.Length > 0) kit.LinkedRow(card, label, Under(Names(text), count, library: true), null, open?.Invoke(row));
-            else kit.Row(card, label, count, null, open?.Invoke(row), mark?.Invoke(row));
+            var more = menu == null ? null : MoreButton(menu(row), Lang.T("Weitere Optionen"));
+            if (text.Length > 0) kit.LinkedRow(card, label, Under(Names(text), count, library: true), null, open?.Invoke(row), more);
+            else kit.Row(card, label, count, null, open?.Invoke(row), mark?.Invoke(row), more);
             kit.Bar(card, plays / peak * 100);
         }
     }
@@ -157,11 +168,11 @@ public sealed partial class MainWindow
         if (day.ValueKind == JsonValueKind.Object) kit.Fact(card, Lang.T("Fleißigster Tag"), day.Str("date") + " · " + Lang.F("{0} {0?Wiedergabe:Wiedergaben}", day.Int("plays")));
         if (first.ValueKind == JsonValueKind.Object) kit.Fact(card, Lang.T("Erster Song"), first.Str("title") + " – " + first.Str("artist"));
         kit.Fact(card, Lang.T("Neue Künstler"), data.Obj("new_artists").Int("count").ToString());
-        Ranking(kit, Lang.T("Deine Top-Künstler"), data.Items("top_artists"), r => r.Str("name"), _ => "", OpenRankedArtist);
+        Ranking(kit, Lang.T("Deine Top-Künstler"), data.Items("top_artists"), r => r.Str("name"), _ => "", OpenRankedArtist, menu: RankedArtistMenu);
         SaveTopArtists(kit, data.Items("top_artists"));
-        Ranking(kit, Lang.T("Deine Top-Songs"), data.Items("top_songs"), r => r.Str("title", r.Str("name")), r => r.Str("artist"), PlayRanked(r => r.Str("title", r.Str("name"))));
+        Ranking(kit, Lang.T("Deine Top-Songs"), data.Items("top_songs"), r => r.Str("title", r.Str("name")), r => r.Str("artist"), PlayRanked(r => r.Str("title", r.Str("name"))), menu: RankedSongMenu(r => r.Str("title", r.Str("name"))));
         SaveTopSongs(kit, data.Items("top_songs"), r => r.Str("title", r.Str("name")));
-        Ranking(kit, Lang.T("Deine Top-Alben"), data.Items("top_albums"), r => r.Str("name", r.Str("album")), r => r.Str("artist"), OpenRankedAlbum(r => r.Str("name", r.Str("album"))));
+        Ranking(kit, Lang.T("Deine Top-Alben"), data.Items("top_albums"), r => r.Str("name", r.Str("album")), r => r.Str("artist"), OpenRankedAlbum(r => r.Str("name", r.Str("album"))), menu: RankedAlbumMenu(r => r.Str("name", r.Str("album"))));
         GenreRanking(kit, Lang.T("Deine Genres"), data.Items("genres"));
     });
 }

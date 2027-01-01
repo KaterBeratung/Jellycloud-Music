@@ -238,14 +238,4 @@ public sealed partial class MainWindow
         return (holder, on => { over = on; Paint(); });
     }
 
-    // Derselbe Favorit im Menü eines Titels aus dem Netz.
-    private void AddFavoriteItem(MenuFlyout menu, CatalogEntry entry, int at)
-    {
-        var item = new MenuFlyoutItem();
-        void Paint() => item.Text = Liked(entry.ToTrack()) ? Lang.T("Aus Favoriten entfernen") : Lang.T("Zu Favoriten hinzufügen");
-        Paint();
-        menu.Opening += (_, _) => Paint();
-        item.Click += (_, _) => ToggleHeart(entry.ToTrack());
-        menu.Items.Insert(at, item);
-    }
 }

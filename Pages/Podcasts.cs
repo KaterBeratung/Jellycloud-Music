@@ -237,12 +237,16 @@ public sealed partial class MainWindow
                     (Lang.T("Beschreibung"), () => Info(episode.Title, about))
                 };
                 if (loaded)
+                {
+                    menu.Insert(0, (Lang.T("Als Nächstes spielen"), () => { AddQueue(track, true); return Task.CompletedTask; }));
+                    menu.Insert(1, (Lang.T("Zur Warteschlange hinzufügen"), () => { AddQueue(track, false); return Task.CompletedTask; }));
                     menu.Add((Lang.T("Datei löschen"), async () =>
                     {
                         if (!await EnsureWeb() || !await ConfirmDelete(Lang.T("Folge löschen?"), episode.Title)) return;
                         await kit.Api.Delete("api/podcasts/episodes/" + episode.Id, kit.Ct);
                         await kit.Reload();
                     }));
+                }
                 EpisodeRow(list, episode, track, Day(item), about, kit.LaterCover(track.CoverUrl, episode.Title, 72), Choose,
                     loaded ? kit.Icon("\uF5B0", Lang.T("Abspielen"), () => { Play(episode.Id); return Task.CompletedTask; })
                         : kit.Icon(Icons.ToServer, Icons.ServerText, () => Fetch(episode)),
@@ -335,6 +339,9 @@ public sealed partial class MainWindow
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
         foreach (var button in trail) buttons.Children.Add(button);
+        // Was „⋯“ zeigt, zeigt auch der Rechtsklick auf die Folge.
+        if (trail.Select(b => b.Flyout).OfType<MenuFlyout>().FirstOrDefault() is { } menu)
+            RightClick(grid, (anchor, at) => ShowMenu(menu, anchor, at));
         Grid.SetColumn(buttons, 2);
         grid.Children.Add(buttons);
 
