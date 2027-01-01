@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using JellycloudMusic.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -12,33 +13,38 @@ public static class SmoothScroll
 {
     private sealed class State
     {
-        public double Target, Current;
+        public Glide Glide = new(0);
         public long Last;
         public EventHandler<object>? Frame;
     }
 
     private static readonly ConditionalWeakTable<ScrollViewer, State> states = new();
     private static readonly ConditionalWeakTable<FrameworkElement, object> hooked = new();
+    private static long fine = -1000;
 
     public static void Attach(ScrollViewer scroll)
     {
         if (states.TryGetValue(scroll, out _)) return;
         var state = states.GetOrCreateValue(scroll);
-        // Der Inhalt muss das Rad abfangen, am ScrollViewer selbst wäre es zu spät. Er wechselt je nach Seite.
+        // Am ScrollViewer selbst wäre es zu spät, am Inhalt zu eng: Über Lücken zwischen Kacheln, neben den Zeilen
+        // oder im Kopfbereich geht das Rad am Inhalt vorbei. Dann scrollte Windows selbst, während die laufende Fahrt
+        // weiter ihre Stelle schrieb, und die Liste sprang zurück. Die Wurzel der Vorlage liegt um alles herum.
         void Hook()
         {
-            Stop(state);
-            if (scroll.Content is not FrameworkElement content || hooked.TryGetValue(content, out _)) return;
-            hooked.Add(content, content);
-            // Ohne Hintergrund gingen die Lücken zwischen den Elementen am Inhalt vorbei.
-            if (content is Panel { Background: null } panel)
-                panel.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0));
-            content.PointerWheelChanged += (_, e) => { if (!e.Handled && Wheel(scroll, e)) e.Handled = true; };
+            if (VisualTreeHelper.GetChildrenCount(scroll) == 0
+                || VisualTreeHelper.GetChild(scroll, 0) is not FrameworkElement root || hooked.TryGetValue(root, out _)) return;
+            hooked.Add(root, root);
+            // Ohne Hintergrund gäbe es dort, wo nichts steht, gar kein Ziel für das Rad.
+            scroll.Background ??= new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0));
+            root.PointerWheelChanged += (_, e) => { if (!e.Handled && Wheel(scroll, e)) e.Handled = true; };
         }
-        scroll.RegisterPropertyChangedCallback(ContentControl.ContentProperty, (_, _) => Hook());
+        scroll.RegisterPropertyChangedCallback(ContentControl.ContentProperty, (_, _) => { Stop(state); Hook(); });
+        // Die Vorlage gibt es erst, wenn die Fläche einmal zu sehen war.
         scroll.Loaded += (_, _) => Hook();
-        // Wer die Leiste selbst anfasst, hat Vorrang.
+        scroll.SizeChanged += (_, _) => Hook();
+        // Wer die Leiste selbst anfasst oder das Touchpad benutzt, hat Vorrang.
         scroll.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => Stop(state)), true);
+        scroll.DirectManipulationStarted += (_, _) => Stop(state);
         Hook();
     }
 
@@ -47,25 +53,28 @@ public static class SmoothScroll
     {
         var wheel = e.GetCurrentPoint(scroll).Properties;
         var delta = wheel.MouseWheelDelta;
-        if (wheel.IsHorizontalMouseWheel || e.KeyModifiers != Windows.System.VirtualKeyModifiers.None
-            || delta == 0 || delta % 120 != 0) return false;
+        if (wheel.IsHorizontalMouseWheel || e.KeyModifiers != Windows.System.VirtualKeyModifiers.None || delta == 0)
+            return false;
         var state = states.GetOrCreateValue(scroll);
-        var from = state.Frame != null ? state.Target : scroll.VerticalOffset;
+        // Krumme Werte kommen vom Touchpad oder von feinen Rädern, die scrollt Windows selbst; eine laufende Fahrt darf
+        // ihm nicht dazwischenschreiben. Dazwischen liefern sie auch glatte 120: Die gehören zur selben Bewegung.
+        if (delta % 120 != 0) fine = Environment.TickCount64;
+        if (Environment.TickCount64 - fine < 500) { Stop(state); return false; }
+        var from = state.Frame != null ? state.Glide.Target : scroll.VerticalOffset;
         var target = Math.Clamp(from - delta * 1.15, 0, scroll.ScrollableHeight);
-        if (Math.Abs(target - from) < 0.5) return false;
-        state.Target = target;
-        if (state.Frame != null) return true;
-        state.Current = scroll.VerticalOffset;
+        // Solange die Fahrt zum Anschlag noch läuft, gehört das Rad weiter ihr, sonst funkt Windows dazwischen.
+        if (Math.Abs(target - from) < 0.5) return state.Frame != null;
+        if (state.Frame != null) { state.Glide.Target = target; return true; }
+        state.Glide = new(scroll.VerticalOffset) { Target = target };
         state.Last = Stopwatch.GetTimestamp();
         state.Frame = (_, _) =>
         {
             var now = Stopwatch.GetTimestamp();
             var elapsed = Math.Min(50, (now - state.Last) * 1000.0 / Stopwatch.Frequency);
             state.Last = now;
-            var goal = Math.Min(state.Target, scroll.ScrollableHeight);
-            state.Current += (goal - state.Current) * (1 - Math.Exp(-elapsed / 70));
-            if (Math.Abs(goal - state.Current) < 0.6) { state.Current = goal; Stop(state); }
-            scroll.ChangeView(null, state.Current, null, true);
+            var next = state.Glide.Step(scroll.VerticalOffset, scroll.ScrollableHeight, elapsed, out var arrived);
+            if (arrived) Stop(state);
+            scroll.ChangeView(null, next, null, true);
         };
         CompositionTarget.Rendering += state.Frame;
         return true;

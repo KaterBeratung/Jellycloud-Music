@@ -192,6 +192,8 @@ public sealed partial class MainWindow
     private void ScrollTo(double offset) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
     {
         if (CurrentScroller() is not { } scroller) return;
+        // Eine noch laufende Radfahrt von eben schriebe sonst ihre alte Stelle darüber.
+        SmoothScroll.Stop(scroller);
         scroller.UpdateLayout();
         scroller.ChangeView(null,offset,null,true);
     });

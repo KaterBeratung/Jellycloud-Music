@@ -58,6 +58,7 @@
     <Compile Include="../Core/Spring.cs" />
     <Compile Include="../Core/SeekHold.cs" />
     <Compile Include="../Core/ReleaseNotes.cs" />
+    <Compile Include="../Core/Glide.cs" />
  </ItemGroup>
  <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />

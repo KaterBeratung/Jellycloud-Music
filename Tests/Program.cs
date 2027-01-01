@@ -2347,6 +2347,24 @@ static async Task TasteMixChecks()
         "Fernsteuerung: das gesteuerte Gerät meldet Sprünge ab zwei Sekunden sofort");
 }
 
+// Mausrad: gleitet zum Ziel und geht mit, wenn die Liste ihre Stelle selbst verschiebt.
+{
+    var wheelGlide = new Glide(0) { Target = 276 };
+    var (wheelAt, wheelDone, wheelFrames, wheelForward) = (0.0, false, 0, true);
+    while (!wheelDone && wheelFrames++ < 200) { var wheelNext = wheelGlide.Step(wheelAt, 1000, 16, out wheelDone); wheelForward &= wheelNext >= wheelAt; wheelAt = wheelNext; }
+    Check(wheelDone && wheelAt == 276 && wheelForward, "Mausrad: die Fahrt kommt an, ohne zurückzulaufen");
+    var tallGlide = new Glide(4000) { Target = 3724 };
+    var tallBefore = tallGlide.Step(4000, 90000, 16, out _);
+    var tallAfter = tallGlide.Step(tallBefore + 5000, 90000, 16, out _);
+    Check(tallAfter < tallBefore + 5000 && tallAfter > tallBefore + 4900 && Math.Abs(tallGlide.Target - 8724) < .001,
+        "Mausrad: verschiebt die Liste ihre Stelle, fährt es von dort weiter");
+    var quickGlide = new Glide(0) { Target = 276 };
+    var quickFirst = quickGlide.Step(0, 1000, 8, out _);
+    Check(quickGlide.Step(0, 1000, 8, out _) > quickFirst && quickGlide.Target == 276,
+        "Mausrad: eine noch nicht angekommene Stelle zählt nicht als Verschiebung");
+    Check(new Glide(900) { Target = 1500 }.Step(900, 1000, 50, out _) <= 1000, "Mausrad: nie über das Ende hinaus");
+}
+
 // Lautstärkeregler: die Feder, mit der er gleitet, gegen die gemessenen Werte von iOS.
 {
     double After(double milliseconds, int frames)
