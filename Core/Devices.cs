@@ -65,6 +65,11 @@ public sealed record PlayerSession(string Id, string Name, RemoteSong Track, dou
 {
     // So steht er auf dem Bildschirm. Name bleibt ganz, daran wird die Art des Geräts erkannt.
     public string ShownName => Device.ShownName(Name);
+
+    // Aus api/playback/sessions und aus der Meldung „playback_state“, die keine Warteschlange mitbringt.
+    public static PlayerSession From(JsonElement s) => new(s.Str("id"), s.Str("client", Lang.T("Gerät")), RemoteSong.From(s.Obj("track")),
+        s.Num("position"), s.Bool("paused"), s.Has("volume") ? Math.Clamp(s.Num("volume"), 0, 1) : null,
+        s.Obj("queue").Items("items").Select(RemoteSong.From).ToArray(), s.Obj("queue").Int("index", -1));
 }
 
 // Was ein anderes Gerät gerade tut, mit der Uhr, die zwischen zwei Meldungen weiterläuft.
@@ -77,6 +82,13 @@ public sealed class RemoteClock
     private DateTime seen, holdState, holdPosition, holdVolume, expected, jumped;
     private double at, volumeBefore;
     private readonly List<double> volumeSent = [];
+    // Vor und Zurück zeigen sofort den erwarteten Titel. Was das Gerät bis dahin noch von einem übersprungenen
+    // meldet, zählt höchstens so lange nicht.
+    private static readonly TimeSpan SkipHold = TimeSpan.FromSeconds(8);
+    private readonly HashSet<string> skipped = new(StringComparer.Ordinal);
+    private DateTime skipUntil, settleUntil;
+    // Das Gerät hat den erwarteten Titel noch nicht gemeldet, steht also an dessen Anfang.
+    private bool unconfirmed;
     // Die Bahnen von vor dem Spulen. Bis zur nächsten Meldung des Geräts rechnet der Server dort weiter.
     private static readonly TimeSpan JumpHold = TimeSpan.FromSeconds(5);
     private readonly List<(double At, DateTime Seen)> before = [];
@@ -111,9 +123,14 @@ public sealed class RemoteClock
     public void Update(PlayerSession next, DateTime now)
     {
         if (Expecting(now) && next.Track.Id != Session.Track.Id) return;
+        // Noch der Stand von vor dem Weiterschalten.
+        if (now < skipUntil && skipped.Contains(next.Track.Id)) return;
         expected = default;
+        if (next.Track.Id == Session.Track.Id) unconfirmed = false;
         // Ein anderer Titel gilt sofort, auch kurz nach dem Spulen.
         var changed = Session.Track.Id != next.Track.Id;
+        // Ein neuer Titel steht pausiert am Anfang, solange das Gerät ihn lädt.
+        if (changed) { unconfirmed = false; if (next.Paused && next.Position < 1) settleUntil = now + SkipHold; }
         Session = next;
         if (now >= holdState) Paused = next.Paused;
         Active |= !Paused;
@@ -133,7 +150,8 @@ public sealed class RemoteClock
     private bool Outdated(double level) => volumeSent.Append(volumeBefore)
         .Any(old => Math.Abs(level - old) < .035 && Math.Abs(level - old) < Math.Abs(level - (Volume ?? level)));
 
-    public double Position(DateTime now) => Along(at, seen, now);
+    // Ein erwarteter Titel wartet am Anfang, bis das Gerät ihn meldet; sonst liefe die Uhr vor und spränge zurück.
+    public double Position(DateTime now) => unconfirmed && now < skipUntil ? 0 : Along(at, seen, now);
 
     private double Along(double from, DateTime since, DateTime now)
     {
@@ -155,13 +173,44 @@ public sealed class RemoteClock
         return Paused ? "pause" : "play";
     }
 
-    public void Seek(double to, DateTime now)
+    public void Seek(double to, DateTime now, TimeSpan? hold = null)
     {
         if (now >= jumped) before.Clear();
         before.Add((at, seen));
         (at, seen) = (Math.Max(0, to), now);
-        jumped = now + JumpHold;
+        jumped = now + (hold ?? JumpHold);
         holdPosition = default;
+        unconfirmed = false;
+    }
+
+    // Das Gerät ist gerade beim Titelwechsel; solange bleibt die Leiste bei ihm, auch wenn es „pausiert“ meldet.
+    public bool Changing(DateTime now) => now < skipUntil || Paused && now < settleUntil;
+
+    // Vor (1) und Zurück (-1): zeigt sofort, was das Gerät gleich melden wird. Zurück geht wie am Gerät selbst
+    // nach den ersten drei Sekunden an den Anfang des Titels; die Windows-App geht immer zum vorigen.
+    // Lässt sich das Ziel nicht vorhersagen, bleibt alles stehen, bis das Gerät es meldet.
+    public void Skip(int step, DateTime now)
+    {
+        if (now >= skipUntil) { skipped.Clear(); unconfirmed = false; }
+        var restarts = step < 0 && !Session.Name.StartsWith("Windows · ", StringComparison.OrdinalIgnoreCase);
+        if (restarts && !unconfirmed && Position(now) > 3) { Seek(0, now, SkipHold); return; }
+        var songs = Session.Queue;
+        var current = Device.Nearest(songs, Session.Track.Id, Session.Index);
+        var target = current + step;
+        if (current < 0 || target < 0 || target >= songs.Length)
+        {
+            if (restarts) Seek(0, now, SkipHold);
+            return;
+        }
+        var song = songs[target];
+        if (song.Id != Session.Track.Id) skipped.Add(Session.Track.Id);
+        skipped.Remove(song.Id);
+        Session = Session with { Track = song, Index = target, Position = 0 };
+        (at, seen) = (0, now);
+        before.Clear();
+        jumped = holdPosition = expected = default;
+        skipUntil = now + SkipHold;
+        unconfirmed = true;
     }
 
     public void SetVolume(double level, DateTime now)
@@ -229,12 +278,30 @@ public static class Device
         return others.FirstOrDefault(s => !s.Paused) ?? kept ?? (idle ? others.FirstOrDefault() : null);
     }
 
+    // Die Meldung eines Geräts einarbeiten. Sie kommt ohne Warteschlange; die zuletzt bekannte bleibt.
+    public static PlayerSession[] Apply(IReadOnlyList<PlayerSession> others, PlayerSession told)
+    {
+        var known = others.FirstOrDefault(s => s.Id == told.Id);
+        if (known == null) return [.. others, told];
+        var merged = told with { Queue = told.Queue.Length > 0 ? told.Queue : known.Queue, Index = told.Queue.Length > 0 ? told.Index : known.Index };
+        return others.Select(s => s.Id == told.Id ? merged : s).ToArray();
+    }
+
+    // Der Eintrag mit dieser Kennung, der der gemeldeten Stelle am nächsten ist; -1, wenn keiner.
+    public static int Nearest(IReadOnlyList<RemoteSong> songs, string id, int index)
+    {
+        var best = -1;
+        for (var i = 0; i < songs.Count; i++)
+            if (songs[i].Id == id && (best < 0 || Math.Abs(i - index) < Math.Abs(best - index))) best = i;
+        return best;
+    }
+
     // Die Warteschlange eines anderen Geräts samt Stelle darin. Der Server behält die zuletzt gemeldete; sie zählt
     // nur, wenn der laufende Titel darin steht, sonst gibt es nur diesen.
     public static (RemoteSong[] Songs, int Index) QueueOf(PlayerSession session)
     {
         var (songs, at) = (session.Queue, session.Index);
-        if (at < 0 || at >= songs.Length || songs[at].Id != session.Track.Id) at = Array.FindIndex(songs, s => s.Id == session.Track.Id);
+        if (at < 0 || at >= songs.Length || songs[at].Id != session.Track.Id) at = Nearest(songs, session.Track.Id, at);
         if (at < 0) return ([session.Track], 0);
         // Zum laufenden Titel meldet das Gerät mehr, als in seiner Warteschlange stehen muss.
         var items = songs.ToArray();
@@ -285,9 +352,7 @@ public sealed partial class Downtify
     public async Task<PlayerSession[]> Players(string player, CancellationToken ct) =>
         (await AsDevice(HttpMethod.Get, "api/playback/sessions?player=" + Q(player), null, ct)).Items()
             .Where(s => !s.Bool("current") && !s.Str("id").EndsWith(":" + player, StringComparison.Ordinal))
-            .Select(s => new PlayerSession(s.Str("id"), s.Str("client", Lang.T("Gerät")), RemoteSong.From(s.Obj("track")),
-                s.Num("position"), s.Bool("paused"), s.Has("volume") ? Math.Clamp(s.Num("volume"), 0, 1) : null,
-                s.Obj("queue").Items("items").Select(RemoteSong.From).ToArray(), s.Obj("queue").Int("index", -1)))
+            .Select(PlayerSession.From)
             .Where(s => s.Id.Length > 0).ToArray();
 
     // play, pause, next, previous; seek mit position, volume mit level (0 bis 1).

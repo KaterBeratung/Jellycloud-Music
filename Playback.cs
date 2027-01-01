@@ -285,6 +285,8 @@ public sealed partial class MainWindow
         LeaveMirror();
         var ct = request.Token;
         Announce(track);
+        // Die anderen Geräte erfahren den neuen Titel jetzt, nicht erst mit dem ersten Ton.
+        ReportActivity();
         try
         {
             // Liegt er schon im Zwischenspeicher, startet er sofort, ohne beim Server nachzufragen.

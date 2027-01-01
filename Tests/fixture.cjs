@@ -15,6 +15,26 @@ const jobs=[];
 const episode={id:1,title:"Im Studio",filename:"Podcasts/Studio/Test.wav",duration_seconds:24,position_seconds:5};
 const sockets=new Set(), activity=[], commands=[], heard=[];
 let lag=0;
+// /test/slow?ms=4000 spielt ein träges Gerät: Es führt Befehle erst dann aus, lädt neue Titel und meldet jeden Stand.
+let slow=0;
+const since=new Map();
+// Die Stelle eines spielenden Geräts läuft weiter.
+const reached=player=>player.position+(player.paused?0:(Date.now()-(since.get(player.id)||Date.now()))/1000);
+const push=message=>{
+  const data=Buffer.from(JSON.stringify(message));
+  const head=data.length<126?Buffer.from([0x81,data.length]):Buffer.from([0x81,126,data.length>>8,data.length&255]);
+  for(const socket of sockets)socket.write(Buffer.concat([head,data]));
+};
+const report=player=>{const {queue,current,...session}=player;push({type:"playback_state",session})};
+function obey(player,action){
+  const items=player.queue?.items||[], at=items.findIndex(item=>item.track_id===player.track.track_id);
+  if(action==="previous"&&reached(player)>3){player.position=0;since.set(player.id,Date.now());return report(player)}
+  const next=at+(action==="next"?1:-1);
+  if(at<0||next<0||next>=items.length)return;
+  // Wie ein echtes Gerät: erst „lädt“ (pausiert am Anfang), dann spielt er.
+  Object.assign(player,{track:items[next],position:0,paused:true});player.queue.index=next;report(player);
+  setTimeout(()=>{player.paused=false;since.set(player.id,Date.now());report(player)},1500);
+}
 // „Gemerkt“; /test/saved?status=403 spielt eine gekoppelte App, 404 einen älteren Server.
 let saved=[], savedStatus=200;
 // Zwei andere Geräte: ein iPhone mit Lautstärke und ein Browser ohne.
@@ -44,6 +64,7 @@ const server=http.createServer(async(req,res)=>{
    return send(players);
  }
  if(path==="/test/lag"){lag=Number(url.searchParams.get("ms"))||0;return send({lag});}
+ if(path==="/test/slow"){slow=Number(url.searchParams.get("ms"))||0;for(const player of players)since.set(player.id,Date.now());return send({slow});}
  if(path==="/test/saved"){
    savedStatus=Number(url.searchParams.get("status"))||savedStatus;
    if(url.searchParams.has("add"))saved.push({url:url.searchParams.get("add"),name:url.searchParams.get("name"),cover:""});
@@ -109,6 +130,7 @@ const server=http.createServer(async(req,res)=>{
   // Die Geräte folgen den Befehlen, damit ein Wechsel zu sehen ist.
   const player=players.find(p=>p.id===body.id);
   if(player){
+   if(body.action==="next"||body.action==="previous")setTimeout(()=>obey(player,body.action),slow);
    if(path.endsWith("/transfer")||body.action==="pause")player.paused=true;
    if(body.action==="play")player.paused=false;
    if(body.action==="seek")player.position=body.position;

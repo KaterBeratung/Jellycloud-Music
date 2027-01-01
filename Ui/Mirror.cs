@@ -16,6 +16,8 @@ public sealed partial class MainWindow
     // Das Gerät, dessen Lautstärke der Regler schon zeigt.
     private string? levelOf;
     private bool othersStale, pollingOthers, pausedThere, mirrorUpdating;
+    // Zählt die gemeldeten Stände; eine ältere Antwort auf die Abfrage überschreibt keinen neueren.
+    private int othersTold;
     // Die Pause ist verlangt, der Player meldet sie erst gleich.
     private bool pausing;
     private DateTime othersPolled;
@@ -79,8 +81,10 @@ public sealed partial class MainWindow
         othersStale = false;
         try
         {
+            var told = othersTold;
             var found = await api.Players(settings.PlayerId, lifetime.Token);
             if (api != server || closed || LocalPlays) return;
+            if (told != othersTold) { othersStale = true; return; }
             others = found;
             ChooseMirror();
         }
@@ -90,11 +94,24 @@ public sealed partial class MainWindow
         finally { pollingOthers = false; othersPolled = DateTime.UtcNow; }
     }
 
+    // Ein anderes Gerät hat sich gemeldet: sofort übernehmen, die Warteschlange bleibt die zuletzt bekannte.
+    private void StateOfOther(ServerEvent value)
+    {
+        othersTold++;
+        // Die Warteschlange fehlt in der Meldung und wird gleich nachgeholt.
+        othersStale = true;
+        if (value.Session is { } session) others = Device.Apply(others, session);
+        else if (value.Stopped) others = others.Where(s => s.Id != value.Player).ToArray();
+        else return;
+        if (!LocalPlays) ChooseMirror();
+        ShowTaskbar();
+    }
+
     private void ChooseMirror()
     {
         var now = DateTime.UtcNow;
         // Kurz nach einem Wechsel bleibt es beim Ziel, auch wenn das alte Gerät noch spielt.
-        if (mirror is { } switched && switched.Expecting(now))
+        if (mirror is { } switched && (switched.Expecting(now) || switched.Changing(now) && others.Any(s => s.Id == switched.Session.Id)))
         {
             if (others.FirstOrDefault(s => s.Id == switched.Session.Id) is { } target) switched.Update(target, now);
             ShowMirror();
@@ -229,8 +246,12 @@ public sealed partial class MainWindow
 
     private void BarSkip(int step)
     {
-        if (mirror == null) { Skip(step); return; }
+        if (mirror is not { } clock) { Skip(step); return; }
         turn++;
+        // Der erwartete Titel steht sofort da, nicht erst mit der Antwort des Geräts.
+        clock.Skip(step, DateTime.UtcNow);
+        ShowMirror();
+        ShowTaskbar();
         Run(() => SendRemote((api, id) => api.Command(id, step > 0 ? "next" : "previous", lifetime.Token)));
     }
 

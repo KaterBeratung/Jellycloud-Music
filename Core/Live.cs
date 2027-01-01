@@ -59,6 +59,9 @@ public sealed record PresentDevice(string Id, string Player, string Name);
 public sealed record ServerEvent(string Type, string? Player = null, string? Action = null,
     double? Position = null, double? Level = null, RemoteSong[]? Queue = null, int Index = 0)
 {
+    // Nur bei „playback_state“: der gemeldete Stand eines Players, ohne Warteschlange; Stopped: er hat aufgehört.
+    public PlayerSession? Session { get; init; }
+    public bool Stopped { get; init; }
     // Nur bei „presence“: alle verbundenen Geräte.
     public PresentDevice[]? Devices { get; init; }
     // Nur bei „playback_sync“ mit Übergabe: die Sitzung, die bisher gespielt hat. Player ist dann der neue Leiter.
@@ -102,10 +105,15 @@ public sealed record ServerEvent(string Type, string? Player = null, string? Act
                 return new(type, leader, handed ? Text(handover, "reason") : null) { From = handed ? Text(handover, "from") : null };
             }
             // Der Stand eines Players nennt ihn als session.id, sein Ende als id.
-            var player = type != "playback_state" ? Text(root, "player")
-                : root.TryGetProperty("session", out var session) && session.ValueKind == JsonValueKind.Object ? Text(session, "id")
-                : Text(root, "id");
-            return new(type, player, Text(root, "action"), Number(root, "position"), Number(root, "level"), songs, index);
+            if (type == "playback_state")
+            {
+                if (!root.TryGetProperty("session", out var session) || session.ValueKind != JsonValueKind.Object)
+                    return new(type, Text(root, "id")) { Stopped = root.TryGetProperty("stopped", out var gone) && gone.ValueKind == JsonValueKind.True };
+                return new(type, Text(session, "id"))
+                { Session = Text(session, "id") is { Length: > 0 } && session.TryGetProperty("track", out var track) && track.ValueKind == JsonValueKind.Object
+                    ? PlayerSession.From(session) : null };
+            }
+            return new(type, Text(root, "player"), Text(root, "action"), Number(root, "position"), Number(root, "level"), songs, index);
         }
         catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException) { return null; }
     }

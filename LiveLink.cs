@@ -80,30 +80,41 @@ public sealed partial class MainWindow
         reportProblem = error == null ? null : Describe(error);
     }
 
+    // Eine Meldung nach der anderen, sonst könnte eine ältere die neuere überholen.
+    private bool reporting;
+
     private async void ReportActivity()
     {
-        if (server is not { } api || loading != null) return;
-        if (!settings.LiveActivity)
+        // Nur, solange gemeldet wird (StartLive bis StopLive).
+        if (server is not { } api || !activity.IsEnabled || reporting || closed) return;
+        if (!settings.LiveActivity && pace.Idle) return;
+        var now = new NowState("stopped", null, 0, 0);
+        if (settings.LiveActivity)
         {
-            if (pace.Idle) return;
-            pace.Reset();
-            try { await api.ReportPlayback(settings.PlayerId, new("stopped", null, 0, 0), lifetime.Token); } catch { }
-            return;
+            now = CurrentState();
+            // Ein neuer Titel wird gleich gemeldet, auch wenn er noch lädt: als pausiert, bis etwas läuft.
+            if (loading != null && queue.Current != null) now = now with { State = "paused", Position = seekAfterOpen };
+            if (!pace.Due(now, DateTime.UtcNow)) return;
         }
-        var now = CurrentState();
-        if (!pace.Due(now, DateTime.UtcNow)) return;
+        else pace.Reset();
         var withQueue = pace.WithQueue;
+        reporting = true;
+        var sent = false;
         try
         {
-            await api.ReportPlayback(settings.PlayerId, now, lifetime.Token, withQueue);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            limit.CancelAfter(TimeSpan.FromSeconds(10));
+            await api.ReportPlayback(settings.PlayerId, now, limit.Token, withQueue);
+            sent = true;
             if (api == server) Reported(null);
         }
         catch (Exception ex)
         {
-            if (api != server || closed) return;
-            pace.Missed();
-            Reported(ex);
+            if (api == server && !closed && settings.LiveActivity) { pace.Missed(); Reported(ex); }
         }
+        finally { reporting = false; }
+        // Was sich währenddessen geändert hat, gleich hinterher.
+        if (sent && api == server) ReportActivity();
     }
 
     // Beendet nur die Echtzeitverbindung, die dann gleich neu aufgebaut wird.
@@ -156,7 +167,7 @@ public sealed partial class MainWindow
             // Ein Gerät hat sich gemeldet: Die offene Geräteliste und die gespiegelte Leiste holen den Stand gleich.
             case "playback_state":
                 devicesChanged = true;
-                if (!value.IsFor(settings.PlayerId)) othersStale = true;
+                if (!value.IsFor(settings.PlayerId)) StateOfOther(value);
                 break;
             case "playlists_changed":
             case "likes":

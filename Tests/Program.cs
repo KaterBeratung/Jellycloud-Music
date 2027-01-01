@@ -427,6 +427,87 @@ chosen.Expect(Playing("a", false, "t9"), tick, TimeSpan.FromSeconds(15));
 Check(woken.Toggle(tick) == "play" && woken.Active && chosen.Active && chosen.Expecting(tick.AddSeconds(14)), "Von hier gestartet oder dorthin gewechselt ist aktiv");
 Check(Device.Mirrored([Playing("a", true)], null, false, idle: true)?.Id == "a" && Device.Mirrored([Playing("a", true), Playing("b", false)], null, false, idle: true)?.Id == "b"
     && Device.Mirrored([], null, false, idle: true) == null, "Ohne eigenen Titel auch ein pausiertes Gerät zeigen");
+// Vor und Zurück auf einem anderen Gerät: Der erwartete Titel steht sofort da.
+PlayerSession On(string track, double at = 10, bool paused = false, string name = "iPhone", int index = -1, params string[] queue)
+{
+    RemoteSong[] songs = (queue.Length > 0 ? queue : ["a", "b", "c", "d"]).Select(id => new RemoteSong(id, id.ToUpperInvariant(), Duration: 100)).ToArray();
+    return new("geraet", name, new(track, track.ToUpperInvariant(), Duration: 100), at, paused, null, songs, index < 0 ? Array.FindIndex(songs, s => s.Id == track) : index);
+}
+// Wie die Meldung „playback_state“: ohne Warteschlange.
+PlayerSession Pushed(string track, double at = 0, bool paused = false) => On(track, at, paused) with { Queue = [], Index = -1 };
+{
+    var jump = new RemoteClock(On("b"), tick);
+    jump.Skip(1, tick);
+    Check(jump.Session is { Track.Id: "c", Index: 2 } && jump.Position(tick.AddSeconds(1)) == 0 && !jump.Paused, "Weiter zeigt sofort den nächsten Titel");
+    jump.Update(Pushed("b", 11), tick.AddSeconds(2));
+    var stale = jump.Session.Track.Id == "c" && jump.Position(tick.AddSeconds(2)) == 0;
+    jump.Update(Pushed("c", 0, paused: true), tick.AddSeconds(3));
+    var loads = jump.Paused && jump.Position(tick.AddSeconds(5)) == 0 && jump.Changing(tick.AddSeconds(5));
+    jump.Update(Pushed("c", 1), tick.AddSeconds(5));
+    Check(stale && loads && !jump.Paused && jump.Position(tick.AddSeconds(6)) == 2, "Der übersprungene Titel zählt nicht, der neue samt „lädt noch“ sofort");
+
+    var twice = new RemoteClock(On("a"), tick);
+    twice.Skip(1, tick);
+    twice.Skip(1, tick.AddSeconds(1));
+    twice.Update(Pushed("b"), tick.AddSeconds(3));
+    var counted = twice.Session.Track.Id == "c";
+    twice.Update(Pushed("a", 12), tick.AddSeconds(8));
+    var waited = twice.Session.Track.Id == "c";
+    twice.Update(Pushed("a", 20), tick.AddSeconds(10));
+    Check(counted && waited && twice.Session.Track.Id == "a", "Mehrfaches Drücken zählt weiter, nach acht Sekunden gilt wieder das Gerät");
+
+    var other = new RemoteClock(On("b"), tick);
+    other.Skip(1, tick);
+    other.Update(Pushed("d", 5), tick.AddSeconds(2));
+    Check(other.Session.Track.Id == "d" && other.Position(tick.AddSeconds(2)) == 5, "Meldet das Gerät etwas anderes, gilt das sofort");
+
+    var back = new RemoteClock(On("c", 2), tick);
+    back.Skip(-1, tick);
+    Check(back.Session.Track.Id == "b" && back.Position(tick) == 0, "Zurück in den ersten drei Sekunden: der vorige Titel");
+    back = new RemoteClock(On("c", 40), tick);
+    back.Skip(-1, tick);
+    var restarted = back.Session.Track.Id == "c" && back.Position(tick.AddSeconds(1)) == 1;
+    back.Update(Pushed("c", 46), tick.AddSeconds(6));
+    var staysThere = back.Position(tick.AddSeconds(6)) == 6;
+    back.Update(Pushed("c", 2), tick.AddSeconds(7));
+    Check(restarted && staysThere && back.Position(tick.AddSeconds(7)) == 2, "Zurück später: sofort auf 0:00, die alte Stelle zieht nicht zurück");
+    back = new RemoteClock(On("c", 40), tick);
+    back.Skip(-1, tick);
+    back.Skip(-1, tick.AddSeconds(1));
+    var secondPress = back.Session.Track.Id == "b";
+    // Noch nicht bestätigt steht das Gerät am Anfang, auch wenn die Uhr schon weiter ist.
+    back.Skip(-1, tick.AddSeconds(6));
+    Check(secondPress && back.Session.Track.Id == "a", "Nochmal Zurück: der vorige Titel, auch bevor das Gerät antwortet");
+    var pc = new RemoteClock(On("c", 40, name: "Windows · KI-WIN"), tick);
+    pc.Skip(-1, tick);
+    Check(pc.Session.Track.Id == "b", "Die Windows-App geht immer zum vorigen Titel");
+
+    var edge = new RemoteClock(On("d", 40), tick);
+    edge.Skip(1, tick);
+    var lone = new RemoteClock(Pushed("x", 40), tick);
+    lone.Skip(1, tick);
+    Check(edge.Session.Track.Id == "d" && edge.Position(tick) == 40 && lone.Session.Track.Id == "x" && lone.Position(tick) == 40,
+        "Ohne bekannten nächsten Titel bleibt alles stehen");
+    var same = new RemoteClock(On("b", index: 3, queue: ["b", "c", "x", "b", "y"]), tick);
+    same.Skip(1, tick);
+    Check(same.Session is { Track.Id: "y", Index: 4 } && Device.Nearest(On("b", queue: ["b", "c", "b"]).Queue, "b", 2) == 2
+        && Device.Nearest([], "b", 0) == -1, "Doppelte Titel: der nächste zur gemeldeten Stelle");
+    var paused = new RemoteClock(On("b", paused: true), tick);
+    paused.Skip(1, tick);
+    Check(paused.Paused && paused.Position(tick.AddSeconds(5)) == 0, "Angehalten bleibt angehalten");
+    var onSpot = new RemoteClock(On("b"), tick);
+    onSpot.Update(Pushed("c", 0, paused: true), tick.AddSeconds(10));
+    Check(onSpot.Changing(tick.AddSeconds(12)) && !onSpot.Changing(tick.AddSeconds(19)), "Auch beim Wechsel am Gerät selbst zählt „lädt noch“ nicht als angehalten");
+
+    var seen = Device.Apply([On("a"), On("b") with { Id = "zwei" }], Pushed("c", 3));
+    Check(seen is [{ Track.Id: "c", Position: 3, Queue.Length: 4, Index: 0 }, { Id: "zwei" }]
+        && Device.Apply([], Pushed("c")) is [{ Queue.Length: 0 }], "Gemeldeter Stand übernommen, Warteschlange behalten");
+    var state = ServerEvent.Parse(System.Text.Encoding.UTF8.GetBytes(
+        """{"type":"playback_state","session":{"id":"dev2:phone","player":"phone","client":"iPhone","track":{"track_id":"t3","title":"Stadtlichter","artist":"Orion","duration":24},"paused":true,"position":7.5,"volume":0.4}}"""))!;
+    Check(state is { Player: "dev2:phone", Stopped: false, Session: { Id: "dev2:phone", Name: "iPhone", Track.Title: "Stadtlichter", Paused: true, Position: 7.5, Volume: 0.4, Queue.Length: 0 } }
+        && ServerEvent.Parse("""{"type":"playback_state","id":"dev2:phone","stopped":true}"""u8.ToArray()) is { Player: "dev2:phone", Stopped: true, Session: null },
+        "Meldung eines Geräts gelesen");
+}
 Check(new RemoteSong("stream-Lied|Wer", "Lied").SameSong(new("t7", "lied")) && new RemoteSong("t1", "A").SameSong(new("t1", "B"))
     && !new RemoteSong("t1", "A").SameSong(new("t2", "B")), "Gleicher Titel auch unter anderer Kennung");
 
