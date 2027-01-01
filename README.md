@@ -110,7 +110,7 @@ In T3 stehen Start, Build und Test bereit. In PowerShell im Projektordner funkti
 .\build.ps1 Release
 ```
 
-`Pack` erzeugt Installer und Update-Pakete unter `out\release`. `Release` führt zusätzlich die Tests aus und veröffentlicht alles als GitHub-Release. Dafür vorher `<Version>` in `JellycloudMusic.csproj` erhöhen, `RELEASE_NOTES.md` anpassen (deutsch unter `**Deutsch**`, darunter englisch unter `**English**`, sonst bricht das Skript ab) und den Stand nach `main` pushen. Den Zugang liest das Skript aus der GitHub CLI oder aus `VPK_TOKEN`.
+`Pack` erzeugt Installer und Update-Pakete unter `out\release`. `Release` führt zusätzlich die Tests aus und veröffentlicht alles als GitHub-Release. Dafür vorher `<Version>` in `JellycloudMusic.csproj` erhöhen, `RELEASE_NOTES.md` anpassen (deutsch unter `Deutsch`, darunter englisch unter `English`, sonst bricht das Skript ab) und den Stand nach `main` pushen. Den Zugang liest das Skript aus der GitHub CLI oder aus `VPK_TOKEN`.
 
 Zum Testen eines Updates ohne Release ein Paket mit `-p:UpdateTest=true` veröffentlichen und packen. Nur solche Testpakete lesen den Ordner aus `JELLYCLOUD_UPDATE_DIR` statt GitHub.
 
