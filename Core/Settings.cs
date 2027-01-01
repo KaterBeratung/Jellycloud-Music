@@ -36,6 +36,21 @@ public sealed class Settings
     public DateTime? LoudnessAsked { get; set; }
     // So viele Sekunden geht ein Titel in den nächsten über; 0 heißt aus.
     public double Crossfade { get; set; }
+    // Gewählte Voreinstellung des Equalizers und, falls je an einem Regler gezogen wurde, die eigenen Werte.
+    public string EqualizerPreset { get; set; } = Equalizer.Off;
+    public double[]? EqualizerOwn { get; set; }
+    public double[] EqualizerGains() => Equalizer.Gains(EqualizerPreset, EqualizerOwn);
+
+    // Wer an einem Regler zieht, bekommt „Eigene“, ausgehend von der gerade gewählten Kurve.
+    // False, wenn sich am Wert nichts ändert.
+    public bool DragEqualizer(int band, double decibels)
+    {
+        var gains = EqualizerGains();
+        if (gains[band] == Equalizer.Snap(decibels)) return false;
+        gains[band] = Equalizer.Snap(decibels);
+        (EqualizerPreset, EqualizerOwn) = (Equalizer.Own, gains);
+        return true;
+    }
     // Grenze des Zwischenspeichers für gehörte Songs in MB; 0 heißt aus.
     public int CacheMegabytes { get; set; } = 1024;
     // Was in den Titellisten zu sehen ist.
@@ -97,6 +112,9 @@ public sealed class Settings
         value.Volume = double.IsFinite(value.Volume) ? Math.Clamp(value.Volume, 0, 100) : 70;
         value.Repeat = Math.Clamp(value.Repeat, 0, 2);
         value.Crossfade = Fade.Clean(value.Crossfade);
+        value.EqualizerOwn = Equalizer.Clean(value.EqualizerOwn);
+        if (!Equalizer.Known(value.EqualizerPreset) || value.EqualizerPreset == Equalizer.Own && value.EqualizerOwn == null)
+            value.EqualizerPreset = Equalizer.Off;
         value.CacheMegabytes = Math.Clamp(value.CacheMegabytes, 0, 10240);
         value.Sorting ??= new();
         value.LyricOffsets ??= new();

@@ -1,8 +1,10 @@
-// Lautstärke angleichen: Der Player von Windows kann nur leiser stellen, leise Titel brauchen aber auch Anheben.
-// Dieser Audioeffekt rechnet die Verstärkung in den Ton ein. Die App gibt ihm über ein PropertySet vor:
+// Lautstärke angleichen und Equalizer. Der Player von Windows kann nur leiser stellen und den Klang nicht ändern,
+// deshalb rechnet dieser Audioeffekt beides in den Ton ein. Die App gibt ihm über ein PropertySet vor:
 //   gain  Verstärkung in dB
-//   title Zähler; ein neuer Titel springt auf seinen Wert, innerhalb eines Titels wird weich gewechselt
-//   from  optional: von hier aus einblenden, wenn der Effekt mitten im Titel dazukommt
+//   title Zähler; ein neuer Titel springt auf seine Werte, innerhalb eines Titels wird weich gewechselt
+//   from  optional: der Effekt kommt mitten im Titel dazu; die Verstärkung blendet von hier aus ein, der
+//         Equalizer von null
+//   eq0 … eq9  die Bänder des Equalizers in dB, siehe Equalizer.h
 #include <windows.h>
 #include <winstring.h>
 #include <algorithm>
@@ -12,6 +14,7 @@
 #include <winrt/Windows.Media.h>
 #include <winrt/Windows.Media.Effects.h>
 #include <winrt/Windows.Media.MediaProperties.h>
+#include "Equalizer.h"
 
 struct __declspec(uuid("5b0d3235-4dba-4d44-865e-8f1d0e4fd04d")) __declspec(novtable) IMemoryBufferByteAccess : ::IUnknown
 {
@@ -33,11 +36,12 @@ struct LoudnessEffect : implements<LoudnessEffect, IBasicAudioEffect, IMediaExte
     int32_t title = 0, announced = -1;
     float current = 1, target = 1, step = 0;
     uint32_t remaining = 0;
+    Equalizer equalizer;
 
     void SetProperties(IPropertySet const& value) { settings = value; }
     bool UseInputFrameForOutput() const { return true; }
     void Close(MediaEffectClosedReason) {}
-    void DiscardQueuedFrames() {}
+    void DiscardQueuedFrames() { equalizer.Forget(); }
 
     // Gleitkommazahlen. Eine leere Liste nimmt Windows nicht an, und es nimmt die erste passende Abtastrate: deshalb
     // 48 kHz zuerst, so mischen die meisten Geräte ohnehin. Die Kanalzahl folgt der Quelle.
@@ -59,6 +63,7 @@ struct LoudnessEffect : implements<LoudnessEffect, IBasicAudioEffect, IMediaExte
         rate = format.SampleRate();
         channels = format.ChannelCount();
         usable = format.BitsPerSample() == 32;
+        equalizer.Format(rate, channels);
     }
 
     double Read(wchar_t const* name, double otherwise) const
@@ -81,9 +86,13 @@ struct LoudnessEffect : implements<LoudnessEffect, IBasicAudioEffect, IMediaExte
             // Erst den Zähler lesen, dann den Wert: Die App schreibt in umgekehrter Reihenfolge.
             auto number = settings ? unbox_value_or<int32_t>(settings.TryLookup(L"title"), 0) : 0;
             auto wanted = Factor(Read(L"gain", 0));
+            static constexpr wchar_t const* bands[Equalizer::Bands] = { L"eq0", L"eq1", L"eq2", L"eq3", L"eq4", L"eq5", L"eq6", L"eq7", L"eq8", L"eq9" };
+            for (int band = 0; band < Equalizer::Bands; band++) equalizer.Want(band, Read(bands[band], 0));
             if (!started || number != title)
             {
-                current = !started && settings && settings.HasKey(L"from") ? Factor(Read(L"from", 0)) : wanted;
+                auto joining = !started && settings && settings.HasKey(L"from");
+                if (!joining) equalizer.Jump();
+                current = joining ? Factor(Read(L"from", 0)) : wanted;
                 target = current;
                 remaining = 0;
                 started = true;
@@ -101,7 +110,8 @@ struct LoudnessEffect : implements<LoudnessEffect, IBasicAudioEffect, IMediaExte
                 remaining = (std::max)(1u, rate / 2);
                 step = (target - current) / remaining;
             }
-            if (remaining == 0 && current == 1) return;
+            auto equalizing = equalizer.Active();
+            if (remaining == 0 && current == 1 && !equalizing) return;
 
             auto buffer = context.InputFrame().LockBuffer(AudioBufferAccessMode::ReadWrite);
             auto reference = buffer.CreateReference();
@@ -118,8 +128,14 @@ struct LoudnessEffect : implements<LoudnessEffect, IBasicAudioEffect, IMediaExte
                     current += step;
                     if (--remaining == 0) current = target;
                 }
-                for (uint32_t channel = 0; channel < width; channel++, samples++)
-                    *samples = std::clamp(*samples * current, -1.0f, 1.0f);
+                for (uint32_t channel = 0; channel < width; channel++)
+                    samples[channel] *= current;
+                // Mit Equalizer hält dessen Begrenzer die Spitzen, sonst wird hart begrenzt.
+                if (equalizing) equalizer.Frame(samples);
+                else
+                    for (uint32_t channel = 0; channel < width; channel++)
+                        samples[channel] = std::clamp(samples[channel], -1.0f, 1.0f);
+                samples += width;
             }
         }
         // Lieber unverändert weiterspielen als die Wiedergabe abbrechen.
@@ -144,6 +160,30 @@ extern "C" HRESULT __stdcall DllGetActivationFactory(HSTRING name, void** factor
     }
     catch (...) { return to_hresult(); }
 }
+
+// Nur für die Tests: der Equalizer allein, ohne Windows-Player.
+extern "C" Equalizer* __cdecl JcEqualizerCreate(uint32_t rate, uint32_t channels)
+{
+    auto equalizer = new Equalizer();
+    equalizer->Format(rate, channels);
+    return equalizer;
+}
+
+extern "C" void __cdecl JcEqualizerSet(Equalizer* equalizer, const double* bands, int at_once)
+{
+    for (int band = 0; band < Equalizer::Bands; band++) equalizer->Want(band, bands[band]);
+    if (at_once) equalizer->Jump();
+}
+
+extern "C" void __cdecl JcEqualizerProcess(Equalizer* equalizer, float* samples, uint32_t frames)
+{
+    if (!equalizer->Active()) return;
+    for (uint32_t frame = 0; frame < frames; frame++, samples += equalizer->channels) equalizer->Frame(samples);
+}
+
+extern "C" double __cdecl JcEqualizerBand(Equalizer* equalizer, int band) { return equalizer->current[band]; }
+
+extern "C" void __cdecl JcEqualizerDestroy(Equalizer* equalizer) { delete equalizer; }
 
 extern "C" HRESULT __stdcall DllCanUnloadNow()
 {

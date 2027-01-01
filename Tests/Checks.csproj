@@ -59,7 +59,15 @@
     <Compile Include="../Core/SeekHold.cs" />
     <Compile Include="../Core/ReleaseNotes.cs" />
     <Compile Include="../Core/Glide.cs" />
+    <Compile Include="../Core/Equalizer.cs" />
  </ItemGroup>
+ <!-- Der Audioeffekt, damit die Tests den Equalizer mit Testtönen nachmessen. -->
+ <ItemGroup>
+    <None Include="obj\native\JellycloudLoudness.dll" Link="JellycloudLoudness.dll" CopyToOutputDirectory="PreserveNewest" />
+ </ItemGroup>
+ <Target Name="BuildLoudness" BeforeTargets="BeforeBuild" Inputs="..\Native\Loudness.cpp;..\Native\Equalizer.h;..\Native\Loudness.def;..\Native\build.cmd" Outputs="obj\native\JellycloudLoudness.dll">
+    <Exec Command="&quot;$(MSBuildProjectDirectory)\..\Native\build.cmd&quot; &quot;$(MSBuildProjectDirectory)\obj\native&quot;" />
+ </Target>
  <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
  </ItemGroup>

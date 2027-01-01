@@ -82,6 +82,7 @@ public sealed partial class MainWindow
         ReportHint.Text = subsonic ? Lang.T("Für Wiedergabezähler und Verlauf auf deinem Server") : Lang.T("Für Verlauf und Statistik in Downtify");
         FillServerAreas();
         FillAbout();
+        EqualizerName.Text = Core.Equalizer.Name(settings.EqualizerPreset);
         OfflineSection.Visibility = V(offline != null);
         ShowStorage();
         CacheSection.Visibility = V(server != null);

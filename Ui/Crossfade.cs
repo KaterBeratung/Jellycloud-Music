@@ -16,7 +16,7 @@ public sealed partial class MainWindow
     {
         public readonly MediaPlayer Player = new();
         public readonly PropertySet Levels = new();
-        // Der Effekt hängt nur am Player, solange angeglichen wird.
+        // Der Effekt hängt nur am Player, solange angeglichen oder der Klang geregelt wird.
         public bool Leveling;
         public Track? Track;
     }

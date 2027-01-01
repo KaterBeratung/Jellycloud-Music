@@ -4,7 +4,8 @@ using Windows.Foundation.Collections;
 
 namespace JellycloudMusic;
 
-// Lautstärke angleichen: die Messwerte des Servers holen und als Verstärkung an den Audioeffekt geben.
+// Lautstärke angleichen: die Messwerte des Servers holen und als Verstärkung an den Audioeffekt geben. Derselbe
+// Effekt trägt den Equalizer; er hängt am Player, sobald eines von beiden gebraucht wird.
 public sealed partial class MainWindow
 {
     // Die Klasse aus Native\Loudness.cpp.
@@ -42,17 +43,20 @@ public sealed partial class MainWindow
     {
         var target = on ?? deck;
         target.Track = track;
-        if (!settings.NormalizeVolume)
+        if (!settings.NormalizeVolume && !Equalizing)
         {
             if (target.Leveling) target.Player.RemoveAllEffects();
             target.Leveling = false;
             return;
         }
         target.Levels.Remove("from");
-        target.Levels["gain"] = LevelFor(track);
+        target.Levels["gain"] = GainFor(track);
         target.Levels["title"] = turn;
+        SetEqualizer(target);
         AttachLeveling(target);
     }
+
+    private double GainFor(Track track) => settings.NormalizeVolume ? LevelFor(track) : 0;
 
     private void AttachLeveling(Deck target)
     {
@@ -87,10 +91,11 @@ public sealed partial class MainWindow
 
     private void SwitchLeveling(Deck target, Track track)
     {
-        if (target.Leveling) { target.Levels["gain"] = LevelFor(track); return; }
+        if (target.Leveling) { target.Levels["gain"] = GainFor(track); return; }
         target.Levels["from"] = 0d;
-        target.Levels["gain"] = LevelFor(track);
+        target.Levels["gain"] = GainFor(track);
         target.Levels["title"] = turn;
+        SetEqualizer(target);
         AttachLeveling(target);
     }
 

@@ -462,6 +462,13 @@
           <TextBlock x:Name="CrossfadeText" Text="{local:Tr De='Aus'}" Width="48" TextAlignment="Right" VerticalAlignment="Center"/>
          </StackPanel>
         </Grid>
+        <Button Click="OpenEqualizer" MinHeight="62" Margin="-8,0" Padding="8,0" CornerRadius="16" Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Equalizer">
+         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14">
+          <StackPanel VerticalAlignment="Center"><TextBlock Text="Equalizer"/><TextBlock Text="{local:Tr De='Klang mit zehn Bändern und Voreinstellungen'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+          <TextBlock x:Name="EqualizerName" Grid.Column="1" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+          <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12"/>
+         </Grid>
+        </Button>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
          <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Einschlaf-Timer'}"/><TextBlock Text="{local:Tr De='Hält die Wiedergabe nach der gewählten Zeit an'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
          <ComboBox x:Name="SleepBox" Grid.Column="1" Width="190" VerticalAlignment="Center" SelectionChanged="SleepChanged" AutomationProperties.Name="{local:Tr De='Einschlaf-Timer'}"/>

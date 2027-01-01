@@ -427,6 +427,95 @@ chosen.Expect(Playing("a", false, "t9"), tick, TimeSpan.FromSeconds(15));
 Check(woken.Toggle(tick) == "play" && woken.Active && chosen.Active && chosen.Expecting(tick.AddSeconds(14)), "Von hier gestartet oder dorthin gewechselt ist aktiv");
 Check(Device.Mirrored([Playing("a", true)], null, false, idle: true)?.Id == "a" && Device.Mirrored([Playing("a", true), Playing("b", false)], null, false, idle: true)?.Id == "b"
     && Device.Mirrored([], null, false, idle: true) == null, "Ohne eigenen Titel auch ein pausiertes Gerät zeigen");
+// ---------- Equalizer ----------
+var choices = Equalizer.Choices(null);
+Check(Equalizer.Bands.Length == 10 && choices.Length == 22 && !choices.Contains("custom") && Equalizer.Choices(new double[10])[1] == "custom"
+    && Equalizer.Choices(new double[10]).All(id => Equalizer.Gains(id, null).Length == 10 && Equalizer.Gains(id, null).All(g => g == Equalizer.Snap(g)))
+    && Equalizer.Gains("rnb", null) is [3, 7, 5.5, 1.5, -2, -1.5, 2, 2.5, 3, 3.5], "Equalizer: 22 Voreinstellungen, „Eigene“ erst mit eigenen Werten");
+Check(Equalizer.Snap(3.24) == 3 && Equalizer.Snap(3.25) == 3.5 && Equalizer.Snap(-20) == -12 && Equalizer.Snap(double.NaN) == 0
+    && Equalizer.Clean([1, 2]) == null && Equalizer.Clean(null) == null, "Equalizer: Werte in halben Schritten zwischen -12 und 12");
+var sound = new Settings { EqualizerPreset = "rock" };
+Check(!sound.DragEqualizer(0, 5) && sound.EqualizerPreset == "rock" && sound.DragEqualizer(9, -1) && sound.EqualizerPreset == "custom"
+    && sound.EqualizerOwn is [5, 4, 3, 1.5, -0.5, -1, 0.5, 2.5, 3.5, -1] && Equalizer.Gains("rock", null)[9] == 4.5, "Equalizer: Ziehen macht aus der Kurve „Eigene“");
+sound.EqualizerPreset = "jazz";
+Check(sound.EqualizerGains()[0] == 4 && sound.EqualizerOwn![0] == 5, "Equalizer: die eigenen Werte bleiben beim Wechsel der Voreinstellung");
+var soundFile = Path.Combine(Path.GetTempPath(), "jellycloud-eq-" + Guid.NewGuid().ToString("N") + ".json");
+try
+{
+    sound.EqualizerPreset = "custom";
+    var reloaded = sound.Save(soundFile) ? Settings.Load(soundFile) : new();
+    Check(reloaded.EqualizerPreset == "custom" && reloaded.EqualizerGains().SequenceEqual(sound.EqualizerGains()), "Equalizer: Wahl und eigene Werte überstehen den Neustart");
+    new Settings { EqualizerPreset = "custom" }.Save(soundFile);
+    var nothingOwn = Settings.Load(soundFile).EqualizerPreset;
+    new Settings { EqualizerPreset = "gibtsnicht", EqualizerOwn = [99, 0.2, 0, 0, 0, 0, 0, 0, 0, -99] }.Save(soundFile);
+    var odd = Settings.Load(soundFile);
+    Check(nothingOwn == "off" && odd.EqualizerPreset == "off" && odd.EqualizerOwn is [12, 0, 0, 0, 0, 0, 0, 0, 0, -12], "Equalizer: Unbrauchbares in der Datei zählt nicht");
+}
+finally { File.Delete(soundFile); }
+
+// Der Filter selbst, mit Testtönen durch den Audioeffekt gemessen.
+static float[] Tone(double hertz, double amplitude, int rate, double seconds) =>
+    Enumerable.Range(0, (int)(rate * seconds)).Select(i => (float)(amplitude * Math.Sin(2 * Math.PI * hertz * i / rate))).ToArray();
+static float[] Filtered(double[] gains, float[] input, int rate)
+{
+    var effect = Dsp.Create((uint)rate, 1);
+    Dsp.Set(effect, gains, 1);
+    var output = (float[])input.Clone();
+    Dsp.Process(effect, output, (uint)output.Length);
+    Dsp.Destroy(effect);
+    return output;
+}
+// Pegel gegenüber dem Eingang in dB, aus der zweiten Hälfte, wenn die Filter eingeschwungen sind.
+static double Gained(double[] gains, double hertz, int rate = 48000)
+{
+    var input = Tone(hertz, 0.05, rate, 1.5);
+    static double Level(float[] samples) => Math.Sqrt(samples.Skip(samples.Length / 2).Sum(s => (double)s * s));
+    return 20 * Math.Log10(Level(Filtered(gains, input, rate)) / Level(input));
+}
+static double[] Only(int band, double decibels) => Enumerable.Range(0, 10).Select(i => i == band ? decibels : 0).ToArray();
+foreach (var rate in new[] { 48000, 44100 })
+{
+    var off = Enumerable.Range(0, 10).Select(i => (Up: Gained(Only(i, 6), Equalizer.Bands[i], rate) - 6, Down: Gained(Only(i, -12), Equalizer.Bands[i], rate) + 12))
+        .SelectMany(m => new[] { Math.Abs(m.Up), Math.Abs(m.Down) }).Max();
+    Check(off < 0.05, $"Equalizer: +6 und -12 dB am Regler sind es auch auf der Frequenz ({rate} Hz, größte Abweichung {off:0.000} dB)");
+}
+// Güte 1,41: eine Oktave daneben bleiben von +12 dB nur wenige, weit weg praktisch nichts.
+double near_ = Gained(Only(5, 12), 2000), far = Gained(Only(5, 12), 62.5), beside = Gained(Only(5, 12), 500);
+Check(near_ is > 2 and < 6 && beside is > 2 and < 6 && Math.Abs(far) < 0.1, $"Equalizer: Breite der Bänder ({beside:0.00} / {near_:0.00} / {far:0.00} dB)");
+var noise = new Random(7);
+var random = Enumerable.Range(0, 48000).Select(_ => (float)(noise.NextDouble() * 2 - 1)).ToArray();
+Check(Filtered(new double[10], random, 48000).SequenceEqual(random), "Equalizer: alles 0 lässt den Ton bitgenau, auch bei voller Aussteuerung");
+var loud = Filtered(Only(5, 12), Tone(1000, 0.9, 48000, 1), 48000);
+Check(loud.Max(Math.Abs) <= 0.9801f && loud.Skip(24000).Max(Math.Abs) > 0.97f, "Equalizer: der Begrenzer hält die Spitzen bei 0,98");
+{
+    // Nach einer lauten Stelle kommt die Lautstärke über etwa eine halbe Sekunde zurück.
+    var effect = Dsp.Create(48000, 1);
+    Dsp.Set(effect, Only(0, 0.5), 1);
+    float[] burst = [2f], quiet = new float[48000 * 3];
+    Array.Fill(quiet, 0.5f);
+    Dsp.Process(effect, burst, 1);
+    Dsp.Set(effect, new double[10], 1);
+    Dsp.Process(effect, quiet, (uint)quiet.Length);
+    Dsp.Destroy(effect);
+    double atOnce = quiet[0] / 0.5, halfBack = quiet[24000] / 0.5, allBack = quiet[^1] / 0.5;
+    Check(atOnce < 0.5 && halfBack > 0.65 && halfBack < 0.9 && allBack > 0.99, $"Equalizer: der Begrenzer geht sofort leiser und kommt weich zurück ({atOnce:0.00} / {halfBack:0.00} / {allBack:0.00})");
+}
+{
+    // Beim Ziehen folgen die Bänder höchstens mit 60 dB je Sekunde.
+    var effect = Dsp.Create(48000, 2);
+    Dsp.Set(effect, Only(3, 12), 0);
+    var block = new float[4800 * 2];
+    Dsp.Process(effect, block, 4800);
+    var tenth = Dsp.Band(effect, 3);
+    Dsp.Process(effect, block, 4800);
+    var fifth = Dsp.Band(effect, 3);
+    Dsp.Process(effect, block, 4800);
+    Check(Math.Abs(tenth - 6) < 0.05 && Math.Abs(fifth - 12) < 0.05 && Dsp.Band(effect, 3) == 12, $"Equalizer: Änderungen gleiten mit 60 dB je Sekunde ({tenth:0.00} dB nach 0,1 s)");
+    Dsp.Destroy(effect);
+}
+// Bei niedriger Abtastrate fallen Bänder nahe ihrer Hälfte weg.
+var narrow = Tone(7000, 0.05, 22050, 0.5);
+Check(Filtered(Only(9, 12), narrow, 22050).SequenceEqual(narrow), "Equalizer: Bänder über 0,45 mal der Abtastrate bleiben aus");
 // Vor und Zurück auf einem anderen Gerät: Der erwartete Titel steht sofort da.
 PlayerSession On(string track, double at = 10, bool paused = false, string name = "iPhone", int index = -1, params string[] queue)
 {
@@ -2919,4 +3008,18 @@ sealed class Torn(byte[] bytes, int after) : MemoryStream(bytes, false)
 {
     // MemoryStream leitet die Span-Varianten einer Unterklasse auf Read(byte[]) um; deshalb nur diese überschreiben.
     public override int Read(byte[] buffer, int offset, int count) => Position >= after ? throw new IOException("abgerissen") : base.Read(buffer, offset, (int)Math.Min(count, after - Position));
+}
+static class Dsp
+{
+    private const string Library = "JellycloudLoudness.dll";
+    [System.Runtime.InteropServices.DllImport(Library, EntryPoint = "JcEqualizerCreate", CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
+    public static extern IntPtr Create(uint rate, uint channels);
+    [System.Runtime.InteropServices.DllImport(Library, EntryPoint = "JcEqualizerSet", CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
+    public static extern void Set(IntPtr equalizer, double[] bands, int atOnce);
+    [System.Runtime.InteropServices.DllImport(Library, EntryPoint = "JcEqualizerProcess", CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
+    public static extern void Process(IntPtr equalizer, [System.Runtime.InteropServices.In, System.Runtime.InteropServices.Out] float[] samples, uint frames);
+    [System.Runtime.InteropServices.DllImport(Library, EntryPoint = "JcEqualizerBand", CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
+    public static extern double Band(IntPtr equalizer, int band);
+    [System.Runtime.InteropServices.DllImport(Library, EntryPoint = "JcEqualizerDestroy", CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
+    public static extern void Destroy(IntPtr equalizer);
 }
