@@ -986,6 +986,37 @@ using (var listed = JsonDocument.Parse(File.ReadAllText(Path.Combine(licenses, "
     Check(parts.SelectMany(x => x.Items("texts")).All(t => File.Exists(Path.Combine(licenses, t.Str("file")))), "Jeder genannte Lizenztext liegt bei");
 }
 
+// Versionshinweise im Update-Dialog: gesetzt statt mit Markdown-Zeichen.
+{
+    // Je Block eine Zeile: Art, dann die Stücke; *fett*, /kursiv/, `Code`, Link als <Text|Adresse>.
+    static string Shown(string markdown) => string.Join("\n", ReleaseNotes.Parse(markdown).Select(b =>
+        (b.Kind == ReleaseNotes.Kind.Heading ? $"H{b.Level} " : b.Kind == ReleaseNotes.Kind.Item ? $"{new string('>', b.Level)}{b.Mark} " : "")
+        + string.Concat(b.Spans.Select(s =>
+        {
+            var text = s.Code ? $"`{s.Text}`" : s.Text;
+            if (s.Link != null) text = $"<{text}|{s.Link.OriginalString}>";
+            if (s.Italic) text = $"/{text}/";
+            return s.Bold ? $"*{text}*" : text;
+        }))));
+    Check(Shown("**Deutsch**\r\n\r\n- Behoben: eins\r\n- Besser: zwei\r\n\r\n**Schließt sich die App?** Lade `Jellycloud-Music-Setup.exe` herunter.\r\n")
+        == "*Deutsch*\n• Behoben: eins\n• Besser: zwei\n*Schließt sich die App?* Lade `Jellycloud-Music-Setup.exe` herunter.",
+        "Hinweise: fett, Liste und Code ohne Zeichen");
+    Check(Shown("## Neu ##\nText\n\n1. erstens\n2) zweitens\n   geht weiter\n  * darunter\n\n---\n<!-- weg -->\n> Zitat")
+        == "H2 Neu\nText\n1. erstens\n2. zweitens geht weiter\n>• darunter\nZitat", "Hinweise: Überschriften, Nummern, Einrückung");
+    Check(Shown("[Seite](https://example.org/a_(b)) und https://example.org/x_y_z. <https://example.org> ![Bild](https://example.org/i.png) [lokal](file:///c:/x)")
+        == "<Seite|https://example.org/a_(b)> und <https://example.org/x_y_z|https://example.org/x_y_z>. <https://example.org|https://example.org> Bild lokal",
+        "Hinweise: Links nur ins Web");
+    Check(Shown("*schräg*, __dick__, **dick mit `Code` und *schräg***, mein_datei_name, 2 * 3 * 4, **offen, \\*Stern\\*, `a**b`")
+        == "/schräg/, *dick*, *dick mit **`Code`** und **/schräg/*, mein_datei_name, 2 * 3 * 4, **offen, *Stern*, `a**b`",
+        "Hinweise: Zeichen ohne Gegenstück bleiben Text");
+    Check(Shown("eins\nzwei\n\n```\n**roh**\n  zwei\n```") == "eins\nzwei\n`**roh**\n  zwei`", "Hinweise: Umbrüche und Codeblock");
+    var root = new DirectoryInfo(AppContext.BaseDirectory);
+    while (root != null && !File.Exists(Path.Combine(root.FullName, "RELEASE_NOTES.md"))) root = root.Parent;
+    var notes = ReleaseNotes.Parse(File.ReadAllText(Path.Combine(root!.FullName, "RELEASE_NOTES.md")));
+    Check(notes.Count(b => b.Kind == ReleaseNotes.Kind.Item) >= 2 && notes.SelectMany(b => b.Spans).All(s => !s.Text.Contains("**") && !s.Text.Contains('`')),
+        "Hinweise: die aktuellen Versionshinweise ohne Markdown-Zeichen");
+}
+
 // Discord-Status, gegen eine Attrappe mit eigenem Pipe-Namen: Ein laufendes Discord bleibt unberührt.
 var noon = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 var known = new Track("t1", "Lied", "Wer", "Platte", 200, true) { File = "Musik/lied.mp3" };

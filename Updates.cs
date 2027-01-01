@@ -83,10 +83,13 @@ public sealed partial class MainWindow
     {
         if (updates == null || available is not { } update || installing) return;
         var notes = update.TargetFullRelease.NotesMarkdown?.Trim();
-        var text = Lang.T("Die App lädt das Update und startet danach neu. Eine laufende Wiedergabe wird beendet.");
-        if (!string.IsNullOrEmpty(notes)) text = notes + "\n\n" + text;
-        var dialog = NewDialog(Lang.F("Version {0} installieren", update.TargetFullRelease.Version),
-            Scrolling(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, 320));
+        var content = new StackPanel { Spacing = 20 };
+        if (!string.IsNullOrEmpty(notes)) content.Children.Add(NotesView(notes));
+        content.Children.Add(new TextBlock { Text = Lang.T("Die App lädt das Update und startet danach neu. Eine laufende Wiedergabe wird beendet."), TextWrapping = TextWrapping.Wrap });
+        var view = Scrolling(content, 320);
+        // Ein Link in den Hinweisen zieht den Fokus nicht auf sich: Er bleibt auf „Installieren“.
+        view.Tag = FocusDefault;
+        var dialog = NewDialog(Lang.F("Version {0} installieren", update.TargetFullRelease.Version), view);
         dialog.PrimaryButtonText = Lang.T("Installieren");
         dialog.CloseButtonText = Lang.T("Später");
         dialog.DefaultButton = ContentDialogButton.Primary;
