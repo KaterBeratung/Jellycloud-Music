@@ -14,8 +14,8 @@ public sealed partial class MainWindow
     private sealed record View(string Nav, Func<PageKit, Task> Build, bool NeedsServer = true);
 
     private sealed record Tile(string Title, string Subtitle, string? Image, Func<Task> Open,
-        Func<Task>? Play = null, bool Round = false, bool OnServer = false, FrameworkElement? Line = null, Track? Art = null,
-        PickedList? Drawn = null, (string Label, string Glyph, Func<Task> Run)[]? Context = null, MixStyle? Style = null);
+        bool Round = false, bool OnServer = false, FrameworkElement? Line = null, Track? Art = null,
+        PickedList? Drawn = null, (string Label, string Glyph, Func<Task> Run)[]? Context = null, MixStyle? Style = null, NetList? Net = null);
 
     private sealed class PageKit(MainWindow window, StackPanel panel, Downtify? api, CancellationToken token)
     {
@@ -469,11 +469,14 @@ public sealed partial class MainWindow
             var picture = tile.Drawn is { } list ? new Border { Width = CardCover, Height = CardCover, Child = PickedCover(list, CardCover) }
                 : tile.Style is { } style ? new Border { Width = CardCover, Height = CardCover, Child = MixCover(style, CardCover) }
                 : (Border)(tile.Art is { } own ? Cover(own, tile.Title, CardCover) : Cover(tile.Image, tile.Title, CardCover, tile.Round));
+            // Listen aus dem Netz bringen Play-Knopf und Menü selbst mit.
+            Action? play = tile.Net is { } net ? () => window.Run(() => window.PlayNet(net)) : null;
             var card = window.CardShell(picture, tile.Round, tile.Title + ", " + tile.Subtitle + (tile.OnServer ? Lang.T(", auf deinem Server") : ""),
-                () => window.Run(tile.Open), tile.Play is { } start ? () => window.Run(start) : null, tile.Title, tile.OnServer);
+                () => window.Run(tile.Open), play, tile.Title, tile.OnServer);
             card.Children.Add(new TextBlock { Text = tile.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0) });
             if (tile.Line is { } line) card.Children.Add(line);
             else card.Children.Add(new TextBlock { Text = tile.Subtitle, FontSize = 13, Foreground = Muted, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (tile.Net is { } menuFor) window.Attach(menuFor, card);
             if (tile.Context is { } entries)
                 card.ContextRequested += (_, e) =>
                 {

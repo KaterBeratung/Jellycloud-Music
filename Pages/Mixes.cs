@@ -308,9 +308,7 @@ public sealed partial class MainWindow
     private void AddCharts(StackPanel host)
     {
         if (server is not { LibraryOnly: false } || offlineMode) return;
-        host.Children.Add(CardRow("Top 100", Charts.Select(chart => (FrameworkElement)CoverCard(chart.Name, MixCovers.Chart(chart),
-            () => Open(TopView(chart, Nav)),
-            () => Run(() => PlayRows(api => TopRows(api, chart.Url, lifetime.Token), chart.Name, () => TopView(chart, Nav)))))));
+        host.Children.Add(CardRow("Top 100", Charts.Select(chart => (FrameworkElement)CoverCard(ChartNet(chart, () => Nav), MixCovers.Chart(chart)))));
 
         host.Children.Add(CardRow(Lang.T("Genre-Mixe"), GenreCards(() => Nav)));
     }
@@ -321,20 +319,10 @@ public sealed partial class MainWindow
         var names = Genres.Concat(settings.Genres).Distinct(StringComparer.OrdinalIgnoreCase);
         var cards = names.Select(genre =>
         {
-            var card = CoverCard(genre + "-Mix", MixCovers.Genre(genre),
-                () => Open(GenreView(genre, nav())),
-                () => Run(() => PlayRows(api => GenreRows(api, genre, lifetime.Token), genre + "-Mix", () => GenreView(genre, nav()))));
-            if (!Genres.Contains(genre, StringComparer.OrdinalIgnoreCase))
-            {
-                card.ContextRequested += (_, e) =>
-                {
-                    e.Handled = true;
-                    var menu = new MenuFlyout();
-                    menu.Items.Add(Entry(Lang.T("Genre entfernen"), "\uE74D", () => RemoveGenre(genre)));
-                    menu.ShowAt(card);
-                };
-                ToolTipService.SetToolTip(card, Lang.T("Rechtsklick: Genre entfernen"));
-            }
+            // Entfernen lässt sich nur, was selbst hinzugefügt wurde.
+            var own = !Genres.Contains(genre, StringComparer.OrdinalIgnoreCase);
+            var card = CoverCard(GenreNet(genre, nav, own), MixCovers.Genre(genre));
+            if (own) ToolTipService.SetToolTip(card, Lang.T("Rechtsklick: Genre entfernen"));
             return (FrameworkElement)card;
         }).ToList();
         var plus = new Border
@@ -354,8 +342,27 @@ public sealed partial class MainWindow
     // Welcher Reiter leuchtet: der, von dem aus man kommt.
     private string Nav => page == "Lists" || page == "View" && current?.Nav == "Lists" ? "Lists" : "Home";
 
-    private StackPanel CoverCard(string title, MixStyle style, Action open, Action play) =>
-        CardShell(new Border { Width = CardCover, Height = CardCover, Child = MixCover(style, CardCover) }, false, title, open, play, title);
+    private StackPanel CoverCard(NetList list, MixStyle style)
+    {
+        var card = CardShell(new Border { Width = CardCover, Height = CardCover, Child = MixCover(style, CardCover) }, false, list.Name,
+            () => Open(list.Page()), () => Run(() => PlayNet(list)), list.Name);
+        Attach(list, card);
+        return card;
+    }
+
+    private NetList ChartNet(ChartList chart, Func<string> nav) => new(chart.Name,
+        api => TopRows(api, chart.Url, lifetime.Token), () => DownloadLink(chart.Url, chart.Name, ownName: true),
+        () => TopView(chart, nav()), chart.Url);
+
+    private NetList GenreNet(string genre, Func<string> nav, bool own)
+    {
+        var name = genre + "-Mix";
+        NetList list = null!;
+        list = new(name, api => GenreRows(api, genre, lifetime.Token),
+            () => WithRows(list, rows => Download(rows, Dated(name), Dated(name))), () => GenreView(genre, nav()),
+            Remove: own ? (Lang.T("Genre entfernen"), () => { RemoveGenre(genre); return Task.CompletedTask; }) : null);
+        return list;
+    }
 
     private async Task AddGenre()
     {
@@ -378,16 +385,6 @@ public sealed partial class MainWindow
     {
         RefreshView();
         if (page == "View") genresChanged?.Invoke();
-    }
-
-    private async Task PlayRows(Func<Downtify, Task<CatalogEntry[]>> load, string name, Func<View> reopen)
-    {
-        if (server is not { } api) return;
-        Message(Notice, Lang.T("Wird geladen …"));
-        var rows = await FindOnServer(await load(api), lifetime.Token);
-        if (api != server) return;
-        Message(Notice, rows.Length == 0 ? Lang.T("Dazu wurde nichts gefunden.") : "");
-        PlayEntries(rows, queue.Shuffle ? -1 : 0, name, () => Open(reopen()));
     }
 
     private async Task<CatalogEntry[]> TopRows(Downtify api, string url, CancellationToken ct) =>

@@ -33,18 +33,13 @@ public sealed partial class MainWindow
     {
         var top = TopArtists(tracks).Take(2).Select(g => g.Key).ToArray();
         var title = "Mix · " + name;
+        NetList list = null!;
+        list = new(title, api => MixRows(api, name, tracks),
+            () => WithRows(list, rows => Download(rows, title, playlist: title)), () => MixView(name, tracks),
+            Loading: Lang.T("Mix wird zusammengestellt …"));
         return new Tile(title, string.Join(", ", top), null,
-            () => { Open(MixView(name, tracks)); return Task.CompletedTask; },
-            async () =>
-            {
-                if (server is not { } api) return;
-                Message(Notice, Lang.T("Mix wird zusammengestellt …"));
-                var rows = await MixRows(api, name, tracks);
-                if (api != server) return;
-                Message(Notice, rows.Length == 0 ? Lang.T("Dazu wurde nichts Passendes gefunden.") : "");
-                PlayEntries(rows, queue.Shuffle ? -1 : 0, title, () => Open(MixView(name, tracks)));
-            },
-            Line: ByLine(top, library: true), Art: tracks[0]);
+            () => { Open(list.Page()); return Task.CompletedTask; },
+            Line: ByLine(top, library: true), Art: tracks[0], Net: list);
     }
 
     // Zu ein paar Titeln verschiedener Künstler aus der Playlist ähnliche suchen und reihum mischen.

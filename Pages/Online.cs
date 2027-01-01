@@ -142,9 +142,9 @@ public sealed partial class MainWindow
         var kind = album.Str("release_type");
         var names = album.Strings("artists") is { Length: > 0 } list && album.Str("artist").Length == 0 ? list : Names(by);
         return new Tile(name, string.Join(" · ", new[] { by, year, kind }.Where(x => x.Length > 0)), album.Str("cover_url"),
-            () => { Open(LinkView(url)); return Task.CompletedTask; },
-            async () => await PlayLink(url, name), OnServer: OnServer(name, by, kind),
-            Line: names.Length > 0 ? ByLine(names, rest: string.Join(" · ", new[] { year, kind }.Where(x => x.Length > 0))) : null);
+            () => { Open(LinkView(url)); return Task.CompletedTask; }, OnServer: OnServer(name, by, kind),
+            Line: names.Length > 0 ? ByLine(names, rest: string.Join(" · ", new[] { year, kind }.Where(x => x.Length > 0))) : null,
+            Net: LinkList(url, name));
     }
 
     private bool InLibraryAlbum(string name, string artist)
@@ -173,19 +173,8 @@ public sealed partial class MainWindow
         var name = list.Str("name");
         var artist = list.Str("artist");
         return new Tile(name, list.Str("owner", artist), list.Str("cover_url"),
-            () => { Open(LinkView(url)); return Task.CompletedTask; }, async () => await PlayLink(url, name),
-            Line: artist.Length > 0 ? ByLine([artist]) : null);
-    }
-
-    private async Task PlayLink(string url, string name)
-    {
-        if (server is not { } api) return;
-        Message(Notice, Lang.T("Wird geladen …"));
-        var data = await api.Get("api/url/resolve?url=" + Downtify.Q(url), lifetime.Token);
-        if (api != server) return;
-        var rows = await FindOnServer(Listed(url, Entries(data.Items("tracks"))), lifetime.Token);
-        Message(Notice);
-        PlayEntries(rows, queue.Shuffle ? -1 : 0, name, () => Open(LinkView(url)));
+            () => { Open(LinkView(url)); return Task.CompletedTask; },
+            Line: artist.Length > 0 ? ByLine([artist]) : null, Net: LinkList(url, name));
     }
 
     // ---------- Suchfeld ----------
@@ -270,9 +259,9 @@ public sealed partial class MainWindow
 
     private Tile ChartTile(ChartList chart)
     {
-        View Page() => TopView(chart, "Discover");
-        return new Tile(chart.Name, "Deezer", null, () => { Open(Page()); return Task.CompletedTask; },
-            () => PlayRows(api => TopRows(api, chart.Url, lifetime.Token), chart.Name, Page), Style: MixCovers.Chart(chart));
+        var list = ChartNet(chart, () => "Discover");
+        return new Tile(chart.Name, "Deezer", null, () => { Open(list.Page()); return Task.CompletedTask; },
+            Style: MixCovers.Chart(chart), Net: list);
     }
 
     // Die Genre-Mixe mit dem Plus. Kommt ein Genre dazu oder geht eines, baut sich nur diese Reihe neu.
@@ -335,7 +324,7 @@ public sealed partial class MainWindow
     {
         var count = list.Tracks == 1 ? Lang.T("1 Titel") : list.Tracks + Lang.T(" Titel");
         return new Tile(list.Name, list.Owner.Length > 0 ? count + " · " + list.Owner : count, list.Cover,
-            () => { Open(LinkView(list.Url)); return Task.CompletedTask; }, async () => await PlayLink(list.Url, list.Name));
+            () => { Open(LinkView(list.Url)); return Task.CompletedTask; }, Net: LinkList(list.Url, list.Name));
     }
 
     // ---------- Album, Playlist oder Künstler aus einem Link ----------

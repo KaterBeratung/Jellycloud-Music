@@ -68,25 +68,15 @@ public sealed partial class MainWindow
     // ---------- Kacheln ----------
 
     private Tile SavedTile(SavedLink link) => new(link.Name.Length > 0 ? link.Name : Lang.T("Ohne Namen"), OnlineLinks.Service(link.Url), link.Cover,
-        () => { Open(LinkView(link.Url)); return Task.CompletedTask; }, () => PlayLink(link.Url, link.Name),
-        Context:
-        [
-            (Lang.T("Abspielen"), "\uE768", () => PlayLink(link.Url, link.Name)),
-            (Icons.ServerText, Icons.ToServer, () => DownloadLink(link.Url, link.Name)),
-            (Lang.T("Entfernen"), "\uE74D", () => ChangeSaved(shelf => shelf.Remove(link.Url, lifetime.Token)))
-        ]);
+        () => { Open(LinkView(link.Url)); return Task.CompletedTask; },
+        Net: LinkList(link.Url, link.Name) with { Remove = (Lang.T("Entfernen"), () => ChangeSaved(shelf => shelf.Remove(link.Url, lifetime.Token))) });
 
     private Tile PickedTile(PickedList list) => new(list.Name, list.Service, null,
-        () => { Open(LinkView(list.Url)); return Task.CompletedTask; }, () => PlayLink(list.Url, list.Name),
-        Drawn: list,
-        Context:
-        [
-            (Lang.T("Abspielen"), "\uE768", () => PlayLink(list.Url, list.Name)),
-            (Icons.ServerText, Icons.ToServer, () => DownloadLink(list.Url, list.Name))
-        ]);
+        () => { Open(LinkView(list.Url)); return Task.CompletedTask; },
+        Drawn: list, Net: LinkList(list.Url, list.Name));
 
-    // Wie „Alles laden“ auf der Seite der Liste.
-    private async Task DownloadLink(string url, string name)
+    // Wie „Alles laden“ auf der Seite der Liste. ownName: Die Playlist heißt wie die Karte, nicht wie beim Dienst.
+    private async Task DownloadLink(string url, string name, bool ownName = false)
     {
         if (server is not { } api) return;
         Message(Notice, Lang.T("Wird geladen …"));
@@ -94,7 +84,7 @@ public sealed partial class MainWindow
         if (api != server) return;
         var rows = Listed(url, Entries(data.Items("tracks")));
         Message(Notice, rows.Length == 0 ? Lang.T("Unter diesem Link wurden keine Titel gefunden.") : "");
-        var (title, cover) = (data.Str("name", name), data.Str("cover_url"));
+        var (title, cover) = (ownName ? name : data.Str("name", name), data.Str("cover_url"));
         if (data.Str("kind") == "album") await Download(rows, title, asAlbum: true);
         else await Download(rows, title, title, cover.Length > 0 ? cover : null, url);
     }

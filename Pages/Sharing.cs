@@ -72,14 +72,15 @@ public sealed partial class MainWindow
     }
 
     // Titel für Titel mit Link. Ist Deezer nicht erreichbar, kommt der Rest ohne.
-    private async Task ShareText(Shelf item)
+    private Task ShareText(Shelf item) => item.List is { } list ? ShareLines(list.Title, Arranged(item)) : Task.CompletedTask;
+
+    private async Task ShareLines(string title, Track[] tracks)
     {
-        if (collecting || item.List is not { } list) return;
+        if (collecting) return;
         collecting = true;
         try
         {
-            var tracks = Arranged(item);
-            var text = new StringBuilder(list.Title).Append(" · ").AppendLine(tracks.Length == 1 ? Lang.T("1 Titel") : tracks.Length + Lang.T(" Titel"));
+            var text = new StringBuilder(title).Append(" · ").AppendLine(tracks.Length == 1 ? Lang.T("1 Titel") : tracks.Length + Lang.T(" Titel"));
             var found = 0;
             var reachable = true;
             for (var i = 0; i < tracks.Length; i++)
