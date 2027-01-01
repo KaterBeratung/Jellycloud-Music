@@ -488,7 +488,7 @@ Check(Filtered(new double[10], random, 48000).SequenceEqual(random), "Equalizer:
 var loud = Filtered(Only(5, 12), Tone(1000, 0.9, 48000, 1), 48000);
 Check(loud.Max(Math.Abs) <= 0.9801f && loud.Skip(24000).Max(Math.Abs) > 0.97f, "Equalizer: der Begrenzer hält die Spitzen bei 0,98");
 {
-    // Nach einer lauten Stelle kommt die Lautstärke über etwa eine halbe Sekunde zurück.
+    // Nach einer lauten Stelle kommt die Lautstärke gleichmäßig zurück, um 1,0 je halbe Sekunde.
     var effect = Dsp.Create(48000, 1);
     Dsp.Set(effect, Only(0, 0.5), 1);
     float[] burst = [2f], quiet = new float[48000 * 3];
@@ -497,8 +497,10 @@ Check(loud.Max(Math.Abs) <= 0.9801f && loud.Skip(24000).Max(Math.Abs) > 0.97f, "
     Dsp.Set(effect, new double[10], 1);
     Dsp.Process(effect, quiet, (uint)quiet.Length);
     Dsp.Destroy(effect);
-    double atOnce = quiet[0] / 0.5, halfBack = quiet[24000] / 0.5, allBack = quiet[^1] / 0.5;
-    Check(atOnce < 0.5 && halfBack > 0.65 && halfBack < 0.9 && allBack > 0.99, $"Equalizer: der Begrenzer geht sofort leiser und kommt weich zurück ({atOnce:0.00} / {halfBack:0.00} / {allBack:0.00})");
+    // Eine Spitze von 2,0 (durch das Band kaum verändert) drückt auf knapp 0,49; nach 0,1 s sind 0,2 davon zurück.
+    double atOnce = quiet[0] / 0.5, tenth = quiet[4800] / 0.5, quarter = quiet[12000] / 0.5, halfSecond = quiet[24000] / 0.5;
+    Check(atOnce is > 0.45 and < 0.5 && Math.Abs(tenth - atOnce - 0.2) < 0.001 && Math.Abs(quarter - atOnce - 0.5) < 0.001 && halfSecond == 1,
+        $"Equalizer: der Begrenzer geht sofort leiser und steigt gleichmäßig zurück ({atOnce:0.000} / {tenth:0.000} / {quarter:0.000} / {halfSecond:0.000})");
 }
 {
     // Beim Ziehen folgen die Bänder höchstens mit 60 dB je Sekunde.

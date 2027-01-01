@@ -11,7 +11,8 @@ struct Equalizer
     static constexpr int Bands = 10;
     static constexpr double Centres[Bands] = { 32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
     static constexpr double Q = 1.41;
-    // Darüber regelt der Begrenzer sofort leiser; zurück geht es mit dieser Zeitkonstante in Sekunden.
+    // Darüber regelt der Begrenzer sofort leiser. Zurück steigt die Verstärkung gleichmäßig, um 1,0 in dieser Zeit
+    // in Sekunden, wie in der iPhone-App: Spätestens dann ist sie wieder voll.
     static constexpr double Ceiling = 0.98, Release = 0.5;
     // Höchstens so schnell folgen die Bänder einem neuen Wert (dB je Sekunde), sonst knackt es beim Ziehen.
     static constexpr double Glide = 60;
@@ -32,7 +33,7 @@ struct Equalizer
         rate = sampleRate ? sampleRate : 48000;
         channels = count ? count : 1;
         state.assign(static_cast<size_t>(channels) * Bands * 2, 0.0);
-        recovery = 1 - std::exp(-1.0 / (Release * rate));
+        recovery = 1 / (Release * rate);
         limit = 1;
         until = 0;
         for (int band = 0; band < Bands; band++) Design(band);
@@ -107,8 +108,7 @@ struct Equalizer
             samples[channel] = static_cast<float>(value);
             peak = (std::max)(peak, std::abs(value));
         }
-        limit += (1 - limit) * recovery;
-        if (limit > 0.99999) limit = 1;
+        limit = (std::min)(1.0, limit + recovery);
         if (peak * limit > Ceiling) limit = Ceiling / peak;
         if (limit < 1)
             for (uint32_t channel = 0; channel < channels; channel++)
