@@ -26,7 +26,8 @@ const push=message=>{
   for(const socket of sockets)socket.write(Buffer.concat([head,data]));
 };
 const report=player=>{const {queue,current,...session}=player;push({type:"playback_state",session})};
-function obey(player,action){
+function obey(player,action,position){
+  if(action==="seek"){player.position=position;since.set(player.id,Date.now());return report(player)}
   const items=player.queue?.items||[], at=items.findIndex(item=>item.track_id===player.track.track_id);
   if(action==="previous"&&reached(player)>3){player.position=0;since.set(player.id,Date.now());return report(player)}
   const next=at+(action==="next"?1:-1);
@@ -130,10 +131,9 @@ const server=http.createServer(async(req,res)=>{
   // Die Geräte folgen den Befehlen, damit ein Wechsel zu sehen ist.
   const player=players.find(p=>p.id===body.id);
   if(player){
-   if(body.action==="next"||body.action==="previous")setTimeout(()=>obey(player,body.action),slow);
+   if(["next","previous","seek"].includes(body.action))setTimeout(()=>obey(player,body.action,body.position),slow);
    if(path.endsWith("/transfer")||body.action==="pause")player.paused=true;
    if(body.action==="play")player.paused=false;
-   if(body.action==="seek")player.position=body.position;
    // Ein echtes Gerät meldet die neue Lautstärke erst später; wie viel später, stellt /test/lag ein.
    if(body.action==="volume")setTimeout(()=>player.volume=body.level,lag);
    if(body.action==="load"){

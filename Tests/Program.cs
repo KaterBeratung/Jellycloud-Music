@@ -480,7 +480,12 @@ PlayerSession Pushed(string track, double at = 0, bool paused = false) => On(tra
     Check(secondPress && back.Session.Track.Id == "a", "Nochmal Zurück: der vorige Titel, auch bevor das Gerät antwortet");
     var pc = new RemoteClock(On("c", 40, name: "Windows · KI-WIN"), tick);
     pc.Skip(-1, tick);
-    Check(pc.Session.Track.Id == "b", "Die Windows-App geht immer zum vorigen Titel");
+    Check(pc.Session.Track.Id == "c" && pc.Position(tick) == 0, "Auch die Windows-App beginnt mitten im Titel erst von vorn");
+    // Wischen: erst an den Anfang, dann zurück.
+    pc = new RemoteClock(On("c", 40), tick);
+    pc.Seek(0, tick);
+    pc.Skip(-1, tick);
+    Check(pc.Session.Track.Id == "b" && pc.Position(tick) == 0, "Wischen zurück: der vorige Titel, auch mitten im laufenden");
 
     var edge = new RemoteClock(On("d", 40), tick);
     edge.Skip(1, tick);

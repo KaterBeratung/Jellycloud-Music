@@ -42,7 +42,8 @@ public sealed partial class MainWindow
         if (Math.Abs(swiped) < SwipeStep) { Motion.Shift(NowText, (float)Lean(swiped)); return; }
         swipeDone = true;
         var step = Math.Sign(swiped);
-        BarSkip(step);
+        // Wischen meint immer den Nachbarn in der Warteschlange, nie den Anfang des laufenden Titels.
+        BarSkip(step, title: true);
         // Der neue Titel kommt von der Seite, zu der er gehört.
         Motion.Enter(NowText, 0, 260, step * 32);
     }

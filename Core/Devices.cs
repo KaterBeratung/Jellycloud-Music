@@ -187,19 +187,18 @@ public sealed class RemoteClock
     public bool Changing(DateTime now) => now < skipUntil || Paused && now < settleUntil;
 
     // Vor (1) und Zurück (-1): zeigt sofort, was das Gerät gleich melden wird. Zurück geht wie am Gerät selbst
-    // nach den ersten drei Sekunden an den Anfang des Titels; die Windows-App geht immer zum vorigen.
+    // nach den ersten drei Sekunden an den Anfang des Titels.
     // Lässt sich das Ziel nicht vorhersagen, bleibt alles stehen, bis das Gerät es meldet.
     public void Skip(int step, DateTime now)
     {
         if (now >= skipUntil) { skipped.Clear(); unconfirmed = false; }
-        var restarts = step < 0 && !Session.Name.StartsWith("Windows · ", StringComparison.OrdinalIgnoreCase);
-        if (restarts && !unconfirmed && Position(now) > 3) { Seek(0, now, SkipHold); return; }
+        if (step < 0 && !unconfirmed && Position(now) > 3) { Seek(0, now, SkipHold); return; }
         var songs = Session.Queue;
         var current = Device.Nearest(songs, Session.Track.Id, Session.Index);
         var target = current + step;
         if (current < 0 || target < 0 || target >= songs.Length)
         {
-            if (restarts) Seek(0, now, SkipHold);
+            if (step < 0) Seek(0, now, SkipHold);
             return;
         }
         var song = songs[target];

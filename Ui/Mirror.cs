@@ -244,15 +244,23 @@ public sealed partial class MainWindow
         Run(() => SendRemote((api, id) => api.Command(id, action, lifetime.Token)));
     }
 
-    private void BarSkip(int step)
+    private void BarSkip(int step, bool title = false)
     {
-        if (mirror is not { } clock) { Skip(step); return; }
+        if (mirror is not { } clock) { Skip(step, title); return; }
         turn++;
+        // Zurück geht auf dem Gerät erst an den Anfang. Wer den vorigen Titel will, spult dafür vorher dorthin, wie das iPhone.
+        var rewind = title && step < 0;
+        var now = DateTime.UtcNow;
+        if (rewind) clock.Seek(0, now);
         // Der erwartete Titel steht sofort da, nicht erst mit der Antwort des Geräts.
-        clock.Skip(step, DateTime.UtcNow);
+        clock.Skip(step, now);
         ShowMirror();
         ShowTaskbar();
-        Run(() => SendRemote((api, id) => api.Command(id, step > 0 ? "next" : "previous", lifetime.Token)));
+        Run(() => SendRemote(async (api, id) =>
+        {
+            if (rewind) await api.Command(id, "seek", lifetime.Token, position: 0);
+            await api.Command(id, step > 0 ? "next" : "previous", lifetime.Token);
+        }));
     }
 
     private void RemoteVolumeChanged(object sender, RangeBaseValueChangedEventArgs e)

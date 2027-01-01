@@ -249,13 +249,32 @@ public sealed partial class MainWindow
         Motion.Enter(NowText, 10);
     }
 
-    private void Skip(int step)
+    // title: wirklich der vorige Titel (Wischen), auch mitten im laufenden.
+    private void Skip(int step, bool title = false)
     {
+        if (step < 0 && !title && Rewind()) return;
         // Auch wer am Ende weiterklickt, bekommt Neues statt wieder den ersten Titel. Sind die ähnlichen Titel noch
         // unterwegs, geht es mit ihnen weiter.
         if (step > 0 && queue.Index == queue.Items.Count - 1 && WantsAutoplay) { WaitForSimilar(atEnd: Awaiting && ranOut); return; }
         var paused = Resting;
         if (queue.Move(step, true) is { } track) StartTrack(track, paused: paused);
+    }
+
+    // Zurück wie am iPhone, ob Knopf, Taste oder Befehl eines anderen Geräts: Nach den ersten drei Sekunden
+    // geht es nur an den Anfang des Titels. Radio hat keinen.
+    private bool Rewind()
+    {
+        // Solange geladen wird, zählt die Stelle, an der es weitergehen soll. Während eines Sprungs gilt dessen Ziel:
+        // Wer erst an den Anfang spult und dann zurückgeht, will den vorigen Titel.
+        var at = loading != null ? seekAfterOpen : media == null ? 0
+            : seeking.Shown(player.PlaybackSession.Position.TotalSeconds, DateTime.UtcNow);
+        if (radio != null || at <= 3 || loading == null && !player.PlaybackSession.CanSeek) return false;
+        similarWait = null;
+        seekAfterOpen = 0;
+        if (loading == null) { EndFade(); SeekTo(0); }
+        pace.Again();
+        UpdatePlayer();
+        return true;
     }
 
     // Steht die Wiedergabe gerade, und soll sie das nach einem Titelwechsel auch?
