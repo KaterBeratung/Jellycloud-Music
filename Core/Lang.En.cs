@@ -7,6 +7,7 @@ public static partial class Lang
     {
         ["„Zuletzt gehört“ leeren"] = "Clear Recently Played",
         ["„Zuletzt gehört“ leeren?"] = "Clear Recently Played?",
+        ["Alles bisher Gehörte wird auf diesem Gerät ausgeblendet. Deine anderen Geräte behalten ihre Liste."] = "Everything heard so far is hidden on this device. Your other devices keep their list.",
         ["Die Liste auf diesem Gerät wird gelöscht."] = "The list on this device will be deleted.",
         ["„Zuletzt gehört“ ist geleert"] = "Recently Played has been cleared",
         ["Die Liste konnte nicht gelöscht werden."] = "The list could not be deleted.",

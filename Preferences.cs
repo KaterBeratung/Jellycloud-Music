@@ -118,6 +118,7 @@ public sealed partial class MainWindow
             AutoplayChanged();
         }
         settings.ReportListens = ReportSwitch.IsOn;
+        ShowRecent();
         settings.LiveActivity = LiveSwitch.IsOn;
         settings.ShowOnDiscord = DiscordSwitch.IsOn;
         settings.AutoUpdate = AutoUpdateSwitch.IsOn;

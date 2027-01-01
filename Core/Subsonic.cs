@@ -224,6 +224,42 @@ public sealed partial class Subsonic : IDisposable
         };
     }
 
+    // ---------- Zuletzt gehört ----------
+
+    private static DateTime? PlayedAt(JsonElement item) => DateTimeOffset.TryParse(Fraction().Replace(item.Str("played"), ""),
+        CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at.UtcDateTime : null;
+
+    // Die zuletzt gehörten Titel, die neuesten zuerst. null: Der Server nennt zu keinem Titel, wann er lief.
+    // known: die schon gelesenen Alben; sie werden erst neu geholt, wenn darin wieder etwas lief.
+    public async Task<RecentSong[]?> Recent(IDictionary<string, (string Stamp, RecentSong[] Songs)> known, CancellationToken ct)
+    {
+        var albums = (await Call("getAlbumList2", ct, ("type", "recent"), ("size", $"{Listened.Limit}")))
+            .Obj("albumList2").Items("album");
+        static string Stamp(JsonElement album) => album.Str("played") + "|" + album.Int("playCount");
+        var songs = new List<RecentSong>();
+        for (var next = 0; next < albums.Length;)
+        {
+            // Genug, wenn schon 60 verschiedene Lieder neuer sind als alles, was im nächsten Album liegen kann.
+            if (PlayedAt(albums[next]) is { } edge
+                && songs.Where(s => s.At >= edge).Select(SharedRecent.Key).Distinct().Count() >= Listened.Limit) break;
+            var batch = albums.Skip(next).Take(6).ToDictionary(a => a.Str("id"), Stamp);
+            next += 6;
+            var found = await InParallel(batch.Keys, async id =>
+            {
+                if (known.TryGetValue(id, out var kept) && kept.Stamp == batch[id]) return (Id: id, kept.Songs);
+                var rows = (await Call("getAlbum", ct, ("id", id))).Obj("album").Items("song");
+                return (Id: id, Songs: rows.Select(row => PlayedAt(row) is { } at && Song(row) is { } t
+                    ? new RecentSong(t.Id, t.Title, t.Artist, t.Album, at) : null).OfType<RecentSong>().ToArray());
+            }, ct);
+            foreach (var (id, heard) in found)
+            {
+                known[id] = (batch[id], heard);
+                songs.AddRange(heard);
+            }
+        }
+        return songs.Count == 0 ? null : SharedRecent.Newest(songs);
+    }
+
     // ---------- Favoriten ----------
 
     // Die zuletzt gemerkten zuerst, wie die App neue Favoriten auch selbst einreiht.

@@ -90,9 +90,13 @@ public sealed partial class Downtify : IDisposable
     private static readonly ServerFeatures SubsonicFeatures = new(Editing: true, Podcasts: false, Lyrics: true,
         LibraryOnly: true, SignedUrls: true);
 
+    // Nur in Tests: statt des Netzes.
+    private readonly HttpMessageHandler? stand;
+
     public Downtify(string address, HttpMessageHandler? handler = null)
     {
         var uri = BaseOf(address);
+        stand = handler;
         inner = handler ?? Plain();
         var transport = new Gate(inner, this);
         http = new HttpClient(transport) { BaseAddress = uri, Timeout = TimeSpan.FromSeconds(75) };

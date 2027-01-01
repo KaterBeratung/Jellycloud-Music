@@ -144,6 +144,52 @@ public sealed partial class Downtify
         ? sonic.Scrobble(id, playedAt, ct) : Write("api/discover/listens",new { trackId=id, playId, playedAt },ct);
     public Task<Job[]> Jobs(CancellationToken ct) => Send<Job[]>("api/queue",ct);
 
+    // ---------- Zuletzt gehört ----------
+
+    // Mit der Web-Sitzung einen eigenen Subsonic-Zugang anlegen. null: Subsonic ist auf dem Server ausgeschaltet.
+    public async Task<RecentAccess?> CreateRecentAccess(string name, CancellationToken ct)
+    {
+        if (!(await Get("api/auth/subsonic", ct)).Bool("enabled")) return null;
+        var made = await Post("api/auth/subsonic", new { name }, ct);
+        var (password, device) = (made.Str("password"), made.Obj("device").Str("id"));
+        if (password.Length == 0 || device.Length == 0) throw new JsonException();
+        var (token, salt) = Subsonic.Credentials(password);
+        return new(made.Str("username"), salt, token, device);
+    }
+
+    // Die zuletzt gehörten Titel laut Server. access: nur bei Downtify nötig, Subsonic hat seine Anmeldung schon.
+    public async Task<RecentSong[]?> RecentlyPlayed(RecentAccess? access,
+        IDictionary<string, (string Stamp, RecentSong[] Songs)> known, CancellationToken ct)
+    {
+        if (sonic != null) return await sonic.Recent(known, ct);
+        if (access == null) return null;
+        using var own = new Subsonic(http.BaseAddress!, access.User, access.Token, access.Salt, inner, token => VerifyAsync(token))
+            { SignedIn = true };
+        return await own.Recent(known, ct);
+    }
+
+    // Meldet eigene Zugänge ab und gibt die zurück, die der Server nicht mehr führt. Anschrift und Sitzung werden
+    // sofort festgehalten: Beim Abmelden ist diese Verbindung gleich danach geschlossen.
+    public Task<string[]> Release(string[] devices)
+    {
+        if (IsSubsonic || !SignedIn || !Verified || devices.Length == 0) return Task.FromResult<string[]>([]);
+        var (address, cookie) = (http.BaseAddress!, Current!.Web);
+        return Task.Run(async () =>
+        {
+            using var client = new HttpClient(stand ?? Plain(), stand == null) { BaseAddress = address, Timeout = TimeSpan.FromSeconds(15) };
+            client.DefaultRequestHeaders.Add("Cookie", "downtify_session=" + cookie);
+            var gone = new List<string>();
+            foreach (var id in devices)
+                try
+                {
+                    using var answer = await client.DeleteAsync("api/auth/devices/" + Q(id));
+                    if (answer.IsSuccessStatusCode || answer.StatusCode == System.Net.HttpStatusCode.NotFound) gone.Add(id);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException) { break; }
+            return gone.ToArray();
+        });
+    }
+
     public async Task<CatalogEntry[]> SearchCatalog(string q, CancellationToken ct)
     {
         if (LibraryOnly) return [];

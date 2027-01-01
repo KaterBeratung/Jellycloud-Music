@@ -26,6 +26,7 @@ public sealed partial class MainWindow
             await api.SignInWeb(api.Current.User, input[0], lifetime.Token);
             KeepSession();
             _ = SyncDeviceName(api);
+            RecentUnlocked();
         }
         if (!admin || api.Admin) return true;
         Message(Notice, Lang.T("Das darf nur ein Administrator."));

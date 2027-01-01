@@ -50,7 +50,9 @@ public static class Searches
 }
 
 // Ein gehörter Titel. Neben der Kennung steht, woran er sich wiederfindet, wenn der Server neue vergibt.
-public sealed record RecentSong(string Id, string Title, string Artist, string Album);
+// At: wann er zuletzt anlief (UTC); CountedAt: wann das Mal anlief, das zuletzt gezählt und gemeldet wurde.
+public sealed record RecentSong(string Id, string Title, string Artist, string Album, DateTime? At = null,
+    DateTime? CountedAt = null);
 
 public static class Listened
 {
@@ -62,9 +64,11 @@ public static class Listened
 
     public static RecentSong Of(Track track) => new(track.Id, track.Title, track.Artist, track.Album);
 
-    public static void Add(List<RecentSong> list, Track track)
+    public static void Add(List<RecentSong> list, Track track, DateTime? at = null)
     {
         var heard = Of(track);
+        // Ein erneutes Anspielen nimmt dem früheren, gezählten Mal nichts weg.
+        heard = heard with { At = at, CountedAt = list.FirstOrDefault(x => Alike(x, heard))?.CountedAt };
         list.RemoveAll(x => Alike(x, heard));
         list.Insert(0, heard);
         if (list.Count > Limit) list.RemoveRange(Limit, list.Count - Limit);
@@ -96,7 +100,7 @@ public static class Listened
                 // Nur umbenannt: Die Kennung stimmt noch, und Titel oder Künstler auch.
                 ?? (track != null && (Same(track.Title, heard.Title) || Same(track.Artist, heard.Artist)) ? track : null);
             if (match == null) continue;
-            list[i] = Of(match);
+            list[i] = Of(match) with { At = heard.At, CountedAt = heard.CountedAt };
             renamed = true;
             found.Add(match);
         }

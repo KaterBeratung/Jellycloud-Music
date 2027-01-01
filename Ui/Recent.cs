@@ -3,13 +3,22 @@ using Microsoft.UI.Xaml;
 
 namespace JellycloudMusic;
 
-// „Zuletzt gehört“: je Server und Benutzer auf diesem PC, auch über Neustarts, Updates und Abmeldungen hinweg.
+// „Zuletzt gehört“: je Server und Benutzer auf diesem PC, auch über Neustarts, Updates und Abmeldungen hinweg. Nennt
+// der Server selbst, was zuletzt lief, steht auf allen Geräten dieselbe Liste (Core\SharedRecent.cs).
 public sealed partial class MainWindow
 {
     private List<RecentSong> recentSongs = [];
     // Was nur diese Sitzung kennt: Titel aus dem Netz, Radio und eigene Dateien. Sie werden nicht gespeichert.
     private readonly Dictionary<string, Track> passing = new();
     private string? recentFile;
+    // Der Abgleich mit dem Server.
+    private RecentSync sync = new();
+    private string? syncFile;
+    private Dictionary<string, (string Stamp, RecentSong[] Songs)> recentAlbums = new();
+    private DateTime recentAsked;
+    private bool recentBusy, recentAgain;
+
+    private static string SyncFile(string serverId, string user) => Memory.File(SessionStore.Folder, "RecentSync", serverId, user);
 
     // Wessen Mediathek gerade offen ist; offline die des gemerkten Kontos.
     private (string Server, string User)? ListeningAccount => server?.Current is { } now ? (now.ServerId, now.User)
@@ -17,11 +26,14 @@ public sealed partial class MainWindow
 
     private void LoadRecent()
     {
-        var file = ListeningAccount is { } account ? Memory.File(SessionStore.Folder, "Recent", account.Server, account.User) : null;
+        var account = ListeningAccount;
+        var file = account is { } own ? Memory.File(SessionStore.Folder, "Recent", own.Server, own.User) : null;
         if (file == recentFile) return;
         ForgetRecent();
         recentFile = file;
-        if (file == null) return;
+        if (account is not { } now || file == null) return;
+        syncFile = SyncFile(now.Server, now.User);
+        sync = RecentSync.Load(syncFile);
         recentSongs = Memory.Load<RecentSong>(file);
         // Nach dem Update auf diese Version nicht mit leerer Liste anfangen: Für die Mixe merkte sich die App schon,
         // was zuletzt lief. Nur solange es noch nie eine Liste gab, sonst käme eine geleerte zurück.
@@ -35,15 +47,29 @@ public sealed partial class MainWindow
         passing.Clear();
         recent.Clear();
         recentFile = null;
+        sync = new();
+        syncFile = null;
+        // Ein noch laufender Abruf füllt weiter den alten Vorrat.
+        recentAlbums = new();
+        recentAsked = default;
     }
 
     private void RememberRecent(Track t)
     {
         if (t.InLibrary && !t.Id.StartsWith("radio:", StringComparison.Ordinal) && t.Id != t.LocalPath) passing.Remove(t.Id);
         else passing[t.Id] = t;
-        Listened.Add(recentSongs, t);
+        Listened.Add(recentSongs, t, started);
         SaveRecent();
         ShowRecent();
+    }
+
+    // Lang genug gehört und gemeldet: Ab jetzt kennt auch der Server dieses Mal.
+    private void CountRecent(Track t)
+    {
+        var at = recentSongs.FindIndex(s => s.Id == t.Id && s.At == started);
+        if (at < 0) return;
+        recentSongs[at] = recentSongs[at] with { CountedAt = started };
+        SaveRecent();
     }
 
     private void SaveRecent()
@@ -55,20 +81,160 @@ public sealed partial class MainWindow
     private void ShowRecent()
     {
         var found = Listened.Find(recentSongs, library, out var renamed, passing);
+        if (renamed) SaveRecent();
+        if (sync.Songs is { } listed)
+            found = Listened.Find([.. SharedRecent.Merge(listed, recentSongs, Unshared, sync.Cleared)], library, out _, passing);
         recent.Clear();
         recent.AddRange(found);
-        if (renamed) SaveRecent();
         ShowClearRecent();
     }
 
+    // Was vom eigenen Stand neben der Liste des Servers steht, auch ohne gemeldet zu sein.
+    private bool Unshared(RecentSong song) => !settings.ReportListens || passing.ContainsKey(song.Id)
+        || song.Id == queue.Current?.Id && song.At == started;
+
     // In den Einstellungen; ohne Einträge gibt es nichts zu leeren.
-    private void ShowClearRecent() => ClearRecentButton.IsEnabled = recentSongs.Count > 0;
+    private void ShowClearRecent() => ClearRecentButton.IsEnabled = recentSongs.Count > 0 || recent.Count > 0;
+
+    // ---------- Abgleich ----------
+
+    // Den Prüfwert behält nur, wer auch angemeldet bleibt; die Kennung genügt, um den Zugang später abzumelden.
+    private void SaveSync()
+    {
+        if (syncFile != null && ListeningAccount is { } account)
+            RecentSync.Save(syncFile, Remembered(account.Server, account.User) ? sync : sync with { Access = null });
+    }
+
+    private void TakeSync(RecentSync next)
+    {
+        var before = recent.Select(t => t.Id).ToArray();
+        sync = next;
+        SaveSync();
+        ShowRecent();
+        if (page is "Home" or "Recent" && !before.SequenceEqual(recent.Select(t => t.Id))) RefreshView();
+    }
+
+    // Holt die Liste des Servers; ohne besonderen Anlass höchstens alle 30 Sekunden.
+    private async void SyncRecent(bool now = false)
+    {
+        if (!now && DateTime.UtcNow - recentAsked < TimeSpan.FromSeconds(30)) return;
+        if (server is not { } api || offlineMode || syncFile is not { } file) return;
+        // Läuft noch ein Abruf, etwa für das vorige Konto, folgt dieser danach.
+        if (recentBusy) { recentAgain = true; return; }
+        recentBusy = true;
+        recentAsked = DateTime.UtcNow;
+        var signedIn = api.SignedIn;
+        try
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            limit.CancelAfter(TimeSpan.FromMinutes(1));
+            await FetchRecent(api, file, limit.Token);
+        }
+        // Nicht erreichbar oder abgelehnt: Der letzte Stand bleibt.
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or System.Text.Json.JsonException
+            or InvalidDataException or IOException or OperationCanceledException) { }
+        // Nach dem Abmelden ist die Verbindung geschlossen; das ist kein Fehler.
+        catch (Exception ex) { if (api == server) CrashLog.Error("Zuletzt gehört", ex); }
+        finally
+        {
+            recentBusy = false;
+            // Eine abgelaufene Web-Sitzung hat der Aufruf dabei vergessen.
+            if (signedIn && !api.SignedIn && api == server) KeepSession();
+            if (recentAgain) { recentAgain = false; SyncRecent(true); }
+        }
+    }
+
+    private bool StillSyncing(Downtify api, string file) => api == server && file == syncFile && !closed;
+
+    private async Task FetchRecent(Downtify api, string file, CancellationToken ct)
+    {
+        if (!api.IsSubsonic)
+        {
+            if (sync.Access == null)
+            {
+                // Ohne Web-Sitzung, nach einer Kopplung oder ohne Subsonic auf dem Server bleibt es beim eigenen Stand.
+                var access = api.SignedIn && !sync.Refused
+                    ? await api.CreateRecentAccess(MyDeviceName + " · " + Lang.T("Zuletzt gehört"), ct) : null;
+                if (!StillSyncing(api, file))
+                {
+                    if (access != null) _ = api.Release([access.Device]);
+                    return;
+                }
+                if (access == null) { TakeSync(sync with { Songs = null }); return; }
+                sync = sync with { Access = access, Devices = [.. sync.Devices, access.Device] };
+                SaveSync();
+            }
+            // Abgelöste Zugänge abmelden, sobald der neue steht.
+            var old = sync.Devices.Where(id => id != sync.Access!.Device).ToArray();
+            if (old.Length > 0)
+            {
+                var gone = await api.Release(old);
+                if (!StillSyncing(api, file)) return;
+                sync = sync with { Devices = sync.Devices.Except(gone).ToArray() };
+                SaveSync();
+            }
+        }
+        try
+        {
+            var songs = await api.RecentlyPlayed(sync.Access, recentAlbums, ct);
+            if (StillSyncing(api, file)) TakeSync(sync with { Songs = songs });
+        }
+        // Der eigene Zugang wurde unter „Geräte und Apps“ abgemeldet.
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized && !api.IsSubsonic
+            && StillSyncing(api, file))
+        {
+            TakeSync(sync with
+            {
+                Access = null, Devices = sync.Devices.Where(id => id != sync.Access?.Device).ToArray(), Refused = true, Songs = null
+            });
+        }
+        // Subsonic ist auf dem Server inzwischen ausgeschaltet.
+        catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.Forbidden && StillSyncing(api, file))
+        { TakeSync(sync with { Songs = null }); }
+    }
+
+    // Nach jeder neuen Anmeldung entsteht ein neuer Zugang; den alten meldet der Abgleich ab, sobald der neue steht.
+    // Mit Kopplungscode gibt es keinen, dann gilt nur der eigene Stand.
+    private static void ResetRecentAccess(Session session, bool password)
+    {
+        var file = SyncFile(session.ServerId, session.User);
+        if (!File.Exists(file)) return;
+        var kept = RecentSync.Load(file);
+        RecentSync.Save(file, kept with { Access = null, Refused = !password && kept.Refused, Songs = password ? kept.Songs : null });
+    }
+
+    // Das Passwort wurde für die Verwaltung eingegeben: Damit darf auch wieder ein Zugang entstehen.
+    private void RecentUnlocked()
+    {
+        if (sync.Refused) { sync = sync with { Refused = false }; SaveSync(); }
+        SyncRecent(true);
+    }
+
+    // Beim Abmelden: den eigenen Zugang am Server abmelden und hier vergessen. Die Liste selbst bleibt.
+    private async void ReleaseRecent()
+    {
+        if (server is not { } api || syncFile is not { } file) return;
+        var releasing = api.Release(sync.Devices);
+        sync = sync with { Access = null, Refused = false };
+        SaveSync();
+        var gone = await releasing;
+        if (gone.Length == 0) return;
+        // Inzwischen ist die Mediathek meist geschlossen.
+        var kept = file == syncFile ? sync : RecentSync.Load(file);
+        var left = kept with { Devices = kept.Devices.Except(gone).ToArray() };
+        if (file == syncFile) { sync = left; SaveSync(); }
+        else RecentSync.Save(file, left);
+    }
 
     private async void ClearRecent(object sender, RoutedEventArgs e)
     {
         if (recentFile is not { } file) return;
-        if (!await ConfirmDelete(Lang.T("„Zuletzt gehört“ leeren?"), Lang.T("Die Liste auf diesem Gerät wird gelöscht."), Lang.T("Leeren"))
-            || file != recentFile) return;
+        var what = sync.Songs == null ? Lang.T("Die Liste auf diesem Gerät wird gelöscht.")
+            : Lang.T("Alles bisher Gehörte wird auf diesem Gerät ausgeblendet. Deine anderen Geräte behalten ihre Liste.");
+        if (!await ConfirmDelete(Lang.T("„Zuletzt gehört“ leeren?"), what, Lang.T("Leeren")) || file != recentFile) return;
+        // Was der Server bis jetzt kennt, bleibt auf diesem Gerät ausgeblendet.
+        sync = sync with { Cleared = DateTime.UtcNow };
+        SaveSync();
         recentSongs.Clear();
         passing.Clear();
         recent.Clear();

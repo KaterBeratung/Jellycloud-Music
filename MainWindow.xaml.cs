@@ -391,6 +391,7 @@ public sealed partial class MainWindow : Window
             remembered = Remember.IsChecked == true ? session : null;
             // Nach einer neuen Anmeldung bleibt nichts vom vorigen Konto liegen.
             if (saved == null || remembered == null) ForgetLibrary();
+            if (saved == null) ResetRecentAccess(session, password: !pairing);
             server = candidate;
             candidate = null;
             offline = new Offline(session);
@@ -450,7 +451,7 @@ public sealed partial class MainWindow : Window
     private void Logout(object sender, RoutedEventArgs e)
     {
         StopLive();
-        if (server != null) { settings.Last = null; SaveSettings(); ClearSession(); OpenOffline.Visibility = Visibility.Collapsed; offline = null; }
+        if (server != null) { ReleaseRecent(); settings.Last = null; SaveSettings(); ClearSession(); OpenOffline.Visibility = Visibility.Collapsed; offline = null; }
         else offline = null;
         CloseLibrary();
         // Nach dem Offline-Betrieb ist man noch angemeldet: gleich wieder verbinden.
@@ -510,6 +511,7 @@ public sealed partial class MainWindow : Window
     private async void Reload(object sender, RoutedEventArgs e)
     {
         if (server == null) { OpenFiles(sender, e); return; }
+        SyncRecent(true);
         SetBusy(true);
         Message(Notice);
         var source = server;

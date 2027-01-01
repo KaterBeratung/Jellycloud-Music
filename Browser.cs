@@ -221,6 +221,7 @@ public sealed partial class MainWindow
         Unpin();
         Render();
         if (next == "Search") Run(() => RefreshSaved(lifetime.Token));
+        if (next is "Home" or "Recent") SyncRecent();
         returnTo=back;
         if (page=="View") _ = BuildView(false);
         else

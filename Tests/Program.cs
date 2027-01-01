@@ -1598,6 +1598,44 @@ Check(MixCovers.OfPlaylist("Top 100 Global", "cover.jpg")?.Motif == MixMotif.Glo
         Check(recent.Count == Listened.Limit, "Zuletzt gehört ist begrenzt");
         Memory.Save(file, new List<RecentSong>());
         Check(!File.Exists(file) && Memory.Load<RecentSong>(file).Count == 0, "Leeres Gedächtnis löscht die Datei");
+        // „Zuletzt gehört“ auf allen Geräten gleich.
+        var lunchtime = new DateTime(2027, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        var timed = new List<RecentSong>();
+        Listened.Add(timed, a, lunchtime);
+        timed[0] = timed[0] with { CountedAt = lunchtime };
+        Listened.Add(timed, b, lunchtime.AddMinutes(1));
+        Listened.Add(timed, a, lunchtime.AddMinutes(2));
+        Check(timed[0] is { Id: "a" } && timed[0].At == lunchtime.AddMinutes(2) && timed[0].CountedAt == lunchtime && timed[1].CountedAt == null,
+            "Gleichstand: erneutes Anspielen behält das gezählte Mal");
+        Listened.Find(timed, [a with { Id = "a3" }, b], out _);
+        Check(timed[0] is { Id: "a3" } && timed[0].At == lunchtime.AddMinutes(2) && timed[0].CountedAt == lunchtime,
+            "Gleichstand: neue Kennungen behalten die Zeitpunkte");
+        RecentSong Heard(string id, string title, double minute) => new(id, title, "Band", "Album", lunchtime.AddMinutes(minute));
+        RecentSong[] listed = [Heard("s1", "Eins", 5), Heard("s2", "Zwei", 3)];
+        RecentSong[] here = [Heard("s3", "Drei", 9), Heard("s4", "Vier", 8), Heard("s2", "ZWEI", 7) with { CountedAt = lunchtime.AddMinutes(4) },
+            Heard("s5", "Fünf", 6) with { CountedAt = lunchtime.AddMinutes(1) }];
+        var merged = SharedRecent.Merge(listed, here, s => s.Id == "s3", null);
+        Check(merged.Select(s => s.Id).SequenceEqual(["s3", "s1", "s2", "s5"]) && merged[2].At == lunchtime.AddMinutes(4),
+            "Gleichstand: Übersprungenes fehlt, Gezähltes mit seinem Zeitpunkt, der laufende Titel vorn, Doppelte einmal");
+        Check(SharedRecent.Merge(listed, here, _ => true, null).Select(s => s.Id).SequenceEqual(["s3", "s4", "s2", "s5", "s1"]),
+            "Gleichstand: ohne Melden zählt alles Eigene");
+        Check(SharedRecent.Merge(listed, here, s => s.Id == "s3", lunchtime.AddMinutes(4)).Select(s => s.Id).SequenceEqual(["s3", "s1"]),
+            "Gleichstand: nach dem Leeren nur Neueres");
+        Check(SharedRecent.Merge([], [new RecentSong("alt", "Alt", "Band", "")], _ => true, null).Length == 1
+            && SharedRecent.Merge([], [new RecentSong("alt", "Alt", "Band", "")], _ => true, lunchtime).Length == 0,
+            "Gleichstand: Einträge ohne Zeitpunkt gelten als alt");
+        Check(SharedRecent.Newest(Enumerable.Range(0, 80).Select(i => Heard("n" + i, "Nr. " + i, i))) is { Length: 60 } cut && cut[0].Id == "n79",
+            "Gleichstand: höchstens 60, neueste zuerst");
+
+        var syncFile = Memory.File(folder, "RecentSync", "srv", "anna");
+        var stored = new RecentSync { Access = new("anna", "salz", "pruefwert", "geraet"), Devices = ["geraet"], Songs = listed, Cleared = lunchtime };
+        RecentSync.Save(syncFile, stored);
+        var reread = RecentSync.Load(syncFile);
+        Check(reread.Access == stored.Access && reread.Devices.SequenceEqual(stored.Devices) && reread.Songs!.SequenceEqual(listed)
+            && reread.Cleared == lunchtime && reread.Cleared.Value.Kind == DateTimeKind.Utc && !reread.Refused,
+            "Gleichstand: Zugang und Liste überstehen einen Neustart");
+        Check(!System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(syncFile)).Contains("pruefwert"), "Gleichstand: der Prüfwert liegt versiegelt");
+        Check(RecentSync.Load(syncFile + ".fehlt") is { Access: null, Songs: null, Devices.Length: 0 }, "Gleichstand: ohne Datei leer");
 
         var searches = new List<string>();
         Check(!Searches.Add(searches, "  ") && !Searches.Add(searches, null) && Searches.Add(searches, " Muse ") && !Searches.Add(searches, "Muse"),
@@ -1614,6 +1652,75 @@ Check(MixCovers.OfPlaylist("Top 100 Global", "cover.jpg")?.Motif == MixMotif.Glo
     finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
 }
 
+// „Zuletzt gehört“ vom Server holen, eigenen Zugang anlegen und abmelden.
+{
+    const string word = "neu&geheim";
+    var queried = new List<string>();
+    var plays = 2;
+    var silent = false;
+    string Stamp(int minutes) => silent ? "" : new DateTime(2027, 1, 1, 12, 0, 0, DateTimeKind.Utc).AddMinutes(minutes).ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'");
+    string Ok(string content) => "{\"subsonic-response\":{\"status\":\"ok\"," + content + "}}";
+    // 20 Alben mit je fünf Titeln, das erste zuletzt gehört.
+    var shelf = new Routes(url =>
+    {
+        var uri = new Uri(url);
+        if (!uri.AbsolutePath.StartsWith("/rest/")) return null;
+        var method = uri.AbsolutePath[6..];
+        lock (queried) queried.Add(method);
+        if (method == "getAlbumList2")
+            return Ok("\"albumList2\":{\"album\":[" + string.Join(",", Enumerable.Range(0, 20).Select(n =>
+                "{\"id\":\"al" + n + "\",\"playCount\":" + (n == 0 ? plays : 1) + ",\"played\":\"" + Stamp(1000 - n * 10) + "\"}")) + "]}");
+        var id = System.Text.RegularExpressions.Regex.Match(uri.Query, "[?&]id=al([0-9]+)").Groups[1].Value;
+        var album = int.Parse(id);
+        return Ok("\"album\":{\"song\":[" + string.Join(",", Enumerable.Range(0, 5).Select(k =>
+            "{\"id\":\"t" + album + "-" + k + "\",\"title\":\"Titel " + album + "/" + k + "\",\"artist\":\"Band\",\"album\":\"A" + album + "\",\"played\":\"" + Stamp(1000 - album * 10 - k) + "\"}")) + "]}");
+    });
+    var cache = new Dictionary<string, (string Stamp, RecentSong[] Songs)>();
+    using var source = new Subsonic(new Uri("https://regal.invalid/"), "anna", "t", "s", shelf, _ => Task.CompletedTask) { SignedIn = true };
+    var heard = await source.Recent(cache, default);
+    Check(heard is { Length: 60 } && heard[0].Id == "t0-0" && heard[59].Id == "t11-4" && heard[0].At is { Kind: DateTimeKind.Utc, Hour: 4, Day: 2 }
+        && queried.Count(m => m == "getAlbum") == 12, "Gleichstand: holt nur so viele Alben, wie für 60 Titel nötig sind");
+    queried.Clear();
+    Check((await source.Recent(cache, default))!.SequenceEqual(heard!) && queried.SequenceEqual(["getAlbumList2"]), "Gleichstand: Unverändertes wird nicht neu geholt");
+    queried.Clear(); plays = 3;
+    await source.Recent(cache, default);
+    Check(queried.SequenceEqual(["getAlbumList2", "getAlbum"]), "Gleichstand: nur das neu gehörte Album wird geholt");
+    silent = true;
+    Check(await source.Recent(new Dictionary<string, (string, RecentSong[])>(), default) == null, "Gleichstand: ohne Zeitpunkte nicht abgleichbar");
+
+    var on = true;
+    var calls = new List<string>();
+    var house = new Recording();
+    var account = new Session("https://demo.invalid/", "s", "anna", "key", "web-1", "user");
+    var made = new Routes(url =>
+    {
+        var path = new Uri(url).AbsolutePath;
+        if (path.EndsWith("/api/server/info")) return """{"product":"Downtify","api_version":1,"server_id":"s"}""";
+        return null;
+    });
+    using var client = new Downtify("https://demo.invalid/", house);
+    house.Body = """{"product":"Downtify","api_version":1,"server_id":"s","enabled":false}""";
+    await client.ConnectAsync("", "", null, account, default);
+    house.Asked.Clear();
+    Check(await client.CreateRecentAccess("PC · Zuletzt gehört", default) == null && house.Asked is [var only] && only.StartsWith("GET /api/auth/subsonic"),
+        "Gleichstand: ohne Subsonic am Server entsteht kein Zugang");
+    house.Body = """{"enabled":true,"username":"anna","password":"neu&geheim","device":{"id":"d 1"}}""";
+    house.Asked.Clear();
+    var access = await client.CreateRecentAccess("PC · Zuletzt gehört", default);
+    Check(access is { User: "anna", Device: "d 1" } && access.Salt.Length == 32
+        && access.Token == Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(word + access.Salt)))
+        && house.Asked.Count == 2 && house.Asked[1].StartsWith("POST /api/auth/subsonic {\"name\":") && !string.Join(" ", house.Asked).Contains(word),
+        "Gleichstand: gemerkt wird nur der Prüfwert, nicht das Passwort");
+    house.Asked.Clear();
+    var gone = await client.Release(["d 1", "weg", "fest"]);
+    Check(gone.Length == 3 && house.Asked[0].StartsWith("DELETE /api/auth/devices/d%201"), "Gleichstand: Zugänge abmelden");
+    house.Status = path => path.EndsWith("/weg") ? HttpStatusCode.NotFound : path.EndsWith("/fest") ? HttpStatusCode.InternalServerError : HttpStatusCode.OK;
+    Check((await client.Release(["d1", "weg", "fest"])).SequenceEqual(["d1", "weg"]), "Gleichstand: was der Server behält, bleibt zum Abmelden vorgemerkt");
+    house.Status = null;
+    client.ForgetWeb();
+    house.Asked.Clear();
+    Check((await client.Release(["d1"])).Length == 0 && house.Asked.Count == 0, "Gleichstand: ohne Web-Sitzung wird nichts geschickt");
+}
 // Gesperrte Künstler, Künstlerfoto, Versatz und die kleine Fassung.
 {
     Check(Downtify.ArtistKey("  AC/DC. ") == "acdc" && Downtify.ArtistKey("Die   Ärzte") == "die ärzte" && Downtify.ArtistKey("GROẞ") == "gross",
@@ -2339,6 +2446,12 @@ static async Task TasteMixChecks()
     var login = await mine.ConnectAsync("Anna", SonicServer.Password, null, null, default);
     Check(mine.IsSubsonic && login.Salt is { Length: 32 } && login.Token.Length == 32 && login.ServerId == "subsonic|https://sonic.invalid/"
         && mine.LibraryOnly && mine.CanEdit && mine.HasLyrics && mine.CanSign && !mine.HasPodcasts && !mine.SignedIn, "Subsonic: Anmeldung und Fähigkeiten");
+
+    sonic.Asked.Clear();
+    Check(await mine.RecentlyPlayed(null, new Dictionary<string, (string, RecentSong[])>(), default) == null
+        && sonic.Asked.Select(a => a.Method).SequenceEqual(["getAlbumList2", "getAlbum"]) && (await mine.Release(["x"])).Length == 0,
+        "Subsonic: gehörte Titel mit der eigenen Anmeldung, ohne weiteren Zugang");
+    sonic.Asked.Clear();
 
     var songs = await mine.LibraryAsync(false, default);
     var opener = songs[0];

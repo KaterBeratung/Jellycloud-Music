@@ -20,8 +20,10 @@ public sealed partial class MainWindow
 
     private void InitLastState() => Activated += (_, e) =>
     {
-        if (e.WindowActivationState != WindowActivationState.Deactivated && behind && !busy
-            && DateTime.UtcNow - tried > TimeSpan.FromSeconds(3)) _ = CatchUp(say: true);
+        if (e.WindowActivationState == WindowActivationState.Deactivated) return;
+        // Wer zurückkommt, sieht auch, was inzwischen auf anderen Geräten lief.
+        SyncRecent();
+        if (behind && !busy && DateTime.UtcNow - tried > TimeSpan.FromSeconds(3)) _ = CatchUp(say: true);
     };
 
     private bool OpenLastState(Session saved)
@@ -70,6 +72,7 @@ public sealed partial class MainWindow
             var tracks = await api.LibraryAsync(rescan, lifetime.Token);
             if (server != api || closed) return;
             behind = false;
+            if (missed) SyncRecent(true);
             if (Notice.Text == why) Message(Notice);
             // Neu gezeichnet wird nur bei Änderungen, oder wenn während der Störung Bilder gefehlt haben.
             var redraw = missed || known != api.Features || !tracks.SequenceEqual(library);

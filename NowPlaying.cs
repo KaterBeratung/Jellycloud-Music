@@ -173,6 +173,8 @@ public sealed partial class MainWindow
         tick=now;
         if(media==null || queue.Current is not { } t)return;
         var playing=player.PlaybackSession.PlaybackState==MediaPlaybackState.Playing;
+        // Gemeldet und gemerkt wird, wann der Titel wirklich anlief, nicht wann er geladen wurde.
+        if (playing && !wasPlaying && heard==0) started=now;
         // In den Verlauf kommt nur, was wirklich läuft, nicht beim angehaltenen Durchklicken.
         if (playing && !wasPlaying && t.Id!="radio:live") { skipped=0; NoteHistory(t); }
         if (playing && !wasPlaying && t.Podcast==null)
@@ -190,6 +192,7 @@ public sealed partial class MainWindow
         else if(t.InLibrary && settings.ReportListens && duration>0 && !reported && heard>=Math.Min(240,duration/2))
         {
             reported=true;
+            CountRecent(t);
             ReportListen(t,playId,started);
         }
         wasPlaying=playing;
@@ -200,7 +203,10 @@ public sealed partial class MainWindow
         if(server is not { } api)return;
         try {await api.Listen(t.Id,id,at,lifetime.Token);}
         // Ohne Server, etwa bei einer lokalen Kopie, fehlt nur die Meldung; das steht schon oben.
-        catch(Exception ex){if(!closed && api==server && !behind)HandleError(ex);}
+        catch(Exception ex){if(!closed && api==server && !behind)HandleError(ex);return;}
+        // Kurz darauf kennt ihn auch die Liste des Servers.
+        await Task.Delay(TimeSpan.FromSeconds(5));
+        if(!closed && api==server)SyncRecent(true);
     }
     private readonly Dictionary<int,double> resume=new();
     private async void ReportProgress(Track t,double seconds,bool done)

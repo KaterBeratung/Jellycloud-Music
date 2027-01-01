@@ -383,6 +383,7 @@ public sealed partial class MainWindow
                 {
                     await api.SignInWeb(api.Current!.User, password.Password, window.lifetime.Token);
                     window.KeepSession();
+                    window.RecentUnlocked();
                     await Rename(api);
                     unlock.Visibility = Visibility.Collapsed;
                 }
