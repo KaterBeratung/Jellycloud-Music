@@ -84,23 +84,27 @@ public sealed partial class MainWindow
         // Links nur Abspielen und Shuffle, rechts wenige Symbole. Alles Weitere steckt unter „Mehr“.
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right };
         foreach (var action in HeadActions(item)) actions.Children.Add(action);
-        if (room >= 760)
+        // Schmal stehen die Symbole unter den Knöpfen, auch wenn das Fenster erst später schmaler wird.
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        row.Children.Add(line);
+        row.Children.Add(actions);
+        void Place(bool wide)
         {
-            var row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            line.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(actions, 1);
-            row.Children.Add(line);
-            row.Children.Add(actions);
-            panel.Children.Add(row);
+            Grid.SetColumnSpan(line, wide ? 1 : 2);
+            line.VerticalAlignment = wide ? VerticalAlignment.Center : VerticalAlignment.Top;
+            Grid.SetColumn(actions, wide ? 1 : 0);
+            Grid.SetRow(actions, wide ? 0 : 1);
+            Grid.SetColumnSpan(actions, wide ? 1 : 2);
+            actions.HorizontalAlignment = wide ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+            actions.Margin = new Thickness(0, wide ? 0 : 18, 0, 0);
         }
-        else
-        {
-            panel.Children.Add(line);
-            actions.HorizontalAlignment = HorizontalAlignment.Left;
-            panel.Children.Add(actions);
-        }
+        Place(room >= 760);
+        row.SizeChanged += (_, e) => Place(e.NewSize.Width >= 720);
+        panel.Children.Add(row);
 
         panel.Children.Add(ListTools(IsAlbumOrList(item)));
         headNone = IsAlbumOrList(item)
@@ -232,7 +236,9 @@ public sealed partial class MainWindow
         }
         else if (item.Podcast is { } show)
             yield return Action("\uE713", Lang.T("Verwalten"), _ => Open(PodcastView(show.Id)));
-        else if (item.Mix == null && server is { LibraryOnly: false })
+        else if (item.Mix != null)
+            yield return Action("\uE72D", Lang.T("Teilen"), _ => Run(() => ShareMix(item)));
+        else if (server is { LibraryOnly: false })
         {
             if (item.Portrait)
             {

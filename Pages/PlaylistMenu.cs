@@ -37,6 +37,7 @@ public sealed partial class MainWindow
             if (CanSavePlaylist(item.Tracks)) items.Add(MenuItem(Lang.T("Als Playlist speichern"), () => SavePlaylist(item.Name, item.Tracks), "\uE710"));
             if (server is { LibraryOnly: false } && item.Tracks.Any(t => t.Stream != null))
                 items.Add(MenuItem(Lang.T("Neue Songs als Playlist laden"), () => DownloadFresh(item), Icons.ToServer));
+            items.Add(MenuItem(Lang.T("Teilen"), () => ShareMix(item), "\uE72D"));
             return;
         }
         if (list != null)

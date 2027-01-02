@@ -74,6 +74,9 @@ public sealed partial class MainWindow
     // Titel für Titel mit Link. Ist Deezer nicht erreichbar, kommt der Rest ohne.
     private Task ShareText(Shelf item) => item.List is { } list ? ShareLines(list.Title, Arranged(item)) : Task.CompletedTask;
 
+    // Ein Mix hat keinen eigenen Link, er geht als Textliste mit den Links seiner Titel weiter.
+    private Task ShareMix(Shelf item) => ShareLines(item.Name, Arranged(item));
+
     private async Task ShareLines(string title, Track[] tracks)
     {
         if (collecting) return;
