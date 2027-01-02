@@ -92,6 +92,7 @@ public sealed partial class MainWindow
                 kit.Stats((totals.Int("watches").ToString(), Lang.T("Beobachtungen")), (totals.Int("files").ToString(), Lang.T("Dateien")), (JsonRead.Size(totals.Num("bytes")), Lang.T("Speicher")));
         }
 
+        var lists = new Lazy<Task<Playlist[]>>(() => kit.Api.Playlists(kit.Ct));
         var card = kit.Card();
         foreach (var watch in watches)
         {
@@ -137,7 +138,7 @@ public sealed partial class MainWindow
             if (kind == "artist")
                 more.Insert(0, (Lang.T("Veröffentlichungen"), async () => { if (await EnsureWeb()) Open(ReleasesView(id, name)); }));
             kit.Row(card, name, string.Join("  ·  ", parts),
-                kind switch { "artist" => kit.Face(name), "playlist" => kit.WatchCover(id, watch.Str("url"), name), _ => kit.Cover(ShowPicture(watch), name, 44) }, null,
+                kind switch { "artist" => kit.Face(name), "playlist" => kit.WatchCover(id, watch.Str("url"), name, lists),_ => kit.Cover(ShowPicture(watch), name, 44) }, null,
                 kit.Button(Lang.T("Jetzt prüfen"), () => Change(async () =>
                 {
                     await kit.Api.Post("api/monitor/playlists/" + id + "/check", null, kit.Ct);

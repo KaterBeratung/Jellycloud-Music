@@ -227,11 +227,18 @@ public sealed partial class MainWindow
         });
 
         // Bild einer beobachteten Playlist. Die Liste selbst nennt keins, es hat eine eigene Adresse.
-        public UIElement WatchCover(int id, string url, string name, double size = 44) => Fetched($"watch:{id}:{url}", name, size, 10, async _ =>
+        public UIElement WatchCover(int id, string url, string name, Lazy<Task<Playlist[]>> lists, double size = 44) => Fetched($"watch:{id}:{url}", name, size, 10, async _ =>
         {
             var api = Api;
             var (bytes, renewed) = await window.ServerPicture(api, $"watch\n{id}\n{url}", async token =>
             {
+                // Diese Adresse gibt Downtify nur einer Anmeldung mit Passwort. Ein gekoppeltes Gerät nimmt
+                // deshalb das Bild der gleichnamigen Playlist.
+                if (!api.SignedIn)
+                {
+                    var cover = (await lists.Value).FirstOrDefault(p => ListKey(p.Name) == ListKey(name))?.Cover;
+                    return cover is { Length: > 0 } ? await api.Bytes("playlist-cover?file=" + Downtify.Q(cover), token) : [];
+                }
                 var (own, elsewhere) = await api.WatchCover(id, token);
                 return elsewhere == null ? own : await window.Download(elsewhere, token);
             }, window.lifetime.Token);
