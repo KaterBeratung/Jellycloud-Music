@@ -1,25 +1,17 @@
 Deutsch
 
-Das iPhone zeigt jetzt mit, was auf dem PC läuft, und Online-Titel stehen in „Zuletzt gehört“.
+Du kannst jetzt deine Mixe teilen.
 
-- Neu: „Auf dem iPhone mitzeigen“: Die Anzeige auf dem iPhone geht mit dem PC mit, auch wenn die iPhone-App geschlossen ist. Dafür braucht es die neue iPhone-App mit eingeschaltetem „Auch bei geschlossener App aktualisieren“
-- Neu: Gestreamte Titel stehen in „Zuletzt gehört“ und zählen in der Statistik; als Admin siehst du auch die deiner anderen Geräte
-- Neu: Rechtsklick und „⋯“ gibt es überall, wo Titel, Alben, Künstler und Playlists stehen
-- Besser: „Zuletzt gehört“ aktualisiert sich gleich, wenn ein anderes Gerät spielt
-- Besser: „Details“ zu einer Datei auf dem Server sind übersichtlich in zwei Spalten
-- Besser: Knöpfe und Schalter stehen rechts an einer Kante und werden nicht mehr abgeschnitten
-- Besser: Meldungen des Servers, etwa zu den YouTube-Cookies, erscheinen auf Deutsch
-- Behoben: „Link öffnen“ steht neben dem Suchfeld
+- Neu: Bei deinen Mixen gibt es „Teilen“. Du bekommst eine Liste mit allen Titeln und den Links dazu
+- Behoben: Unter „Beobachten“ fehlten die Bilder der Playlists, wenn du dich mit einem Code angemeldet hast
+- Besser: Machst du das Fenster kleiner, rutschen die Symbole auf Album-, Playlist- und Mix-Seiten unter die großen Knöpfe
+- Geändert: Im Datenschutz-Text der App steht als Kontakt jetzt eine E-Mail-Adresse
 
 English
 
-Your iPhone can now show what is playing on your PC, and online songs appear in “Recently played”.
+You can now share your mixes.
 
-- New: “Show on iPhone”: the display on your iPhone follows your PC even while the iPhone app is closed. This needs the new iPhone app with “Update while the app is closed” switched on
-- New: Streamed songs appear in “Recently played” and count in the statistics; as an admin you also see those of your other devices
-- New: Right-click and “⋯” work wherever songs, albums, artists and playlists appear
-- Improved: “Recently played” updates right away when another device is playing
-- Improved: “Details” of a file on the server are laid out clearly in two columns
-- Improved: Buttons and switches line up on the right and are no longer cut off
-- Improved: Messages from the server, for example about the YouTube cookies, are translated
-- Fixed: “Open link” sits next to the search field
+- New: Your mixes have “Share”. You get a list of all songs with their links
+- Fixed: Playlist pictures under “Watch” were missing if you had signed in with a code
+- Improved: When you make the window smaller, the icons on album, playlist and mix pages move below the large buttons
+- Changed: The privacy text in the app now gives an email address as the contact
