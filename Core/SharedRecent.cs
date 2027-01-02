@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace JellycloudMusic.Core;
@@ -19,6 +20,8 @@ public sealed record RecentSync
     public bool Refused { get; init; }
     // Die letzte Liste vom Server; null: keine, dann gilt nur der eigene Stand.
     public RecentSong[]? Songs { get; init; }
+    // Gestreamte Titel aus dem Wiedergabeprotokoll des Servers; nur Admins dürfen es lesen.
+    public RecentSong[]? Streams { get; init; }
     // Wann hier zuletzt geleert wurde: Was der Server bis dahin kennt, bleibt auf diesem Gerät ausgeblendet.
     public DateTime? Cleared { get; init; }
 
@@ -73,6 +76,25 @@ public static class SharedRecent
     // Neueste zuerst, jedes Lied einmal, höchstens 60.
     public static RecentSong[] Newest(IEnumerable<RecentSong> songs) =>
         songs.OrderByDescending(s => s.At).DistinctBy(Key).Take(Listened.Limit).ToArray();
+
+    // Gestreamte Titel aus dem Wiedergabeprotokoll (api/activity, neueste zuerst). Wer auf demselben Gerät keine 30
+    // Sekunden später etwas Neues startete, hat den Titel übersprungen.
+    public static RecentSong[] Streamed(IEnumerable<JsonElement> entries)
+    {
+        var next = new Dictionary<string, DateTimeOffset>();
+        var songs = new List<RecentSong>();
+        foreach (var entry in entries)
+        {
+            if (!DateTimeOffset.TryParse(entry.Str("at"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)) continue;
+            var client = entry.Str("client");
+            var skipped = next.TryGetValue(client, out var following) && following - at < TimeSpan.FromSeconds(30);
+            next[client] = at;
+            var track = RemoteSong.From(entry.Obj("detail").Obj("track"));
+            if (skipped || !track.Id.StartsWith(RemoteSong.Streamed, StringComparison.Ordinal) || track.Title.Length == 0) continue;
+            songs.Add(new(track.Id, track.Title, track.Artist, track.Album, at.UtcDateTime, at.UtcDateTime, track.Cover, track.Duration));
+        }
+        return Newest(songs);
+    }
 
     // Die Liste des Servers samt dem, was er noch nicht wissen kann oder nie erfährt. Vom eigenen Stand zählt sonst nur,
     // was gemeldet wurde, und zwar mit diesem Zeitpunkt: So verschwindet Übersprungenes auf allen Geräten gleich.

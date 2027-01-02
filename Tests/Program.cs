@@ -905,6 +905,10 @@ using(var live=new Downtify(host,net))
         && report.Obj("queue").Items("items").Select(i=>i.Str("track_id")).SequenceEqual(["a","stream-abcdefghijk"]),"Warteschlange mit gestreamten Titeln melden");
     await live.ReportPlayback("me",new("playing",mixed[0],1,1),default);
     Check(JsonDocument.Parse(net.Body).RootElement.Obj("queue") is var emptied && emptied.Int("index")==-1 && emptied.Items("items").Count()==0,"Nicht übertragbare Wiedergabe löscht die alte Warteschlange");
+    await live.ListenStreamed(Entry("""{"name":"Lied","artists":["Wer","Gast"],"album_name":"Platte","duration":200.4}""").ToTrack(),Guid.Empty,new DateTime(2027,1,2,10,0,0,DateTimeKind.Utc),default);
+    Check(net.Path.EndsWith("/api/discover/listens") && JsonDocument.Parse(net.Body).RootElement is var listen && listen.Str("artist")=="Wer" && listen.Str("title")=="Lied"
+        && listen.Str("album")=="Platte" && listen.Int("duration")==200 && listen.Str("play_id").Length>0 && listen.Str("played_at").StartsWith("2027-01-02T10:00:00")
+        && !listen.TryGetProperty("track_id",out _),"Gestreamten Titel für die Statistik melden");
     var audio=await live.StreamedAudioAsync("abcdefghijk",200.4,default);
     Check(audio.Type=="audio/mp4" && net.Query=="?video_id=abcdefghijk&duration=200","Titel ohne Download streamen");
     await Reject<InvalidDataException>(() => live.StreamedAudioAsync("../etc",0,default), "Ungültige Videokennung abweisen");
@@ -1594,6 +1598,28 @@ Check(MixCovers.OfPlaylist("Top 100 Global", "cover.jpg")?.Motif == MixMotif.Glo
         var passing = new Dictionary<string, Track> { ["netz"] = fromWeb };
         Listened.Add(recent, fromWeb);
         Check(Listened.Find(recent, [], out _, passing).Single().Id == "netz", "Zuletzt gehört: Titel aus dem Netz in derselben Sitzung");
+        var fern = new CatalogEntry(JsonDocument.Parse("""{"song_id":"abcdefghijk","name":"Fern","artists":["Wer","Gast"],"duration":200,"cover_url":"https://bild.invalid/c.jpg"}""").RootElement).ToTrack();
+        var fernList = new List<RecentSong>();
+        Listened.Add(fernList, fern);
+        Memory.Save(file, fernList);
+        var fernFound = Listened.Find(Memory.Load<RecentSong>(file), [a], out _);
+        Check(fernFound is [{ Id: "stream-abcdefghijk", Artist: "Wer, Gast", Duration: 200, CoverUrl: "https://bild.invalid/c.jpg", Stream: not null }]
+            && Downtify.VideoIdOf(fernFound[0].Stream!) == "abcdefghijk", "Zuletzt gehört: gestreamte Titel bleiben abspielbar");
+        var fernOwn = a with { Id = "z", Title = "Fern", Artist = "Wer, Gast" };
+        Check(Listened.Find(fernList, [fernOwn], out _) is [{ Id: "z", Stream: null }], "Zuletzt gehört: Gestreamtes aus der Mediathek nehmen, sobald es dort liegt");
+        static JsonElement Played(string at, string client, string track, string title) => JsonDocument.Parse(
+            "{\"at\":\"" + at + "\",\"client\":\"" + client + "\",\"detail\":{\"track\":{\"track_id\":\"" + track + "\",\"title\":\"" + title + "\",\"artist\":\"Wer\",\"duration\":200}}}").RootElement;
+        var streams = SharedRecent.Streamed([
+            Played("2027-01-02T10:05:00+00:00", "PC", "stream-neu", "Neu"),
+            Played("2027-01-02T10:04:40+00:00", "PC", "stream-weg", "Übersprungen"),
+            Played("2027-01-02T10:04:30+00:00", "iPhone", "stream-da", "Nebenher"),
+            Played("2027-01-02T10:03:00+00:00", "PC", "t1", "Eigener"),
+            Played("2027-01-02T10:02:50+00:00", "PC", "stream-kurz", "Kurz"),
+            Played("2027-01-02T10:02:00+00:00", "PC", "stream-alt", "Alt"),
+            Played("2027-01-02T10:01:00+00:00", "PC", "stream-alt2", "Alt")]);
+        Check(streams.Select(s => s.Id).SequenceEqual(["stream-neu", "stream-da", "stream-alt"])
+            && streams[0] is { At.Hour: 10, At.Minute: 5, Duration: 200 } && streams[0].At!.Value.Kind == DateTimeKind.Utc,
+            "Wiedergabeprotokoll: nur Gestreamtes, nicht Übersprungenes, jedes Lied einmal");
         for (var i = 0; i < Listened.Limit + 5; i++) Listened.Add(recent, a with { Id = "n" + i, Title = "Nr. " + i });
         Check(recent.Count == Listened.Limit, "Zuletzt gehört ist begrenzt");
         Memory.Save(file, new List<RecentSong>());
@@ -3261,6 +3287,7 @@ sealed class Mock : HttpMessageHandler
                 new { id="t2", title="B", artist="Y", album="Nacht", duration=11 } } },
             "/music/api/v1/sign" => new { urls = new[] {"/api/v1/tracks/t1/stream?sig=ok"} },
             "/music/api/activity/playback" => new { ok = true },
+            "/music/api/discover/listens" => new { ok = true },
             "/music/api/songs/search" => new object[] { new { name = "Lied", song_id = "abcdefghijk", duration = 205 } },
             "/music/api/v1/playlists" => new object[] { Listed("Erzeugt"), Listed("Eigen"), Listed("Alt"), Listed("Link", manual: false) },
             "/music/playlists" => new object[] {

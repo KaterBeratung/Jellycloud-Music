@@ -8,7 +8,8 @@ namespace JellycloudMusic;
 public sealed partial class MainWindow
 {
     private List<RecentSong> recentSongs = [];
-    // Was nur diese Sitzung kennt: Titel aus dem Netz, Radio und eigene Dateien. Sie werden nicht gespeichert.
+    // Was nicht in der Mediathek liegt, so wie diese Sitzung es kennt: Titel aus dem Netz, Radio und eigene Dateien.
+    // Gespeichert werden davon nur die gestreamten Titel.
     private readonly Dictionary<string, Track> passing = new();
     private string? recentFile;
     // Der Abgleich mit dem Server.
@@ -95,7 +96,7 @@ public sealed partial class MainWindow
 
     private void SaveRecent()
     {
-        if (recentFile != null) Memory.Save(recentFile, recentSongs.Where(h => !passing.ContainsKey(h.Id)).ToList());
+        if (recentFile != null) Memory.Save(recentFile, recentSongs.Where(h => h.Streamed || !passing.ContainsKey(h.Id)).ToList());
     }
 
     // Die Liste im jetzigen Stand der Mediathek; was darin gerade nicht zu finden ist, bleibt gemerkt.
@@ -103,15 +104,20 @@ public sealed partial class MainWindow
     {
         var found = Listened.Find(recentSongs, library, out var renamed, passing);
         if (renamed) SaveRecent();
+        // Gestreamte Titel nur, solange der Server Online-Inhalte erlaubt.
+        var streams = CatalogAllowed ? sync.Streams ?? [] : [];
         if (sync.Songs is { } listed)
-            found = Listened.Find([.. SharedRecent.Merge(listed, recentSongs, Unshared, sync.Cleared)], library, out _, passing);
+            found = Listened.Find([.. SharedRecent.Merge([.. listed, .. streams], recentSongs, Unshared, sync.Cleared)], library, out _, passing);
+        else if (streams.Length > 0)
+            found = Listened.Find([.. SharedRecent.Merge(streams, recentSongs, _ => true, sync.Cleared)], library, out _, passing);
+        if (!CatalogAllowed) found = found.Where(t => t.Stream == null).ToArray();
         recent.Clear();
         recent.AddRange(found);
         ShowClearRecent();
     }
 
     // Was vom eigenen Stand neben der Liste des Servers steht, auch ohne gemeldet zu sein.
-    private bool Unshared(RecentSong song) => !settings.ReportListens || passing.ContainsKey(song.Id)
+    private bool Unshared(RecentSong song) => !settings.ReportListens || song.Streamed || passing.ContainsKey(song.Id)
         || song.Id == queue.Current?.Id && song.At == started;
 
     // In den Einstellungen; ohne Einträge gibt es nichts zu leeren.
@@ -171,6 +177,8 @@ public sealed partial class MainWindow
     {
         if (!api.IsSubsonic)
         {
+            await FetchStreams(api, file, ct);
+            if (!StillSyncing(api, file)) return;
             if (sync.Access == null)
             {
                 // Ohne Web-Sitzung, nach einer Kopplung oder ohne Subsonic auf dem Server bleibt es beim eigenen Stand.
@@ -214,6 +222,21 @@ public sealed partial class MainWindow
         { TakeSync(sync with { Songs = null }); }
     }
 
+    // Gestreamte Titel anderer Geräte kennt nur das Wiedergabeprotokoll, und das liest nur ein Admin. Ohne Web-Sitzung
+    // bleibt der letzte Stand; ist das Konto kein Admin mehr, fällt er weg.
+    private async Task FetchStreams(Downtify api, string file, CancellationToken ct)
+    {
+        if (!api.SignedIn) return;
+        RecentSong[]? streams = null;
+        if (api.Admin && !api.LibraryOnly)
+        {
+            try { streams = await api.PlayedStreams(ct); }
+            catch (Exception ex) when (ex is ApiException or HttpRequestException or System.Text.Json.JsonException) { return; }
+        }
+        if (StillSyncing(api, file) && !(sync.Streams ?? []).SequenceEqual(streams ?? []))
+            TakeSync(sync with { Streams = streams });
+    }
+
     // Nach jeder neuen Anmeldung entsteht ein neuer Zugang; den alten meldet der Abgleich ab, sobald der neue steht.
     // Mit Kopplungscode gibt es keinen, dann gilt nur der eigene Stand.
     private static void ResetRecentAccess(Session session, bool password)
@@ -221,7 +244,7 @@ public sealed partial class MainWindow
         var file = SyncFile(session.ServerId, session.User);
         if (!File.Exists(file)) return;
         var kept = RecentSync.Load(file);
-        RecentSync.Save(file, kept with { Access = null, Refused = !password && kept.Refused, Songs = password ? kept.Songs : null });
+        RecentSync.Save(file, kept with { Access = null, Refused = !password && kept.Refused, Songs = password ? kept.Songs : null, Streams = password ? kept.Streams : null });
     }
 
     // Das Passwort wurde für die Verwaltung eingegeben: Damit darf auch wieder ein Zugang entstehen.
@@ -250,7 +273,7 @@ public sealed partial class MainWindow
     private async void ClearRecent(object sender, RoutedEventArgs e)
     {
         if (recentFile is not { } file) return;
-        var what = sync.Songs == null ? Lang.T("Die Liste auf diesem Gerät wird gelöscht.")
+        var what = sync.Songs == null && sync.Streams is not { Length: > 0 } ? Lang.T("Die Liste auf diesem Gerät wird gelöscht.")
             : Lang.T("Alles bisher Gehörte wird auf diesem Gerät ausgeblendet. Deine anderen Geräte behalten ihre Liste.");
         if (!await ConfirmDelete(Lang.T("„Zuletzt gehört“ leeren?"), what, Lang.T("Leeren")) || file != recentFile) return;
         // Was der Server bis jetzt kennt, bleibt auf diesem Gerät ausgeblendet.

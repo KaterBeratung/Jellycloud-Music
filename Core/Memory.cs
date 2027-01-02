@@ -51,8 +51,16 @@ public static class Searches
 
 // Ein gehörter Titel. Neben der Kennung steht, woran er sich wiederfindet, wenn der Server neue vergibt.
 // At: wann er zuletzt anlief (UTC); CountedAt: wann das Mal anlief, das zuletzt gezählt und gemeldet wurde.
+// Cover und Duration nur bei gestreamten Titeln: Damit lassen sie sich wieder abspielen.
 public sealed record RecentSong(string Id, string Title, string Artist, string Album, DateTime? At = null,
-    DateTime? CountedAt = null);
+    DateTime? CountedAt = null, string? Cover = null, double Duration = 0)
+{
+    [System.Text.Json.Serialization.JsonIgnore] public bool Streamed => Id.StartsWith(RemoteSong.Streamed, StringComparison.Ordinal);
+
+    // Gestreamt und nicht in der Mediathek: wieder als Katalogtitel, unter seiner bisherigen Kennung.
+    public Track? Stream() => Streamed && new RemoteSong(Id, Title, Artist, Album, Duration, Cover).Entry() is { } entry
+        ? entry.ToTrack() with { Id = Id } : null;
+}
 
 public static class Listened
 {
@@ -62,7 +70,8 @@ public static class Listened
     private static bool Alike(RecentSong a, RecentSong b) => a.Id == b.Id
         || Same(a.Title, b.Title) && Same(a.Artist, b.Artist) && Same(a.Album, b.Album);
 
-    public static RecentSong Of(Track track) => new(track.Id, track.Title, track.Artist, track.Album);
+    public static RecentSong Of(Track track) => track.Stream == null ? new(track.Id, track.Title, track.Artist, track.Album)
+        : new(track.Id, track.Title, track.Artist, track.Album, Cover: RemoteSong.Of(track).Cover, Duration: track.Duration);
 
     public static void Add(List<RecentSong> list, Track track, DateTime? at = null)
     {
@@ -99,7 +108,11 @@ public static class Listened
             var match = named.FirstOrDefault(t => Same(t.Album, heard.Album)) ?? named.FirstOrDefault()
                 // Nur umbenannt: Die Kennung stimmt noch, und Titel oder Künstler auch.
                 ?? (track != null && (Same(track.Title, heard.Title) || Same(track.Artist, heard.Artist)) ? track : null);
-            if (match == null) continue;
+            if (match == null)
+            {
+                if (heard.Stream() is { } streamed) found.Add(streamed);
+                continue;
+            }
             list[i] = Of(match) with { At = heard.At, CountedAt = heard.CountedAt };
             renamed = true;
             found.Add(match);

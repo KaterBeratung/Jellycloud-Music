@@ -142,6 +142,18 @@ public sealed partial class Downtify
     public Task<Lyrics> Text(Track t, CancellationToken ct) => sonic != null ? sonic.Text(t.Id, ct) : Send<Lyrics>(Route(t,"lyrics"),ct);
     public Task Listen(string id, Guid playId, DateTime playedAt, CancellationToken ct) => sonic != null
         ? sonic.Scrobble(id, playedAt, ct) : Write("api/discover/listens",new { trackId=id, playId, playedAt },ct);
+    // Ein gestreamter Titel hat keine Kennung in der Mediathek; dann zählen die Angaben selbst, mit dem ersten Künstler.
+    public Task ListenStreamed(Track track, Guid playId, DateTime playedAt, CancellationToken ct) => Write("api/discover/listens",
+        new { artist = track.Stream?.Artists.FirstOrDefault() ?? track.Artist, title = track.Title, album = track.Album,
+            duration = (int)Math.Round(track.Duration), playId, playedAt }, ct);
+    // Was dieses Konto zuletzt gestreamt hat, auf allen Geräten. Nur mit der Web-Sitzung eines Admins.
+    public async Task<RecentSong[]> PlayedStreams(CancellationToken ct)
+    {
+        var me = (await Get("api/me", ct)).Obj("user").Int("id");
+        // Ohne Kennung kämen die Einträge aller Benutzer.
+        if (me <= 0) return [];
+        return SharedRecent.Streamed((await Get("api/activity?kind=playback&limit=200&user_id=" + me, ct)).Items("entries"));
+    }
     public Task<Job[]> Jobs(CancellationToken ct) => Send<Job[]>("api/queue",ct);
 
     // ---------- Zuletzt gehört ----------

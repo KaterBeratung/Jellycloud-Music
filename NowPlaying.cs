@@ -189,11 +189,11 @@ public sealed partial class MainWindow
             if(position>0 && ((wasPlaying && !playing) || Math.Abs(position-lastProgress)>=10))
                 ReportProgress(t,position,false);
         }
-        else if(t.InLibrary && settings.ReportListens && duration>0 && !reported && heard>=Math.Min(240,duration/2))
+        else if((t.InLibrary || t.Stream!=null && server is { IsSubsonic:false }) && settings.ReportListens && duration>0 && !reported && heard>=Math.Min(240,duration/2))
         {
             reported=true;
             CountRecent(t);
-            ReportListen(t,playId,started);
+            ReportListen(t.Stream is null || t.Duration>0 ? t : t with { Duration=duration },playId,started);
         }
         wasPlaying=playing;
     }
@@ -201,7 +201,9 @@ public sealed partial class MainWindow
     private async void ReportListen(Track t,Guid id,DateTime at)
     {
         if(server is not { } api)return;
-        try {await api.Listen(t.Id,id,at,lifetime.Token);}
+        // Ein gestreamter Titel, der inzwischen in der Mediathek liegt, zählt wie dieser.
+        try {await (t.Stream is not { } entry ? api.Listen(t.Id,id,at,lifetime.Token)
+            : Known(entry) is { } own ? api.Listen(own.Id,id,at,lifetime.Token) : api.ListenStreamed(t,id,at,lifetime.Token));}
         // Ohne Server, etwa bei einer lokalen Kopie, fehlt nur die Meldung; das steht schon oben.
         catch(Exception ex){if(!closed && api==server && !behind)HandleError(ex);return;}
         // Kurz darauf kennt ihn auch die Liste des Servers.
