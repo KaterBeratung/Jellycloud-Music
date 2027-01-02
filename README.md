@@ -58,7 +58,7 @@ Mit einem Subsonic-Server gibt es Mediathek, Cover, Alben mit mehreren CDs, Favo
 
 ## Downtify-Verbindung
 
-Solange die App verbunden ist, meldet sie an Downtify, was läuft oder pausiert ist. Downtify zeigt das in der Live-Aktivität und kann Wiedergabe, Pause, Titelwechsel, Position und Lautstärke steuern. Änderungen an Mediathek, Playlists und Favoriten erscheinen von selbst. Beides lässt sich in den Einstellungen abschalten, ebenso das Melden gehörter Titel.
+Solange die App verbunden ist, meldet sie an Downtify, was läuft oder pausiert ist. Downtify zeigt das in der Live-Aktivität und kann Wiedergabe, Pause, Titelwechsel, Position und Lautstärke steuern. Änderungen an Mediathek, Playlists und Favoriten erscheinen von selbst. Beides lässt sich in den Einstellungen abschalten, ebenso das Melden gehörter Titel. Ein gekoppeltes iPhone zeigt die Live-Aktivität auch, wenn die App dort geschlossen ist: Dann meldet die Windows-App zusätzlich an einen Push-Dienst bei Cloudflare (Titel und Künstler verschlüsselt). Die Kopplung geschieht von selbst über den Server; der Schalter „Auf dem iPhone mitzeigen“ erscheint danach in den Einstellungen.
 
 ## Geräte
 

@@ -115,6 +115,8 @@ public sealed partial class MainWindow
             if (api == server && !closed && settings.LiveActivity) { pace.Missed(); Reported(ex); }
         }
         finally { reporting = false; }
+        // Der Push-Dienst erfährt es gleich hinterher; dann steht auch die Sitzung beim Server.
+        ReportPhone();
         // Was sich währenddessen geändert hat, gleich hinterher.
         if (sent && api == server) ReportActivity();
     }
