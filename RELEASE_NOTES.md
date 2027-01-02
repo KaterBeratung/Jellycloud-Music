@@ -1,21 +1,25 @@
 Deutsch
 
-„Zuletzt gehört“ ist jetzt auf Windows und iPhone gleich.
+Das iPhone zeigt jetzt mit, was auf dem PC läuft, und Online-Titel stehen in „Zuletzt gehört“.
 
-- Neu: „Zuletzt gehört“ zeigt auch, was du auf anderen Geräten gehört hast
-- Neu: Bei Downtify erscheint dafür unter „Geräte und Apps“ ein neuer Eintrag „… · Zuletzt gehört“
-- Neu: Ein Rechtsklick auf Alben, Listen und Mixe aus dem Netz bietet jetzt Abspielen, Warteschlange, Herunterladen und Teilen
-- Besser: Übersprungene Titel bleiben nicht mehr in der Liste; ein Titel zählt ab der Hälfte oder nach vier Minuten
-- Besser: „Zuletzt gehört“ leeren gilt nur für dieses Gerät
-- Hinweis: Kommt nichts von deinen anderen Geräten an, melde dich einmal ab und mit Passwort wieder an
+- Neu: „Auf dem iPhone mitzeigen“: Die Anzeige auf dem iPhone geht mit dem PC mit, auch wenn die iPhone-App geschlossen ist. Dafür braucht es die neue iPhone-App mit eingeschaltetem „Auch bei geschlossener App aktualisieren“
+- Neu: Gestreamte Titel stehen in „Zuletzt gehört“ und zählen in der Statistik; als Admin siehst du auch die deiner anderen Geräte
+- Neu: Rechtsklick und „⋯“ gibt es überall, wo Titel, Alben, Künstler und Playlists stehen
+- Besser: „Zuletzt gehört“ aktualisiert sich gleich, wenn ein anderes Gerät spielt
+- Besser: „Details“ zu einer Datei auf dem Server sind übersichtlich in zwei Spalten
+- Besser: Knöpfe und Schalter stehen rechts an einer Kante und werden nicht mehr abgeschnitten
+- Besser: Meldungen des Servers, etwa zu den YouTube-Cookies, erscheinen auf Deutsch
+- Behoben: „Link öffnen“ steht neben dem Suchfeld
 
 English
 
-“Recently played” is now the same on Windows and iPhone.
+Your iPhone can now show what is playing on your PC, and online songs appear in “Recently played”.
 
-- New: “Recently played” also shows what you played on your other devices
-- New: With Downtify, a new entry “… · Recently played” appears for this under “Devices and apps”
-- New: Right-clicking albums, lists and mixes from the internet now offers play, queue, download and share
-- Improved: Skipped songs no longer stay in the list; a song counts from half its length or after four minutes
-- Improved: Clearing “Recently played” only affects this device
-- Note: If nothing from your other devices shows up, sign out once and sign in again with your password
+- New: “Show on iPhone”: the display on your iPhone follows your PC even while the iPhone app is closed. This needs the new iPhone app with “Update while the app is closed” switched on
+- New: Streamed songs appear in “Recently played” and count in the statistics; as an admin you also see those of your other devices
+- New: Right-click and “⋯” work wherever songs, albums, artists and playlists appear
+- Improved: “Recently played” updates right away when another device is playing
+- Improved: “Details” of a file on the server are laid out clearly in two columns
+- Improved: Buttons and switches line up on the right and are no longer cut off
+- Improved: Messages from the server, for example about the YouTube cookies, are translated
+- Fixed: “Open link” sits next to the search field
