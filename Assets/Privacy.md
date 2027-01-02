@@ -3,11 +3,8 @@ As of: 2 January 2027
 
 There is no analytics, no advertising and no tracking. The app connects to the server you enter yourself: Downtify or a Subsonic server such as Navidrome. The developer runs no server for the app and stores no data about you, with one exception: if you switch on “Update while the app is closed” on your iPhone, a small service of the developer at Cloudflare passes on what is playing here so that the iPhone can show it (see “Show on iPhone”). In addition, the app looks for updates on GitHub, fetches pictures and some search results from other providers and asks Deezer for individual mixes. It shows what you are listening to on Discord only if you switch that on. What this means in detail is described below.
 
-## Controller
+## Contact
 
-Alexander Schulze  
-Am Tyrol 3  
-58675 Hemer  
 E-mail: info@jellycloud.de
 
 ## On your device

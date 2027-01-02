@@ -3,11 +3,8 @@ Stand: 2. Januar 2027
 
 Es gibt keine Analyse, keine Werbung und kein Tracking. Die App verbindet sich mit dem Server, den du selbst einträgst: Downtify oder ein Subsonic-Server wie Navidrome. Der Entwickler betreibt für die App keinen Server und speichert keine Daten über dich, mit einer Ausnahme: Schaltest du am iPhone „Auch bei geschlossener App aktualisieren“ ein, reicht ein kleiner Dienst des Entwicklers bei Cloudflare weiter, was hier läuft, damit das iPhone es anzeigen kann (siehe „Auf dem iPhone mitzeigen“). Daneben sucht die App bei GitHub nach Updates, holt Bilder und manche Suchtreffer bei anderen Anbietern und fragt für einzelne Mixe Deezer. Nur wenn du es einschaltest, zeigt sie in Discord, was du hörst. Was das im Einzelnen heißt, steht unten.
 
-## Verantwortlicher
+## Kontakt
 
-Alexander Schulze  
-Am Tyrol 3  
-58675 Hemer  
 E-Mail: info@jellycloud.de
 
 ## Auf deinem Gerät
