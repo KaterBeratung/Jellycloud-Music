@@ -444,6 +444,7 @@ public sealed partial class MainWindow : Window
     {
         remembered = null;
         ForgetLibrary();
+        ForgetPhone();
         try { SessionStore.Clear(); }
         catch { Message(LoginError, Lang.T("Gespeicherte Anmeldung konnte nicht entfernt werden.")); }
     }

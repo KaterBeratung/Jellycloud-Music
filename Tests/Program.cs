@@ -1768,6 +1768,106 @@ Check(MixCovers.OfPlaylist("Top 100 Global", "cover.jpg")?.Motif == MixMotif.Glo
     Check(server.Asked.Single().StartsWith("GET /api/v1/tracks/t1/stream?format=aac&bitrate=256 "), "Daten sparen auch ohne signierte Adressen");
 }
 
+// „Auf dem iPhone mitzeigen“: Kopplung, Verschlüsselung und wann gemeldet wird.
+{
+    var keys = PushKeys.Of("ABCDEFGHJKLMNPQR");
+    Check(keys.Channel == "242a9e87ef873b33921ef267ce42555a"
+        && keys.Auth == "2d0a25ab80644d9ca84048a9ffb3b4cc4f38cf17c63c878ec58fcb617ee86c35"
+        && Convert.ToHexStringLower(keys.Key) == "cf10f1713ee042e72eaad5b184247abd0548f74b840cc3457d8a5a53dc9295b0", "Push: Testvektor aus dem Code");
+    Check(PhonePush.IsCode("ABCDEFGHJKLMNPQR") && PhonePush.IsCode("23456789STUVWXYZ") && !PhonePush.IsCode("ABCDEFGHJKLMNPQ")
+        && !PhonePush.IsCode("ABCDEFGHJKLMNPQRS") && !PhonePush.IsCode("ABCDEFGHJKLMNPQ0") && !PhonePush.IsCode("ABCDEFGHIKLMNPQR")
+        && !PhonePush.IsCode("abcdefghjklmnpqr") && !PhonePush.IsCode(null), "Push: nur 16 Zeichen aus dem Alphabet sind ein Code");
+    var pushOrder = ServerEvent.Parse("""{"type":"playback_command","player":"d:x.jcp","action":"load","queue":{"items":[{"track_id":"jellycloud-pair","title":"ABCDEFGHJKLMNPQR"}],"index":0}}"""u8.ToArray())!;
+    Check(PhonePush.IsPairing(pushOrder.Queue!) && pushOrder.Queue![0].Title == "ABCDEFGHJKLMNPQR" && pushOrder.IsFor(new Settings { PlayerId = "x" }.Player)
+        && !PhonePush.IsPairing([new("t1", "Lied")]) && !PhonePush.IsPairing([]), "Push: die Kopplung wird als solche erkannt");
+    Check(new Settings { PlayerId = "x" }.Player == "x.jcp" && !System.Text.Json.JsonSerializer.Serialize(new Settings()).Contains("\"Player\""),
+        "Push: Player-Kennung mit Endung, gespeichert bleibt die Grundkennung");
+
+    System.Text.Json.JsonElement Open(byte[] body)
+    {
+        var sealedBytes = Convert.FromBase64String(System.Text.Json.JsonDocument.Parse(body).RootElement.GetProperty("sealed").GetString()!);
+        var plain = new byte[sealedBytes.Length - 28];
+        using var aes = new System.Security.Cryptography.AesGcm(keys.Key, 16);
+        aes.Decrypt(sealedBytes.AsSpan(0, 12), sealedBytes.AsSpan(12, plain.Length), sealedBytes.AsSpan(12 + plain.Length), plain);
+        return System.Text.Json.JsonDocument.Parse(plain).RootElement;
+    }
+    var playing = new PushState("playing", "t1", "Wellen „live“", "Studio Nord", 7.04, 24);
+    var body = PhonePush.Body(keys, "x.jcp", playing, "d:x.jcp", "Windows · KI-WIN · Jellycloud");
+    var json = System.Text.Json.JsonDocument.Parse(body).RootElement;
+    var secret = Open(body);
+    Check(json.GetProperty("source").GetString() == "x.jcp" && json.GetProperty("state").GetString() == "playing"
+        && json.GetProperty("position").GetDouble() == 7 && json.GetProperty("duration").GetDouble() == 24
+        && secret.GetProperty("s").GetString() == "d:x.jcp" && secret.GetProperty("d").GetString() == "Windows · KI-WIN"
+        && secret.GetProperty("t").GetString() == "Wellen „live“" && secret.GetProperty("a").GetString() == "Studio Nord"
+        && !System.Text.Encoding.UTF8.GetString(body).Contains("Wellen"), "Push: Meldung mit versiegeltem Titel, Künstler und Gerät");
+    Check(!PhonePush.Body(keys, "x.jcp", playing, "", "PC").SequenceEqual(PhonePush.Body(keys, "x.jcp", playing, "", "PC")), "Push: jede Meldung mit neuer Nonce");
+    Check(System.Text.Encoding.UTF8.GetString(PhonePush.Body(keys, "x.jcp", PushState.Stopped, "s", "PC")) == """{"source":"x.jcp","state":"stopped"}""",
+        "Push: „gestoppt“ nur mit Quelle und Zustand");
+    var pushFar = System.Text.Json.JsonDocument.Parse(PhonePush.Body(keys, "x", playing with { Position = -3, Duration = 1e9 }, "", "PC")).RootElement;
+    Check(pushFar.GetProperty("position").GetDouble() == 0 && pushFar.GetProperty("duration").GetDouble() == 86400, "Push: Zeiten zwischen 0 und 86400");
+    var longest = new[] { string.Concat(Enumerable.Repeat("🎵", 300)), new string('漢', 300), new string('\u0001', 300), "x" + string.Concat(Enumerable.Repeat("🎵", 300)) };
+    Check(longest.All(text => PhonePush.Body(keys, new string('p', 99), playing with { Title = text, Artist = text }, new string('s', 120), text) is var big
+            && big.Length <= 4096 && Open(big).GetProperty("t").GetString()!.Length is >= 100 and <= 200)
+        && Open(PhonePush.Body(keys, "x", playing with { Title = new string('漢', 300) }, "", "PC")).GetProperty("t").GetString()!.Length == 200, "Push: auch lange Namen bleiben unter 4096 Byte");
+
+    var start = new DateTime(2027, 1, 2, 12, 0, 0, DateTimeKind.Utc);
+    var pushPace = new PushPace();
+    bool pushDue(PushState now, double at) => pushPace.Due(now, start.AddSeconds(at));
+    var pushSong = new PushState("playing", "a", "A", "B", 0, 200);
+    Check(!pushDue(PushState.Stopped, 0) && pushPace.Idle && pushDue(pushSong, 1) && !pushPace.Idle, "Push: ohne Wiedergabe nichts, der Start gleich");
+    Check(!pushDue(pushSong with { Position = 2 }, 3) && !pushDue(pushSong with { Position = 99 }, 100) && pushDue(pushSong with { Position = 300 }, 301),
+        "Push: beim Spielen ein Lebenszeichen alle 300 Sekunden");
+    Check(!pushDue(pushSong with { Position = 309 }, 303) && pushDue(pushSong with { Position = 310 }, 303), "Push: kurz danach erst ab 8 Sekunden Sprung");
+    Check(!pushDue(pushSong with { Position = 322.5 }, 313) && pushDue(pushSong with { Position = 323.5 }, 313) && pushDue(pushSong with { Position = 10 }, 320),
+        "Push: sonst ab 3 Sekunden Sprung, auch zurück");
+    var paused = pushSong with { State = "paused", Position = 12 };
+    Check(pushDue(paused, 322) && !pushDue(paused, 1000) && pushDue(paused with { Position = 16 }, 1001), "Push: pausiert ohne Lebenszeichen, ein Sprung zählt");
+    Check(pushDue(pushSong with { Track = "b", Position = 0 }, 1002) && !pushDue(pushSong with { Track = "b", Position = 1 }, 1003), "Push: Titelwechsel gleich");
+    var loadingSong = pushSong with { Track = "c", Position = 30, Loading = true };
+    Check(pushDue(loadingSong, 1010) && !pushDue(loadingSong, 1016) && !pushDue(loadingSong, 1040) && pushDue(loadingSong with { Loading = false, Position = 31 }, 1050)
+        && !pushDue(loadingSong with { Loading = false, Position = 33 }, 1052), "Push: Laden zählt als Spielen, danach stimmt die Stelle wieder");
+    Check(pushDue(loadingSong with { Loading = false, Position = 36, Duration = 250 }, 1055), "Push: eine erst jetzt bekannte Länge geht nach");
+    Check(pushDue(PushState.Stopped, 1060) && !pushDue(PushState.Stopped, 2000) && pushPace.Idle, "Push: „gestoppt“ einmal");
+    pushPace.Missed();
+    Check(pushDue(PushState.Stopped, 2001) && !pushDue(PushState.Stopped, 2002), "Push: nach einem Netzfehler noch einmal");
+    pushPace.Due(pushSong, start.AddSeconds(3000));
+    pushPace.Missed();
+    Check(!pushDue(pushSong with { Position = 3 }, 3003) && pushDue(pushSong with { Position = 5 }, 3005), "Push: erneuter Versuch nach fünf Sekunden");
+    pushPace.Reset();
+    pushPace.Again();
+    Check(pushDue(PushState.Stopped, 4000), "Push: nach neuer Kopplung sofort, auch ohne Wiedergabe");
+
+    var wire = new PushServer();
+    using var relay = new PushRelay(wire);
+    Check(await relay.Report(keys, body, default) == PushAnswer.Sent
+        && wire.Asked.Single() == "POST https://jellycloud-music-push.jellycloud-player.workers.dev/v1/c/" + keys.Channel + "/state Bearer " + keys.Auth + " application/json " + body.Length,
+        "Push: Adresse und Schlüssel der Meldung");
+    var pushAnswers = new List<PushAnswer>();
+    foreach (var status in new[] { HttpStatusCode.NotFound, HttpStatusCode.Unauthorized, HttpStatusCode.InternalServerError, HttpStatusCode.TooManyRequests, HttpStatusCode.BadRequest })
+    { wire.Status = status; pushAnswers.Add(await relay.Report(keys, body, default)); }
+    wire.Broken = true;
+    pushAnswers.Add(await relay.Report(keys, body, default));
+    Check(pushAnswers.SequenceEqual([PushAnswer.Unpaired, PushAnswer.Unpaired, PushAnswer.Failed, PushAnswer.Failed, PushAnswer.Sent, PushAnswer.Failed]),
+        "Push: 404 und 401 heißen entkoppelt, Netz- und Serverfehler später noch einmal");
+    (wire.Broken, wire.Status, wire.Delay) = (false, HttpStatusCode.OK, 30);
+    await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => relay.Report(keys, body, default)));
+    Check(wire.Most == 1, "Push: Meldungen nacheinander, nie gleichzeitig");
+    using var gone = new CancellationTokenSource();
+    gone.Cancel();
+    Check(await relay.Report(keys, body, gone.Token) == PushAnswer.Failed && await relay.Report(keys, body, default) == PushAnswer.Sent,
+        "Push: eine verfallene Meldung hält die nächste nicht auf");
+
+    var file = Path.Combine(Path.GetTempPath(), "jc-phone-" + Guid.NewGuid().ToString("N") + ".json");
+    PhoneLink.Save(file, "server\nich", "ABCDEFGHJKLMNPQR");
+    Check(SealedFile.IsSealed(File.ReadAllBytes(file)) && !System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(file)).Contains("ABCDEFGH")
+        && PhoneLink.Load(file, "server\nich") == "ABCDEFGHJKLMNPQR", "Push: Code versiegelt je Konto gemerkt");
+    Check(PhoneLink.Load(file, "server\nandere") == null && !File.Exists(file) && PhoneLink.Load(file, "server\nich") == null,
+        "Push: ein anderes Konto vergisst den Code");
+    PhoneLink.Save(file, "a", "ABCDEFGHJKLMNPQR");
+    PhoneLink.Forget(file);
+    Check(!File.Exists(file), "Push: Code vergessen");
+}
+
 if (args.Contains("--fixture"))
 {
     using var client = new Downtify("http://127.0.0.1:45819");
@@ -3137,4 +3237,26 @@ static class Dsp
     public static extern double Band(IntPtr equalizer, int band);
     [System.Runtime.InteropServices.DllImport(Library, EntryPoint = "JcEqualizerDestroy", CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
     public static extern void Destroy(IntPtr equalizer);
+}
+
+// Der Push-Dienst, wie ihn die App sieht.
+sealed class PushServer : HttpMessageHandler
+{
+    public readonly List<string> Asked = [];
+    public HttpStatusCode Status = HttpStatusCode.OK;
+    public bool Broken;
+    public int Delay, Most;
+    private int running;
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        Most = Math.Max(Most, Interlocked.Increment(ref running));
+        try
+        {
+            var length = (await request.Content!.ReadAsByteArrayAsync(ct)).Length;
+            Asked.Add($"{request.Method} {request.RequestUri} {request.Headers.Authorization} {request.Content.Headers.ContentType} {length}");
+            if (Delay > 0) await Task.Delay(Delay, ct);
+            return Broken ? throw new HttpRequestException("weg") : new(Status);
+        }
+        finally { Interlocked.Decrement(ref running); }
+    }
 }

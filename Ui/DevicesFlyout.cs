@@ -147,7 +147,7 @@ public sealed partial class MainWindow
             window.devicesChanged = false;
             try
             {
-                var found = await api.Players(window.settings.PlayerId, window.lifetime.Token);
+                var found = await api.Players(window.settings.Player, window.lifetime.Token);
                 if (closed || switching || window.server != api) return;
                 sessions = found;
                 asked = true;

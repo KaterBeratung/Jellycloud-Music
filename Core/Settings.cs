@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace JellycloudMusic.Core;
 
@@ -21,6 +22,10 @@ public sealed class Settings
     public bool LiveActivity { get; set; } = true;
     // Kennung dieser Installation für Live-Aktivität und Fernsteuerung.
     public string PlayerId { get; set; } = Guid.NewGuid().ToString();
+    // So meldet sie sich überall. An der Endung erkennt die iOS-App, dass diese Version die Kopplung für
+    // „Auf dem iPhone mitzeigen“ versteht; ältere würden sie als Fehler melden.
+    [JsonIgnore] public string Player => PlayerId + ".jcp";
+    public bool ShowOnPhone { get; set; } = true;
     // Selbst vergebener Name dieses Geräts; leer heißt „Windows · Rechnername“. Pending: beim Server noch nicht angekommen.
     public string? DeviceName { get; set; }
     public bool DeviceRenamePending { get; set; }

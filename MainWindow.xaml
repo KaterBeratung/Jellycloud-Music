@@ -510,6 +510,10 @@
           <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Live-Aktivität und Fernsteuerung'}"/><TextBlock Text="{local:Tr De='Downtify zeigt, was hier läuft, und kann die Wiedergabe steuern'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
           <ToggleSwitch x:Name="LiveSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Live-Aktivität und Fernsteuerung'}"/>
          </Grid>
+         <Grid x:Name="PhoneRow" ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62" Visibility="Collapsed">
+          <StackPanel VerticalAlignment="Center" Margin="0,6"><TextBlock Text="{local:Tr De='Auf dem iPhone mitzeigen'}"/><TextBlock Text="{local:Tr De='Was hier läuft, erscheint dort als Live-Aktivität'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/><TextBlock Text="{local:Tr De='Titel und Künstler gehen verschlüsselt über einen Dienst bei Cloudflare und Apple.'}" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel>
+          <ToggleSwitch x:Name="PhoneSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Auf dem iPhone mitzeigen'}"/>
+         </Grid>
          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
           <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Gehörte Titel melden'}"/><TextBlock x:Name="ReportHint" Text="{local:Tr De='Für Verlauf und Statistik in Downtify'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
           <ToggleSwitch x:Name="ReportSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Gehörte Titel melden'}"/>

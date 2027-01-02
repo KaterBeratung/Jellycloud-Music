@@ -82,7 +82,7 @@ public sealed partial class MainWindow
         try
         {
             var told = othersTold;
-            var found = await api.Players(settings.PlayerId, lifetime.Token);
+            var found = await api.Players(settings.Player, lifetime.Token);
             if (api != server || closed || LocalPlays) return;
             if (told != othersTold) { othersStale = true; return; }
             others = found;
@@ -415,7 +415,7 @@ public sealed partial class MainWindow
     private PresentDevice[] present = [];
 
     private PresentDevice[] Idle(PlayerSession[] seen) =>
-        present.Where(d => d.Player != settings.PlayerId && seen.All(s => s.Id != d.Id)).ToArray();
+        present.Where(d => d.Player != settings.Player && seen.All(s => s.Id != d.Id)).ToArray();
 
     // So lange darf das gewählte Gerät brauchen, bis es als spielend erscheint.
     private static readonly TimeSpan HandOverLimit = TimeSpan.FromSeconds(15);
@@ -431,8 +431,8 @@ public sealed partial class MainWindow
             // Liegt der letzte Titel nur bereit, meldet ihn dieser PC als pausiert; lädt er noch, als spielend.
             if (now.State == "stopped" && now.Index >= 0) now = now with { State = loading == null ? "paused" : "playing", Position = seekAfterOpen };
             if (now.State == "stopped" || now.Index < 0) return false;
-            await api.ReportPlayback(settings.PlayerId, now, lifetime.Token);
-            from = await api.OwnSession(settings.PlayerId, lifetime.Token);
+            await api.ReportPlayback(settings.Player, now, lifetime.Token);
+            from = await api.OwnSession(settings.Player, lifetime.Token);
             (position, playing) = (now.Position, now.State == "playing");
         }
         if (from == null) return false;
@@ -447,7 +447,7 @@ public sealed partial class MainWindow
                 await Task.Delay(500, lifetime.Token);
                 // Inzwischen hier etwas anderes gewählt: nichts mehr anfassen.
                 if (mine != turn || api != server || closed) return false;
-                there = (await api.Players(settings.PlayerId, lifetime.Token)).FirstOrDefault(s => s.Id == target.Id && !s.Paused);
+                there = (await api.Players(settings.Player, lifetime.Token)).FirstOrDefault(s => s.Id == target.Id && !s.Paused);
             }
         }
         finally
@@ -490,7 +490,7 @@ public sealed partial class MainWindow
     private async Task TakeOver(string from)
     {
         if (server is not { } api) return;
-        var source = (await api.Players(settings.PlayerId, lifetime.Token)).FirstOrDefault(s => s.Id == from);
+        var source = (await api.Players(settings.Player, lifetime.Token)).FirstOrDefault(s => s.Id == from);
         if (source == null || api != server || closed) return;
         var (songs, at) = Device.QueueOf(source);
         if (!PlayRemote(songs, at, source.Position)) return;

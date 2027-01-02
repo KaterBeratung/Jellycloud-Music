@@ -57,6 +57,7 @@ public sealed partial class MainWindow
         AutoplaySwitch.IsOn = settings.KeepPlaying;
         ReportSwitch.IsOn = settings.ReportListens;
         LiveSwitch.IsOn = settings.LiveActivity;
+        PhoneSwitch.IsOn = settings.ShowOnPhone;
         DiscordSwitch.IsOn = settings.ShowOnDiscord;
         NormalizeSwitch.IsOn = settings.NormalizeVolume;
         CrossfadeSlider.Value = settings.Crossfade;
@@ -79,6 +80,7 @@ public sealed partial class MainWindow
         var subsonic = server is { IsSubsonic: true };
         ServerHeading.Text = subsonic ? "Server" : "Downtify";
         LiveRow.Visibility = V(!subsonic);
+        ShowPhoneRow();
         ReportHint.Text = subsonic ? Lang.T("Für Wiedergabezähler und Verlauf auf deinem Server") : Lang.T("Für Verlauf und Statistik in Downtify");
         FillServerAreas();
         FillAbout();
@@ -120,6 +122,8 @@ public sealed partial class MainWindow
         settings.ReportListens = ReportSwitch.IsOn;
         ShowRecent();
         settings.LiveActivity = LiveSwitch.IsOn;
+        settings.ShowOnPhone = PhoneSwitch.IsOn;
+        ShowPhoneRow();
         settings.ShowOnDiscord = DiscordSwitch.IsOn;
         settings.AutoUpdate = AutoUpdateSwitch.IsOn;
         settings.SaveData = SaveDataSwitch.IsOn;

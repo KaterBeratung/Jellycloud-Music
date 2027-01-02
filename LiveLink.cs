@@ -15,7 +15,7 @@ public sealed partial class MainWindow
 
     private void InitLive()
     {
-        activity.Tick += (_, _) => { ReportActivity(); ApplyChanges(); WatchOthers(); };
+        activity.Tick += (_, _) => { ReportActivity(); ReportPhone(); ApplyChanges(); WatchOthers(); };
         InitMirror();
     }
 
@@ -24,6 +24,7 @@ public sealed partial class MainWindow
         StopLive();
         // Live-Aktivität, Fernsteuerung und Gerätewechsel gibt es nur mit Downtify.
         if (server is not { IsSubsonic: false } api) return;
+        LoadPhone();
         live = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         activity.Start();
         Listen(api, live.Token);
@@ -44,9 +45,10 @@ public sealed partial class MainWindow
         reconnect = null;
         others = [];
         LeaveMirror();
+        StopPhone();
         if (pace.Idle || server is not { } api) return;
         pace.Reset();
-        var player = settings.PlayerId;
+        var player = settings.Player;
         try
         {
             using var limit = new CancellationTokenSource(TimeSpan.FromMilliseconds(700));
@@ -104,7 +106,7 @@ public sealed partial class MainWindow
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             limit.CancelAfter(TimeSpan.FromSeconds(10));
-            await api.ReportPlayback(settings.PlayerId, now, limit.Token, withQueue);
+            await api.ReportPlayback(settings.Player, now, limit.Token, withQueue);
             sent = true;
             if (api == server) Reported(null);
         }
@@ -135,7 +137,7 @@ public sealed partial class MainWindow
             {
                 if (connectedBefore && !planned) { Changed(library: true, lists: true); othersStale = true; }
                 connectedBefore = true;
-                await api.Events(settings.PlayerId, value => DispatcherQueue.TryEnqueue(() =>
+                await api.Events(settings.Player, value => DispatcherQueue.TryEnqueue(() =>
                 { if (!ct.IsCancellationRequested && server == api) Handle(value); }), () => settings.LiveActivity, one.Token);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
@@ -167,19 +169,19 @@ public sealed partial class MainWindow
             // Ein Gerät hat sich gemeldet: Die offene Geräteliste und die gespiegelte Leiste holen den Stand gleich.
             case "playback_state":
                 devicesChanged = true;
-                if (!value.IsFor(settings.PlayerId)) StateOfOther(value);
+                if (!value.IsFor(settings.Player)) StateOfOther(value);
                 break;
             case "playlists_changed":
             case "likes":
             case "podcasts": Changed(lists: true); break;
-            case "playback_transferred" when settings.LiveActivity && value.IsFor(settings.PlayerId):
+            case "playback_transferred" when settings.LiveActivity && value.IsFor(settings.Player):
                 PausePlayback(); UpdatePlayer(); break;
             // Welche Geräte verbunden sind, auch ohne etwas zu spielen.
             case "presence": present = value.Devices ?? []; devicesChanged = true; break;
             // Ein anderes Gerät hat diesen PC als Ausgabe gewählt, während hier nichts lief.
-            case "playback_sync" when settings.LiveActivity && value.IsFor(settings.PlayerId) && value is { Action: "output", From: { } from }:
+            case "playback_sync" when settings.LiveActivity && value.IsFor(settings.Player) && value is { Action: "output", From: { } from }:
                 Run(() => TakeOver(from)); break;
-            case "playback_command" when settings.LiveActivity && value.IsFor(settings.PlayerId):
+            case "playback_command" when settings.LiveActivity && value.IsFor(settings.Player):
                 Command(value); break;
         }
     }
@@ -200,7 +202,9 @@ public sealed partial class MainWindow
                 pace.Again(); break;
             case "volume" when value.Level is { } level: Volume.Value = Math.Clamp(level, 0, 1) * 100; break;
             case "load" when value.Queue is { Length: > 0 } songs:
-                PlayRemote(songs, value.Index, value.Position ?? 0);
+                // Die Kopplung vom iPhone sieht aus wie ein Abspielbefehl, ist aber keiner.
+                if (PhonePush.IsPairing(songs)) Pair(songs[0].Title);
+                else PlayRemote(songs, value.Index, value.Position ?? 0);
                 break;
         }
     }
