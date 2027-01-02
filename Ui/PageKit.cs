@@ -165,13 +165,16 @@ public sealed partial class MainWindow
             return button.Press(1.12f, .9f);
         }
 
-        public void Heading(string text, params UIElement[] actions)
+        public void Heading(string text, params UIElement[] actions) => Heading(text, 12, actions);
+
+        // edge: Abstand rechts, damit die Knöpfe auf einer Linie mit denen in den Karten darunter stehen.
+        private void Heading(string text, double edge, UIElement[] actions)
         {
             var grid = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 10, 0, 0) };
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.Children.Add(new TextBlock { Text = text, FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, edge, 0) };
             foreach (var action in actions) buttons.Children.Add(action);
             Grid.SetColumn(buttons, 1);
             grid.Children.Add(buttons);
@@ -329,8 +332,7 @@ public sealed partial class MainWindow
             Grid.SetColumn(middle, 1);
             grid.Children.Add(middle);
             var buttons = new WrapPanel { Spacing = 6, Centered = true, VerticalAlignment = VerticalAlignment.Center };
-            foreach (var element in trail)
-                if (element != null) buttons.Children.Add(element);
+            foreach (var element in Aligned(trail)) buttons.Children.Add(element);
             Grid.SetColumn(buttons, 2);
             grid.Children.Add(buttons);
             // Was „⋯“ zeigt, zeigt auch der Rechtsklick auf die Zeile.
@@ -349,11 +351,31 @@ public sealed partial class MainWindow
                 Grid.SetColumn(buttons, below ? 1 : 2);
                 Grid.SetColumnSpan(buttons, below ? 2 : 1);
                 grid.RowSpacing = below ? 8 : 0;
+                // Auch darunter enden Knöpfe an derselben Kante; Eingabefelder bleiben links beim Titel.
+                buttons.End = below && buttons.Children.Any(c => c is Button);
+                buttons.InvalidateArrange();
             };
             if (card.Children.Count > 0)
                 card.Children.Add(new Border { Height = 1, Background = Ink(255, 255, 255, 16) });
             card.Children.Add(grid);
             return grid;
+        }
+
+        // Alle Zeilen enden an derselben Kante: „⋯“ und andere reine Zeichen stehen deshalb links neben den Knöpfen.
+        // Steht ein Zeichen oder ein Schalter ganz außen, rückt er um seinen unsichtbaren Rand hinaus.
+        private static List<UIElement> Aligned(UIElement?[] trail)
+        {
+            var parts = trail.OfType<UIElement>().ToList();
+            var pill = parts.FindIndex(p => p is PillButton);
+            if (pill >= 0)
+            {
+                var icons = parts.Skip(pill).Where(p => p is Button { Width: 40 }).ToArray();
+                foreach (var icon in icons) parts.Remove(icon);
+                parts.InsertRange(pill, icons);
+            }
+            if (parts.LastOrDefault() is ToggleSwitch toggle) toggle.Margin = new Thickness(0, 0, -12, 0);
+            else if (parts.LastOrDefault() is Button { Width: 40 } bare) bare.Margin = new Thickness(0, 0, -10, 0);
+            return parts;
         }
 
         // Titel und Knopf einer anklickbaren Zeile.
@@ -452,7 +474,7 @@ public sealed partial class MainWindow
         {
             var cards = tiles.Take(40).Select(TileCard).ToArray();
             if (cards.Length == 0) return;
-            if (title.Length > 0) Heading(title, actions);
+            if (title.Length > 0) Heading(title, 0, actions);
             Add(window.Arrows(cards));
         }
 

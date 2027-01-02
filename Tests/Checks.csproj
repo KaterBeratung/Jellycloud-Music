@@ -55,6 +55,7 @@
     <Compile Include="../Core/Thrift.cs" />
     <Compile Include="../Core/Memory.cs" />
     <Compile Include="../Core/SharedRecent.cs" />
+    <Compile Include="../Core/ServerWords.cs" />
     <Compile Include="../Core/Artists.cs" />
     <Compile Include="../Core/PodcastArt.cs" />
     <Compile Include="../Core/Spring.cs" />

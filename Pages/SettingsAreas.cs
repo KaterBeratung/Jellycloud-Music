@@ -74,7 +74,7 @@ public sealed partial class MainWindow
             set ? kit.Button(Lang.T("Testen"), async () =>
             {
                 var result = await kit.Api.Post("api/acoustid/test", null, kit.Ct);
-                await Info("AcoustID", result.Bool("ok") ? Lang.T("Der Schlüssel funktioniert.") : Lang.T("Der Test ist fehlgeschlagen: ") + result.Str("detail"));
+                await Info("AcoustID", result.Bool("ok") ? Lang.T("Der Schlüssel funktioniert.") : result.Str("reason") == "invalid_key" ? Lang.T("Der Schlüssel wurde abgelehnt.") : Lang.T("Der Test ist fehlgeschlagen."));
             }) : null,
             set ? kit.Icon("\uE74D", Lang.T("Schlüssel entfernen"), async () =>
             {

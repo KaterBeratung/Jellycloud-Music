@@ -35,7 +35,7 @@ public sealed partial class MainWindow
         {
             var id = item.Str("id");
             var meta = item.Obj("metadata");
-            kit.Row(card, meta.Str("title", item.Str("file")), string.Join("  ·  ", new[] { meta.Str("artist"), item.Str("state"), Lang.T("bis ") + item.When("expires_at") }.Where(x => x.Length > 0)),
+            kit.Row(card, meta.Str("title", item.Str("file")), string.Join("  ·  ", new[] { meta.Str("artist"), ServerWords.Trash(item.Str("state")), Lang.T("bis ") + item.When("expires_at") }.Where(x => x.Length > 0)),
                 null, null,
                 item.Str("state") == "error" ? kit.Button(Lang.T("Erneut versuchen"), async () => { await kit.Api.Post("api/v1/library/trash/retry", new { ids = new[] { id } }, kit.Ct); await kit.Reload(); }) : null,
                 kit.Button(Lang.T("Wiederherstellen"), () => Restore([id])),
@@ -51,13 +51,17 @@ public sealed partial class MainWindow
         "cover_upgrade" => Lang.T("Cover verbessern"), "upgrade_scan" => Lang.T("Bibliothek auf fehlende Angaben prüfen"),
         "upgrade_run" or "upgrade" => Lang.T("Bibliothek aufwerten"), "doctor_convert" => Lang.T("In MP3 umwandeln"), "doctor_redownload" => Lang.T("Neu herunterladen"),
         "doctor_dedupe" => Lang.T("Duplikate zusammenführen"), "doctor_merge" => Lang.T("Zusammenführen"), "doctor_playlists" => Lang.T("Playlists zusammenführen"),
-        "doctor_albums" => Lang.T("Unvollständige Alben"), "doctor_navidrome" => Lang.T("Navidrome reparieren"), _ => fallback.Length > 0 ? fallback : kind
+        "doctor_albums" => Lang.T("Unvollständige Alben"), "doctor_navidrome" => Lang.T("Navidrome reparieren"), "doctor" => Lang.T("Doktor"),
+        "low_bitrate" or "low_bitrate_find" => Lang.T("Niedrige Bitrate"), "covers" => Lang.T("Cover verbessern"), "artist_art" => Lang.T("Künstlerbilder schärfen"),
+        "youtube_upgrade" => Lang.T("YouTube ersetzen"), "youtube_recheck" => Lang.T("Erneut bei slskd suchen"), "wanted" => Lang.T("Fehlende laden"),
+        "replace_audio" => Lang.T("Audio ersetzen"), "low_bitrate_replace" => Lang.T("Niedrige Bitrate ersetzen"), "doctor_slskd" => Lang.T("slskd-Reste"), "doctor_slskd_clean" => Lang.T("slskd-Reste entfernen"), "doctor_leftovers_clean" => Lang.T("Restdateien entfernen"), "backup" => Lang.T("Sicherung"), _ => fallback.Length > 0 ? fallback : kind
     };
 
     private static string JobState(string state) => state switch
     {
         "done" => Lang.T("Fertig"), "failed" or "error" => Lang.T("Fehlgeschlagen"), "cancelled" => Lang.T("Abgebrochen"), "interrupted" => Lang.T("Unterbrochen"),
-        "running" => Lang.T("Läuft"), "scanning" => Lang.T("Wird geprüft"), "paused" => Lang.T("Angehalten"), "idle" or "" => Lang.T("Bereit"), "waiting" => Lang.T("Wartet"), _ => state
+        "running" or "searching" => Lang.T("Läuft"), "scanning" => Lang.T("Wird geprüft"), "paused" => Lang.T("Angehalten"), "idle" or "" => Lang.T("Bereit"), "waiting" or "queued" => Lang.T("Wartet"),
+        "ready" => Lang.T("Bereit zum Start"), "stopped" => Lang.T("Gestoppt"), "skipped" => Lang.T("Übersprungen"), "downloading" => Lang.T("Wird geladen"), "replacing" => Lang.T("Wird ersetzt"), _ => state
     };
 
     private View MaintenanceView() => new("Manage", async kit =>
@@ -85,13 +89,13 @@ public sealed partial class MainWindow
             foreach (var run in running)
             {
                 var total = run.Num("total");
-                kit.Row(card, DoctorName(run.Str("kind"), run.Str("title")), total > 0 ? Lang.F("{0} von {1}  {2}", run.Int("done"), run.Int("total"), run.Str("step")) : run.Str("step"));
+                kit.Row(card, DoctorName(run.Str("kind"), run.Str("title")), total > 0 ? Lang.F("{0} von {1}  {2}", run.Int("done"), run.Int("total"), ServerWords.Step(run.Str("step"))) : ServerWords.Step(run.Str("step")));
                 if (total > 0) kit.Bar(card, run.Num("done") / total * 100);
             }
             if (busy)
             {
                 var progress = job.Obj("progress");
-                kit.Row(card, Lang.T("Doktor: ") + DoctorName(job.Str("kind")), Lang.F("{0} von {1}  {2}", progress.Int("done"), progress.Int("total"), progress.Str("step")), null, null,
+                kit.Row(card, Lang.T("Doktor: ") + DoctorName(job.Str("kind")), Lang.F("{0} von {1}  {2}", progress.Int("done"), progress.Int("total"), ServerWords.Step(progress.Str("step"))), null, null,
                     kit.Button(Lang.T("Abbrechen"), () => Start("api/doctor/cancel")));
                 if (progress.Num("total") > 0) kit.Bar(card, progress.Num("done") / progress.Num("total") * 100);
             }
@@ -215,7 +219,7 @@ public sealed partial class MainWindow
                         await start(convert ? "api/doctor/formats/convert" : "api/doctor/broken/redownload", new { files = names });
                 }, "\uE90F", true));
                 var card = kit.Card();
-                foreach (var file in files.Take(80)) kit.Row(card, file.Str("file", file.Str("path")), file.Str("reason", file.Str("detail")));
+                foreach (var file in files.Take(80)) kit.Row(card, file.Str("file", file.Str("path")), ServerWords.Broken(file.Str("reason")));
             }
             else if (result.Has("checked") || result.Has("summary"))
             {
@@ -376,7 +380,7 @@ public sealed partial class MainWindow
             if (input == null) return;
             await kit.Api.Put("api/acoustid/key", new { key = input[0] }, kit.Ct);
             var result = input[0].Length > 0 ? await kit.Api.Post("api/acoustid/test", null, kit.Ct) : default;
-            Message(Notice, input[0].Length == 0 ? Lang.T("Schlüssel entfernt") : result.Bool("ok") ? Lang.T("Schlüssel funktioniert") : Lang.T("Schlüssel abgelehnt: ") + result.Str("detail"));
+            Message(Notice, input[0].Length == 0 ? Lang.T("Schlüssel entfernt") : result.Bool("ok") ? Lang.T("Schlüssel funktioniert") : Lang.T("Schlüssel abgelehnt"));
         }));
         if (ytRunning || coversRunning || upgrading) kit.Every(4);
     });
@@ -398,7 +402,7 @@ public sealed partial class MainWindow
             var replacement = track.Obj("replacement");
             var candidates = search.Items("candidates");
             working |= search.Str("state") is "queued" or "searching" || replacement.Str("state") is "queued" or "downloading" or "replacing";
-            var state = replacement.Str("state") is { Length: > 0 } r ? Lang.T("Ersetzen: ") + r : search.Str("state") is { Length: > 0 } s ? Lang.F("Suche: {0}, {1} Treffer", s, candidates.Length) : "";
+            var state = replacement.Str("state") is { Length: > 0 } r ? Lang.T("Ersetzen: ") + JobState(r) : search.Str("state") is { Length: > 0 } s ? Lang.F("Suche: {0}, {1} Treffer", JobState(s), candidates.Length) : "";
             kit.Row(card, track.Str("title", file), $"{track.Str("artist")}  ·  {track.Int("bitrate")} kbit/s {track.Str("format")}  {state}", null, null,
                 candidates.Length == 0 ? null : kit.Button(Lang.T("Auswählen"), async () =>
                 {

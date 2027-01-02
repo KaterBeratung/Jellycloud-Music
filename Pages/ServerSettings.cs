@@ -218,7 +218,7 @@ public sealed partial class MainWindow
     private Microsoft.UI.Xaml.Controls.Button Test(PageKit kit, string label, string path) => kit.Button(label, async () =>
     {
         var result = await kit.Api.Post(path, null, kit.Ct);
-        var lines = result.Items("checks").Select(c => (c.Str("status") is "ok" or "pass" ? "✓ " : "• ") + c.Str("id") + ": " + c.Str("detail", c.Str("code", c.Str("status"))));
+        var lines = result.Items("checks").Select(c => ServerWords.Check(c.Str("id"), c.Str("code"), c.Str("status"), c.Str("detail")));
         await Info(label, (result.Bool("ok") ? Lang.T("Alles in Ordnung.\n\n") : Lang.T("Es gibt Probleme.\n\n")) + string.Join("\n", lines));
     }, "\uE9D5");
 

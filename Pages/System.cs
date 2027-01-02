@@ -24,7 +24,7 @@ public sealed partial class MainWindow
         kit.Fact(card, Lang.T("Aktive Version"), data.Str("running", data.Str("active")));
         kit.Fact(card, Lang.T("Neueste Version"), data.Str("latest"));
         kit.Fact(card, Lang.T("Letzter Fehler"), data.Str("error", data.Str("boot_error")));
-        if (busy) kit.Fact(card, Lang.T("Gerade"), data.Str("phase", Lang.T("beschäftigt")));
+        if (busy) kit.Fact(card, Lang.T("Gerade"), ServerWords.Downloader(data.Str("phase")));
         kit.Toggle(card, Lang.T("Automatisch aktuell halten"), Lang.T("Neue yt-dlp-Versionen selbst holen"), data.Bool("enabled"),
             value => kit.Api.Put("api/ytdlp", new { enabled = value }, kit.Ct));
         kit.Toggle(card, Lang.T("Danach selbst neu starten"), "", data.Bool("auto_restart"),
@@ -43,7 +43,7 @@ public sealed partial class MainWindow
         var box = kit.Card();
         var configured = cookies.Bool("configured");
         kit.Row(box, configured ? Lang.T("Hinterlegt") : Lang.T("Nicht hinterlegt"),
-            configured ? string.Join("  ·  ", new[] { cookies.When("updated_at"), cookies.Obj("health").Str("state"), cookies.Obj("health").Str("message") }.Where(x => x.Length > 0))
+            configured ? string.Join("  ·  ", new[] { cookies.When("updated_at"), ServerWords.Cookies(cookies.Obj("health").Str("state")) }.Where(x => x.Length > 0))
                 : Lang.T("Nötig, wenn YouTube Downloads mit „Bist du ein Bot?“ ablehnt."), null, null,
             kit.Button(Lang.T("cookies.txt wählen"), async () =>
             {
@@ -81,7 +81,7 @@ public sealed partial class MainWindow
         "download_failed" => Lang.T("Download fehlgeschlagen"), "download_done" => Lang.T("Download fertig"), "new_releases" => Lang.T("Neue Veröffentlichungen"),
         "watch_done" => Lang.T("Beobachtung fertig"), "watch_failing" => Lang.T("Beobachtung scheitert"), "disk_space" => Lang.T("Speicher knapp"),
         "slskd_outage" => Lang.T("slskd ausgefallen"), "youtube_cookies" => Lang.T("YouTube-Cookies"), "memory" => Lang.T("Arbeitsspeicher"),
-        "maintenance" => Lang.T("Wartung"), _ => id
+        "maintenance" => Lang.T("Wartung"), "spotify_companion" => Lang.T("Spotify-Begleiter"), "ytdlp" => "yt-dlp", "spotify" => "Spotify", _ => id
     };
 
     private View NotificationsView() => new("Manage", async kit =>
@@ -183,7 +183,7 @@ public sealed partial class MainWindow
             kit.Button(Lang.T("Verbindung prüfen"), async () =>
             {
                 var result = await kit.Api.Post("api/v1/radio/settings/check", null, kit.Ct);
-                Message(Notice, "Radio: " + result.Str("state"));
+                Message(Notice, result.Str("state") == "connected" ? Lang.T("Das Radio ist verbunden") : Lang.T("Das Radio antwortet nicht"));
             }),
             kit.Button(Lang.T("Aufwecken"), () => kit.Api.Post("api/v1/radio/wake", null, kit.Ct)),
             kit.Button(Lang.T("Hier hören"), () => { PlayRadio(kit.Api, now.Str("title", "Radio"), now.Str("artist")); return Task.CompletedTask; },

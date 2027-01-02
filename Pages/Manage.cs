@@ -136,7 +136,7 @@ public sealed partial class MainWindow
         {
             var id = device.Str("id");
             var name = device.Str("name", Lang.T("Gerät"));
-            kit.Row(card, name, string.Join("  ·  ", new[] { device.Str("platform"), device.Str("username"), Lang.T("zuletzt ") + device.When("last_seen_at") }.Where(x => x.Length > 0)),
+            kit.Row(card, name, string.Join("  ·  ", new[] { ServerWords.Platform(device.Str("platform")), device.Str("username"), Lang.T("zuletzt ") + device.When("last_seen_at") }.Where(x => x.Length > 0)),
                 new FontIcon { Glyph = "\uE8EA", FontSize = 18, Width = 34 }, null,
                 kit.Menu((Lang.T("Umbenennen"), async () =>
                 {
@@ -308,7 +308,7 @@ public sealed partial class MainWindow
         "library_hidden" => Lang.F("hat {0} ausgeblendet", what), "library_shown" => Lang.F("hat {0} eingeblendet", what), "device_paired" => Lang.F("hat {0} gekoppelt", what),
         "device_unpaired" => Lang.F("hat die Kopplung von {0} aufgehoben", what), "user_created" => Lang.F("hat den Benutzer {0} angelegt", what),
         "user_updated" => Lang.F("hat den Benutzer {0} geändert", what), "user_deleted" => Lang.F("hat den Benutzer {0} gelöscht", what),
-        "password_changed" => Lang.F("hat das Passwort von {0} geändert", what), "settings_changed" => Lang.F("hat Einstellungen geändert: {0}", what),
+        "password_changed" => Lang.F("hat das Passwort von {0} geändert", what), "backup_restored" => Lang.T("hat eine Sicherung eingespielt"), "settings_changed" => Lang.F("hat Einstellungen geändert: {0}", what),
         _ => (kind + " " + what).Trim()
     };
 

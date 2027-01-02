@@ -228,6 +228,8 @@ public sealed class WrapPanel : Panel
 {
     public double Spacing { get; set; } = 10;
     public bool Centered { get; set; }
+    // Jede Zeile endet am rechten Rand.
+    public bool End { get; set; }
 
     protected override Size MeasureOverride(Size available) => Lay(available.Width, false);
     protected override Size ArrangeOverride(Size size) { Lay(size.Width, true); return size; }
@@ -239,7 +241,8 @@ public sealed class WrapPanel : Panel
         // Mit Centered stehen die Teile einer Zeile auf gleicher Mitte, sonst oben bündig.
         void Place()
         {
-            if (arrange) foreach (var item in row) item.Child.Arrange(new Rect(item.X, y + (Centered ? (line - item.Size.Height) / 2 : 0), item.Size.Width, item.Size.Height));
+            var shift = End && row.Count > 0 ? Math.Max(0, width - row[^1].X - row[^1].Size.Width) : 0;
+            if (arrange) foreach (var item in row) item.Child.Arrange(new Rect(item.X + shift, y + (Centered ? (line - item.Size.Height) / 2 : 0), item.Size.Width, item.Size.Height));
             row.Clear();
         }
         foreach (var child in Children)
@@ -247,7 +250,8 @@ public sealed class WrapPanel : Panel
             if (!arrange) child.Measure(new Size(width, double.PositiveInfinity));
             var size = child.DesiredSize;
             if (size.Width == 0) continue;
-            if (x > 0 && x + size.Width > width) { Place(); y += line + Spacing; x = 0; line = 0; }
+            // Bei vergrößerter Anzeige ist die zugeteilte Breite durchs Runden manchmal knapp kleiner als die gemessene.
+            if (x > 0 && x + size.Width > width + 1) { Place(); y += line + Spacing; x = 0; line = 0; }
             row.Add((child, x, size));
             x += size.Width + Spacing;
             line = Math.Max(line, size.Height);

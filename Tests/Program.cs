@@ -1828,6 +1828,60 @@ Check(MixCovers.OfPlaylist("Top 100 Global", "cover.jpg")?.Motif == MixMotif.Glo
         && !pushDue(loadingSong with { Loading = false, Position = 33 }, 1052), "Push: Laden zählt als Spielen, danach stimmt die Stelle wieder");
     Check(pushDue(loadingSong with { Loading = false, Position = 36, Duration = 250 }, 1055), "Push: eine erst jetzt bekannte Länge geht nach");
     Check(pushDue(PushState.Stopped, 1060) && !pushDue(PushState.Stopped, 2000) && pushPace.Idle, "Push: „gestoppt“ einmal");
+
+    // Kennung, Cover und Lautstärke für die System-Steuerung des iPhones.
+    var art = "https://i.ytimg.com/vi/abc/hq.jpg";
+    var streamed = playing with { Id = "stream-dQw4w9WgXcQ", Cover = art, Volume = 0.456 };
+    var box = Open(PhonePush.Body(keys, "x", streamed, "s", "PC"));
+    Check(box.GetProperty("i").GetString() == "stream-dQw4w9WgXcQ" && box.GetProperty("c").GetString() == art && box.GetProperty("v").GetDouble() == 0.46,
+        "Push: Kennung, Cover und Lautstärke stehen im versiegelten Teil");
+    var own = Open(PhonePush.Body(keys, "x", streamed with { Id = "t1" }, "s", "PC"));
+    var bare = Open(PhonePush.Body(keys, "x", playing, "s", "PC"));
+    Check(own.GetProperty("i").GetString() == "t1" && !own.TryGetProperty("c", out _) && !bare.TryGetProperty("i", out _) && !bare.TryGetProperty("v", out _) && !bare.TryGetProperty("c", out _),
+        "Push: ein Cover nur bei gestreamten Titeln, Fehlendes bleibt weg");
+    Check(!Open(PhonePush.Body(keys, "x", streamed with { Cover = "https://a.invalid/" + new string('a', 1000) }, "s", "PC")).TryGetProperty("c", out _)
+        && !Open(PhonePush.Body(keys, "x", streamed with { Cover = "http://a.invalid/x.jpg" }, "s", "PC")).TryGetProperty("c", out _)
+        && !Open(PhonePush.Body(keys, "x", streamed with { Id = "stream-" + new string('a', 400) }, "s", "PC")).TryGetProperty("i", out _),
+        "Push: zu lange Adressen und Kennungen bleiben weg");
+    var wide = streamed with { Title = new string('漢', 300), Artist = new string('漢', 300), Cover = "https://a.invalid/" + new string('a', 960) };
+    var heavy = string.Concat(Enumerable.Repeat("🎵", 300));
+    Check(new[] { wide, wide with { Title = heavy, Artist = heavy } }.All(state => PhonePush.Body(keys, new string('p', 99), state, new string('s', 200), new string('漢', 64)) is var big
+        && big.Length <= 4096 && Open(big).GetProperty("t").GetString()!.Length >= 20), "Push: auch mit langem Cover unter 4096 Byte");
+    var volumePace = new PushPace();
+    var turnedUp = new PushState("playing", "a", "A", "B", 10, 200, Volume: 0.5);
+    Check(volumePace.Due(turnedUp, start) && !volumePace.Due(turnedUp with { Position = 11, Volume = 0.52 }, start.AddSeconds(1))
+        && volumePace.Due(turnedUp with { Position = 12, Volume = 0.55 }, start.AddSeconds(2)) && volumePace.Due(turnedUp with { Position = 13, Volume = 0 }, start.AddSeconds(3))
+        && !volumePace.Due(turnedUp with { Position = 14, Volume = 0 }, start.AddSeconds(4)), "Push: eine um 5 % andere Lautstärke meldet sich");
+
+    // „Zuletzt gehört“, während ein anderes Gerät spielt.
+    var elsewhere = new HeardElsewhere();
+    var farSong = new RemoteSong("t1", "A", "B", Duration: 200);
+    Check(elsewhere.Changed("ios", farSong, false, 0) && !elsewhere.Changed("ios", farSong, false, 5) && !elsewhere.Changed("ios", farSong, false, 99),
+        "Anderes Gerät: neuer Titel zählt, die Stelle allein nicht");
+    Check(elsewhere.Changed("ios", farSong, true, 99) && !elsewhere.Changed("ios", farSong, true, 99) && elsewhere.Changed("ios", farSong, false, 99),
+        "Anderes Gerät: Wechsel zwischen Spielen und Pause zählt");
+    Check(elsewhere.Changed("ios", farSong, false, 100) && !elsewhere.Changed("ios", farSong, false, 101) && !elsewhere.Changed("ios", farSong, false, 199),
+        "Anderes Gerät: die halbe Länge zählt einmal");
+    Check(!elsewhere.Changed("ios", farSong, false, 1) && elsewhere.Changed("ios", farSong, false, 120), "Anderes Gerät: von vorn zählt die Schwelle wieder");
+    var longOne = new RemoteSong("t2", "C", Duration: 3600);
+    Check(elsewhere.Changed("ios", longOne, false, 0) && !elsewhere.Changed("ios", longOne, false, 239) && elsewhere.Changed("ios", longOne, false, 240),
+        "Anderes Gerät: bei langen Titeln reichen vier Minuten");
+    Check(elsewhere.Changed("tv", farSong, false, 10) && elsewhere.Stopped("tv") && !elsewhere.Stopped("tv") && !elsewhere.Stopped("unbekannt"),
+        "Anderes Gerät: Aufhören zählt, wenn es gespielt hat");
+
+    // Englische Zustände vom Server.
+    Check(ServerWords.Cookies("valid") == "Angemeldet" && ServerWords.Cookies("signed_out").StartsWith("Abgemeldet.") && ServerWords.Cookies("no_account") == "Kein Konto in der Datei"
+        && ServerWords.Cookies("error") == "Prüfung fehlgeschlagen" && ServerWords.Cookies("unknown") == "Noch nicht geprüft" && ServerWords.Cookies("") == "Noch nicht geprüft",
+        "Server: Cookie-Zustände auf Deutsch");
+    Check(ServerWords.Step("broken_read") == "Titel werden geprüft" && ServerWords.Step("Reading the library") == "Bibliothek wird gelesen"
+        && ServerWords.Step("Searching Soulseek for 1,204 files") == "Sucht 1204 Dateien bei Soulseek"
+        && ServerWords.Step("Checking files of unknown source (3/10)") == "Dateien unbekannter Herkunft werden geprüft: 3 von 10"
+        && ServerWords.Step("Something new") == "" && ServerWords.Step("") == "", "Server: Arbeitsschritte auf Deutsch, Unbekanntes bleibt weg");
+    Check(ServerWords.Check("connection", "reachable", "ok", "") == "✓ Verbindung: Erreichbar" && ServerWords.Check("auth", "bad_key", "fail", "") == "• Anmeldung: Der API-Schlüssel wurde abgelehnt"
+        && ServerWords.Check("folder", "ok", "ok", "/music") == "✓ Ordner: Lesbar: /music" && ServerWords.Check("neu", "neu", "warn", "x") == "• Prüfung: Fehlgeschlagen",
+        "Server: Verbindungstest auf Deutsch");
+    Check(ServerWords.Trash("trashed") == "" && ServerWords.Trash("restore_pending") == "Wird wiederhergestellt" && ServerWords.Broken("damaged") == "Beschädigt",
+        "Server: Papierkorb und defekte Dateien auf Deutsch");
     pushPace.Missed();
     Check(pushDue(PushState.Stopped, 2001) && !pushDue(PushState.Stopped, 2002), "Push: nach einem Netzfehler noch einmal");
     pushPace.Due(pushSong, start.AddSeconds(3000));

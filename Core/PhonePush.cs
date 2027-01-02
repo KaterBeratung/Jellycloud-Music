@@ -22,9 +22,10 @@ public sealed record PushKeys(string Channel, string Auth, byte[] Key)
     }
 }
 
-// Was dieser PC gerade tut. Track erkennt den Titelwechsel; Loading: lädt noch, die Stelle steht also.
+// Was dieser PC gerade tut. Track erkennt den Titelwechsel; Loading: lädt noch, die Stelle steht also. Id: die Kennung
+// des Titels beim Server, leer bei eigenen Dateien; Cover: die Adresse, nur bei gestreamten Titeln; Volume: 0 bis 1.
 public sealed record PushState(string State, string Track = "", string Title = "", string Artist = "",
-    double Position = 0, double Duration = 0, bool Loading = false)
+    double Position = 0, double Duration = 0, bool Loading = false, string Id = "", string? Cover = null, double? Volume = null)
 {
     public static readonly PushState Stopped = new("stopped");
 }
@@ -73,12 +74,18 @@ public static class PhonePush
     {
         const string mark = " · Jellycloud";
         if (device.EndsWith(mark, StringComparison.OrdinalIgnoreCase)) device = device[..^mark.Length];
+        // Gekürzt nützten Kennung und Adresse nichts; zu lange bleiben weg.
+        var cover = now.Id.StartsWith(RemoteSong.Streamed, StringComparison.Ordinal) && now.Cover is { Length: <= 1000 } address
+            && address.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? address : null;
         byte[] Secret(int max) => Json(secret =>
         {
             secret.WriteString("s", Cut(session, 200));
             secret.WriteString("d", Cut(device, 64));
             secret.WriteString("t", Cut(now.Title, max));
             secret.WriteString("a", Cut(now.Artist, max));
+            if (now.Id is { Length: > 0 and <= 300 }) secret.WriteString("i", now.Id);
+            if (cover != null) secret.WriteString("c", cover);
+            if (now.Volume is { } volume && double.IsFinite(volume)) secret.WriteNumber("v", Math.Round(Math.Clamp(volume, 0, 1), 2));
         });
         return Json(body =>
         {
@@ -88,6 +95,9 @@ public static class PhonePush
             // Zeichen wie Emoji brauchen in JSON viel Platz: dann so weit kürzen, dass alles in 4096 Byte passt.
             var max = 200;
             var secret = Secret(max);
+            while (secret.Length > 2700 && max > 100) secret = Secret(max = max * 3 / 4);
+            // Eher fehlt das Cover, als dass die Namen noch kürzer werden.
+            if (secret.Length > 2700 && cover != null) { cover = null; secret = Secret(max); }
             while (secret.Length > 2700 && max > 20) secret = Secret(max = max * 3 / 4);
             body.WriteBase64String("sealed", Seal(keys.Key, secret));
             body.WriteNumber("position", Seconds(now.Position));
@@ -96,8 +106,8 @@ public static class PhonePush
     }
 }
 
-// Wann eine Meldung an den Dienst fällig ist, wie in der iOS-App: bei neuem Titel oder Zustand, nach einem Sprung
-// und beim Spielen sonst alle fünf Minuten.
+// Wann eine Meldung an den Dienst fällig ist, wie in der iOS-App: bei neuem Titel oder Zustand, nach einem Sprung,
+// bei anderer Lautstärke und beim Spielen sonst alle fünf Minuten.
 public sealed class PushPace
 {
     private PushState last = PushState.Stopped;
@@ -123,7 +133,9 @@ public sealed class PushPace
         var measured = !stopped && Math.Abs(now.Duration - last.Duration) > 1;
         var beat = now.State == "playing" && since >= 300;
         var retry = missed && since >= 5;
-        if (!changed && !jumped && !measured && !beat && !retry && !again) return false;
+        // Ab 5 % Unterschied zur zuletzt gemeldeten Lautstärke.
+        var turned = !stopped && now.Volume is { } volume && (last.Volume is not { } before || Math.Abs(volume - before) > 0.0499);
+        if (!changed && !jumped && !measured && !beat && !retry && !turned && !again) return false;
         missed = again = false;
         (last, sent) = (now, time);
         return true;

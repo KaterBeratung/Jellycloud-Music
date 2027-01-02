@@ -44,6 +44,27 @@ public sealed record RecentSync
     }
 }
 
+// Wann „Zuletzt gehört“ neu geholt wird, während ein anderes Gerät spielt: bei neuem Titel, beim Wechsel zwischen Spielen
+// und Pause und wenn dort die Hälfte oder vier Minuten erreicht sind, also nicht bei jeder Meldung der Stelle.
+public sealed class HeardElsewhere
+{
+    private readonly Dictionary<string, (string Track, bool Paused, bool Counted)> seen = new();
+
+    public bool Changed(string player, RemoteSong track, bool paused, double position)
+    {
+        var song = track.Id.Length > 0 ? track.Id : track.Title + "\n" + track.Artist;
+        var known = seen.TryGetValue(player, out var last) && last.Track == song;
+        var reached = track.Duration > 0 && position >= Math.Min(240, track.Duration / 2);
+        // Von vorn, etwa beim Wiederholen: Das zählt noch einmal.
+        var counted = reached || known && last.Counted && position >= 5;
+        seen[player] = (song, paused, counted);
+        return !known || last.Paused != paused || counted && !last.Counted;
+    }
+
+    // Aufgehört wirkt wie angehalten.
+    public bool Stopped(string player) => seen.Remove(player, out var last) && !last.Paused;
+}
+
 public static class SharedRecent
 {
     // Dasselbe Lied, auch wenn es in zwei Alben liegt.

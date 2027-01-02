@@ -15,7 +15,7 @@ public sealed partial class MainWindow
 
     private StackPanel? searchFooter;
     private readonly Border catalogHost = new();
-    private PillButton? moreSongs, openLink;
+    private PillButton? moreSongs;
     private DispatcherQueueTimer? catalogTimer;
     private (Downtify? Api, string Query) catalogFor;
     private CancellationTokenSource? catalogRequest;
@@ -48,6 +48,7 @@ public sealed partial class MainWindow
     private void ArrangeSearch()
     {
         var query = Search.Text.Trim();
+        OpenLink.Visibility = V(page == "Search" && CatalogAllowed && IsLink(query));
         if (page != "Search" || query.Length == 0)
         {
             Songs.Footer = null;
@@ -57,7 +58,6 @@ public sealed partial class MainWindow
         Songs.Footer = SearchFooter();
         moreSongs!.Content = Lang.F("Alle {0} Titel anzeigen", visible.Length);
         moreSongs.Visibility = V(!searchAll && visible.Length > SongsShown);
-        openLink!.Visibility = V(CatalogAllowed && IsLink(query));
         var shown = CatalogAllowed && catalogFor == (server, query);
         catalogHost.Visibility = V(shown);
         if (shown || !CatalogAllowed || query.Length < 2 || IsLink(query)) { catalogTimer?.Stop(); return; }
@@ -95,13 +95,13 @@ public sealed partial class MainWindow
             SelectRunning();
             moreSongs!.Visibility = Visibility.Collapsed;
         });
-        openLink = Pill(Lang.T("Link öffnen"), SearchNow);
         searchFooter = new StackPanel { Spacing = 18, Margin = new Thickness(12, 4, 12, 24) };
         searchFooter.Children.Add(moreSongs);
-        searchFooter.Children.Add(openLink);
         searchFooter.Children.Add(catalogHost);
         return searchFooter;
     }
+
+    private void OpenLinkClick(object sender, RoutedEventArgs e) => SearchNow();
 
     // Bei Enter: sofort, und ein Link öffnet sich.
     private void SearchNow()

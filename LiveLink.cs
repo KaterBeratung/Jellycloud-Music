@@ -171,7 +171,9 @@ public sealed partial class MainWindow
             // Ein Gerät hat sich gemeldet: Die offene Geräteliste und die gespiegelte Leiste holen den Stand gleich.
             case "playback_state":
                 devicesChanged = true;
-                if (!value.IsFor(settings.Player)) StateOfOther(value);
+                if (value.IsFor(settings.Player)) break;
+                StateOfOther(value);
+                ListenedElsewhere(value);
                 break;
             case "playlists_changed":
             case "likes":

@@ -214,7 +214,9 @@
       <Button x:Name="NewList" Style="{StaticResource IconButton}" AutomationProperties.Name="{local:Tr De='Playlist erstellen'}" ToolTipService.ToolTip="{local:Tr De='Playlist erstellen'}" Click="NewPlaylist" Grid.Column="3" Background="#26FFFFFF"><FontIcon Glyph="&#xE710;" FontSize="17"/></Button>
       <Button x:Name="DetailMenu" Grid.Column="4" Style="{StaticResource IconButton}" Background="#1CFFFFFF" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="{local:Tr De='Weitere Optionen'}" ToolTipService.ToolTip="{local:Tr De='Weitere Optionen'}" Click="DetailMenuClick"><FontIcon Glyph="&#xE712;" FontSize="16"/></Button>
      </Grid>
-     <Grid Grid.Row="1" x:Name="SearchBar" Margin="30,0,30,10">
+     <Grid Grid.Row="1" x:Name="SearchBar" Margin="30,0,30,10" ColumnDefinitions="*,Auto">
+      <!-- Bei einem Link steht der Knopf dazu gleich neben dem Feld. -->
+      <local:PillButton x:Name="OpenLink" Grid.Column="1" Content="{local:Tr De='Link öffnen'}" Style="{StaticResource Pill}" Height="40" MinHeight="0" Padding="18,0" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" Click="OpenLinkClick"/>
       <TextBox x:Name="Search" PlaceholderText="{local:Tr De='Titel, Künstler oder Album'}" AutomationProperties.Name="{local:Tr De='Suchen'}" Padding="16,10" TextChanged="QueryChanged" KeyDown="SearchKey"/>
      </Grid>
      <Grid Grid.Row="2">
@@ -441,7 +443,7 @@
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
          <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Cover als Hintergrund'}"/><TextBlock Text="{local:Tr De='Färbt die Seiten passend zur Musik'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-         <ToggleSwitch x:Name="BackdropSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Cover als Hintergrund'}"/>
+         <ToggleSwitch x:Name="BackdropSwitch" Grid.Column="1" MinWidth="0" Margin="0,0,-12,0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Cover als Hintergrund'}"/>
         </Grid>
        </StackPanel>
       </Border>
@@ -451,11 +453,11 @@
        <StackPanel>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
          <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Letzte Wiedergabe merken'}"/><TextBlock Text="{local:Tr De='Beim Start steht der letzte Titel bereit'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-         <ToggleSwitch x:Name="ResumeSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Letzte Wiedergabe merken'}"/>
+         <ToggleSwitch x:Name="ResumeSwitch" Grid.Column="1" MinWidth="0" Margin="0,0,-12,0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Letzte Wiedergabe merken'}"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
          <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Endlos weiterspielen'}"/><TextBlock Text="{local:Tr De='Danach laufen ähnliche Titel weiter'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-         <ToggleSwitch x:Name="AutoplaySwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Endlos weiterspielen'}"/>
+         <ToggleSwitch x:Name="AutoplaySwitch" Grid.Column="1" MinWidth="0" Margin="0,0,-12,0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Endlos weiterspielen'}"/>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
          <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Überblenden'}"/><TextBlock Text="{local:Tr De='Ein Titel geht in den nächsten über'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
@@ -477,11 +479,11 @@
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
          <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Lautstärke angleichen'}" TextWrapping="Wrap"/><TextBlock Text="{local:Tr De='Alle Titel klingen etwa gleich laut. Neue Titel lässt die App dafür vom Server messen.'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-         <ToggleSwitch x:Name="NormalizeSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Lautstärke angleichen'}"/>
+         <ToggleSwitch x:Name="NormalizeSwitch" Grid.Column="1" MinWidth="0" Margin="0,0,-12,0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Lautstärke angleichen'}"/>
         </Grid>
         <Grid x:Name="DiscordRow" ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
          <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Auf Discord anzeigen'}"/><TextBlock Text="{local:Tr De='Dein Discord-Profil zeigt, was gerade läuft'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-         <ToggleSwitch x:Name="DiscordSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Auf Discord anzeigen'}"/>
+         <ToggleSwitch x:Name="DiscordSwitch" Grid.Column="1" MinWidth="0" Margin="0,0,-12,0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Auf Discord anzeigen'}"/>
         </Grid>
        </StackPanel>
       </Border>
@@ -492,11 +494,11 @@
         <StackPanel>
          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
           <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Bei getakteter Verbindung Daten sparen'}" TextWrapping="Wrap"/><TextBlock Text="{local:Tr De='Große Titel kommen dann mit höchstens 256 kbit/s vom Server'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-          <ToggleSwitch x:Name="SaveDataSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Bei getakteter Verbindung Daten sparen'}"/>
+          <ToggleSwitch x:Name="SaveDataSwitch" Grid.Column="1" MinWidth="0" Margin="0,0,-12,0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Bei getakteter Verbindung Daten sparen'}"/>
          </Grid>
          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
           <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Offline nicht über getaktete Verbindung laden'}" TextWrapping="Wrap"/><TextBlock Text="{local:Tr De='Downloads warten, bis die Verbindung nicht mehr getaktet ist'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-          <ToggleSwitch x:Name="FreeOnlySwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Offline nicht über getaktete Verbindung laden'}"/>
+          <ToggleSwitch x:Name="FreeOnlySwitch" Grid.Column="1" MinWidth="0" Margin="0,0,-12,0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Offline nicht über getaktete Verbindung laden'}"/>
          </Grid>
         </StackPanel>
        </Border>
@@ -508,15 +510,15 @@
         <StackPanel>
          <Grid x:Name="LiveRow" ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
           <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Live-Aktivität und Fernsteuerung'}"/><TextBlock Text="{local:Tr De='Downtify zeigt, was hier läuft, und kann die Wiedergabe steuern'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-          <ToggleSwitch x:Name="LiveSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Live-Aktivität und Fernsteuerung'}"/>
+          <ToggleSwitch x:Name="LiveSwitch" Grid.Column="1" MinWidth="0" Margin="0,0,-12,0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Live-Aktivität und Fernsteuerung'}"/>
          </Grid>
          <Grid x:Name="PhoneRow" ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62" Visibility="Collapsed">
           <StackPanel VerticalAlignment="Center" Margin="0,6"><TextBlock Text="{local:Tr De='Auf dem iPhone mitzeigen'}"/><TextBlock Text="{local:Tr De='Was hier läuft, erscheint dort als Live-Aktivität'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/><TextBlock Text="{local:Tr De='Titel und Künstler gehen verschlüsselt über einen Dienst bei Cloudflare und Apple.'}" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel>
-          <ToggleSwitch x:Name="PhoneSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Auf dem iPhone mitzeigen'}"/>
+          <ToggleSwitch x:Name="PhoneSwitch" Grid.Column="1" MinWidth="0" Margin="0,0,-12,0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Auf dem iPhone mitzeigen'}"/>
          </Grid>
          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="62">
           <StackPanel VerticalAlignment="Center"><TextBlock Text="{local:Tr De='Gehörte Titel melden'}"/><TextBlock x:Name="ReportHint" Text="{local:Tr De='Für Verlauf und Statistik in Downtify'}" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></StackPanel>
-          <ToggleSwitch x:Name="ReportSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Gehörte Titel melden'}"/>
+          <ToggleSwitch x:Name="ReportSwitch" Grid.Column="1" MinWidth="0" Margin="0,0,-12,0" OnContent="" OffContent="" Toggled="SettingChanged" AutomationProperties.Name="{local:Tr De='Gehörte Titel melden'}"/>
          </Grid>
         </StackPanel>
        </Border>

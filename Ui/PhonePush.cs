@@ -56,9 +56,12 @@ public sealed partial class MainWindow
         var playing = loading != null ? !hold
             : player.PlaybackSession.PlaybackState is MediaPlaybackState.Playing or MediaPlaybackState.Buffering;
         var length = loading == null ? player.PlaybackSession.NaturalDuration.TotalSeconds : 0;
+        // Bei einer eigenen Datei ist die Kennung ihr Pfad auf diesem PC, der bleibt hier.
+        var song = RemoteSong.Of(track);
+        var id = track.Id == track.LocalPath || track.Id.StartsWith("radio:", StringComparison.Ordinal) ? "" : song.Id;
         return new(playing ? "playing" : "paused", track.Id + "\n" + track.Title + "\n" + track.Artist, track.Title, track.Artist,
             loading != null ? seekAfterOpen : player.PlaybackSession.Position.TotalSeconds,
-            length > 0 ? length : track.Duration, loading != null);
+            length > 0 ? length : track.Duration, loading != null, id, song.Cover, player.IsMuted ? 0 : level);
     }
 
     // Einmal je Sekunde, nach der Meldung an den Server.

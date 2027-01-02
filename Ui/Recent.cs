@@ -17,6 +17,9 @@ public sealed partial class MainWindow
     private Dictionary<string, (string Stamp, RecentSong[] Songs)> recentAlbums = new();
     private DateTime recentAsked;
     private bool recentBusy, recentAgain;
+    // Was andere Geräte gerade hören; danach wird die Liste kurz darauf neu geholt.
+    private HeardElsewhere elsewhere = new();
+    private DispatcherTimer? recentSoon;
 
     private static string SyncFile(string serverId, string user) => Memory.File(SessionStore.Folder, "RecentSync", serverId, user);
 
@@ -52,6 +55,24 @@ public sealed partial class MainWindow
         // Ein noch laufender Abruf füllt weiter den alten Vorrat.
         recentAlbums = new();
         recentAsked = default;
+        elsewhere = new();
+        recentSoon?.Stop();
+    }
+
+    // Läuft woanders etwas Neues, steht es gleich auch hier, ohne auf die 30 Sekunden zu warten. Ein paar Sekunden
+    // später, damit der Server das Mal schon kennt.
+    private void ListenedElsewhere(ServerEvent value)
+    {
+        var changed = value.Session is { } other ? elsewhere.Changed(other.Id, other.Track, other.Paused, other.Position)
+            : value is { Stopped: true, Player: { } gone } && elsewhere.Stopped(gone);
+        if (!changed) return;
+        if (recentSoon == null)
+        {
+            recentSoon = new() { Interval = TimeSpan.FromSeconds(5) };
+            recentSoon.Tick += (_, _) => { recentSoon.Stop(); SyncRecent(true); };
+        }
+        recentSoon.Stop();
+        recentSoon.Start();
     }
 
     private void RememberRecent(Track t)
