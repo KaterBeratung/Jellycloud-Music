@@ -245,7 +245,7 @@ public sealed partial class MainWindow
             Line(label, stack);
         }
         panel.Children.Add(Caption("Credits"));
-        Fact(Lang.T("Titel"), track.Title);
+        Fact(Lang.TitleField, track.Title);
         if (track.Podcast != null) Fact(Lang.T("Künstler"), track.Artist);
         else People(Lang.T("Künstler"), Names(track));
         if (track.Podcast == null && track.Album.Length > 0) Line("Album", ByLine([], track.Album, library: track.Stream == null, size: 14));

@@ -886,6 +886,17 @@ using(var clips=JsonDocument.Parse("""{"videos":[{"file":"a.mp3","url":"/api/mus
     Check(MusicVideo.Saved(clips.RootElement) is [{Title:"Lied",Artist:"Wer",Path:"api/music-video/file?file=a.mp3",Poster:"api/music-video/poster?file=a.mp3",File:"a.mp3"}],"Gespeicherte Musikvideos lesen");
 using(var hits=JsonDocument.Parse("""[{"video_id":"abcdefghijk","title":"Lied (Video)","song_title":"Lied","artists":["Kanal"],"song_artists":["Wer"],"duration_seconds":90,"thumbnail_url":"https://i.invalid/a.jpg","library":{"file":"a.mp3","saved":true}},{"video_id":"../x","title":"y"}]"""))
     Check(VideoHit.Parse(hits.RootElement) is [{SongTitle:"Lied",Artist:"Wer",Saved:true,File:"a.mp3",PreviewPath:"api/music-video/preview?video_id=abcdefghijk&duration=90"}],"Treffer der Videosuche lesen");
+using(var answer=JsonDocument.Parse("""{"file":{"stored":"B/Lied.m4a","path":"/downloads/B/Lied.m4a","exists":true,"size":4718592},"tags":{"title":"","artists":["Benny Bellson","Gast"],"album":"","album_artist":"","track_number":0,"year":"2026","duration":192.06,"isrc":"","codec":"aac","bitrate":319554,"sample_rate":48000},"ids":{"spotify":"abc","content_key":"0123"},"provider":"youtube-music","watches":1}"""))
+{
+    var facts=SongFacts.Of(answer.RootElement,new Track("t","Lied","Wer","Platte",100),["alles mögliche",""]);
+    Check(facts.Length==3 && facts[0].SequenceEqual([("Künstler","Benny Bellson, Gast"),("Jahr","2026"),("Länge","3:12")])
+        && facts[1].SequenceEqual([("Format","AAC"),("Bitrate","320 kbit/s"),("Abtastrate","48 kHz"),("Größe",JsonRead.Size(4718592))])
+        && facts[2].SequenceEqual([("Quelle","YouTube Music"),("Datei","/downloads/B/Lied.m4a"),("Beobachtung","alles mögliche")]),
+        "Details einer Serverdatei: Leeres und Kennungen fehlen, Werte lesbar");
+    var own=SongFacts.Of(default,new Track("t","Lied","Wer","Platte",100){File="B/Lied.m4a",TrackNumber=3,ReleaseDate="2024-05-01"},[]);
+    Check(own.Length==2 && own[0].Select(f=>f.Value).SequenceEqual(["Lied","Wer","Platte","3","2024","1:40"]) && own[1].SequenceEqual([("Datei","B/Lied.m4a")]),
+        "Details ohne Admin: was die Mediathek weiß");
+}
 var net=new Mock();
 using(var live=new Downtify(host,net))
 {

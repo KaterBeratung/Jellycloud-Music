@@ -35,6 +35,9 @@ public static partial class Lang
 
     public static string T(string german) => English && En.TryGetValue(german, out var english) ? english : german;
 
+    // „Titel“ als Bezeichnung eines Felds; für die Anzahl steht dasselbe deutsche Wort, auf Englisch aber „Songs“.
+    public static string TitleField => English ? "Title" : "Titel";
+
     public static string F(string german, params object?[] values)
     {
         var text = T(german);

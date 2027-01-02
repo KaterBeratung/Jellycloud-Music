@@ -58,7 +58,7 @@ public sealed partial class MainWindow
     {
         if (server is not { } api) return;
         var input = await Ask(Lang.T("Angaben bearbeiten"), Lang.T("Speichern"),
-            new Input(Lang.T("Titel"), track.Title), new Input(Lang.T("Künstler"), track.Artist), new Input("Album", track.Album),
+            new Input(Lang.TitleField, track.Title), new Input(Lang.T("Künstler"), track.Artist), new Input("Album", track.Album),
             new Input(Lang.T("Albumkünstler"), track.AlbumArtist ?? ""), new Input(Lang.T("Titelnummer"), track.TrackNumber is > 0 ? track.TrackNumber.ToString()! : ""),
             new Input(Lang.T("Erschienen (Jahr oder Datum)"), track.ReleaseDate ?? ""), new Input("Genre", track.Genre ?? ""));
         if (input == null) return;
@@ -124,25 +124,40 @@ public sealed partial class MainWindow
     private async Task SongDetails(Track track)
     {
         if (server is not { } api || !await EnsureWeb()) return;
-        var lines = new List<string>();
-        if (api.Admin)
-        {
-            var data = await api.Get("api/library/song-details?file=" + Downtify.Q(track.File!), lifetime.Token);
-            lines.Add(Lang.T("Pfad: ") + data.Str("path", track.File!));
-            if (data.Num("size") > 0) lines.Add(Lang.T("Größe: ") + JsonRead.Size(data.Num("size")));
-            if (data.When("modified") is { Length: > 0 } modified) lines.Add(Lang.T("Geändert: ") + modified);
-            if (data.Str("provider") is { Length: > 0 } provider) lines.Add(Lang.T("Quelle: ") + provider);
-            foreach (var group in new[] { "tags", "ids" })
-                if (data.Obj(group) is { ValueKind: System.Text.Json.JsonValueKind.Object } values)
-                    lines.AddRange(values.EnumerateObject().Where(p => p.Value.ToString().Length is > 0 and < 200)
-                        .Select(p => p.Name + ": " + p.Value));
-        }
-        else lines.Add(Lang.T("Datei: ") + track.File);
+        var data = api.Admin ? await api.Get("api/library/song-details?file=" + Downtify.Q(track.File!), lifetime.Token) : default;
         var from = await Optional(api.Get("api/monitor/provenance?file=" + Downtify.Q(track.File!), lifetime.Token), lifetime.Token);
-        foreach (var watch in from.Items("watches")) lines.Add(Lang.T("Aus Beobachtung: ") + watch.Str("name"));
-        await Info(track.Title, string.Join("\n", lines));
+        await Facts(track.Title, SongFacts.Of(data, track, from.Items("watches").Select(w => w.Str("name"))));
     }
 
+    // Zwei Spalten wie „Angaben zum Titel“: Bezeichnung grau, Wert daneben zum Markieren; zwischen den Gruppen eine Linie.
+    private Task Facts(string title, (string Label, string Value)[][] groups)
+    {
+        var grid = new Grid { ColumnSpacing = 16, Width = FormWidth };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        void Put(FrameworkElement element, int column, int span = 1)
+        {
+            Grid.SetRow(element, grid.RowDefinitions.Count - 1);
+            Grid.SetColumn(element, column);
+            Grid.SetColumnSpan(element, span);
+            grid.Children.Add(element);
+        }
+        foreach (var group in groups)
+        {
+            if (grid.RowDefinitions.Count > 0)
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Put(new Border { Height = 1, Margin = new Thickness(0, 8, 0, 8), Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(24, 255, 255, 255)) }, 0, 2);
+            }
+            foreach (var (label, value) in group)
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Put(new TextBlock { Text = label, Margin = new Thickness(0, 4, 0, 4), Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Muted"] }, 0);
+                Put(new TextBlock { Text = value, Margin = new Thickness(0, 4, 0, 4), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, 1);
+            }
+        }
+        return ShowDialog(title, Scrolling(grid, 440), null, Lang.T("Schließen"));
+    }
     private async Task ShiftLyrics(Track track)
     {
         if (server is not { } api || !await EnsureWeb()) return;
